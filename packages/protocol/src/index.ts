@@ -309,6 +309,8 @@ export const AICoachExplainRequestSchema = z.object({
   classification: MoveClassificationSchema.optional(),
   question: z.string().max(1000).optional(),
   boardText: z.string().max(1200).optional(),
+  facts: z.array(z.string().max(300)).max(20).optional(),
+  planText: z.array(z.string().max(200)).max(6).optional(),
   bestMoveText: z.string().max(200).optional(),
   lastMoveText: z.string().max(200).optional(),
   playerColor: z.enum(["white", "black"]).optional(),

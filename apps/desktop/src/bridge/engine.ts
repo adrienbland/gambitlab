@@ -6,6 +6,19 @@ import type {
   EngineAnalyzeResponse,
   GameReviewResponse,
 } from "@gambitlab/protocol";
+import { analyzePosition, chooseBotMove, runFullGameReview } from "@gambitlab/chess-core";
+import { isDesktop, localAnalyze } from "./native";
+
+/** Desktop: the PC's own Stockfish first (works offline), the server only if it fails. */
+async function localFirst<T>(local: () => Promise<T>, remote: () => Promise<T>): Promise<T> {
+  if (!isDesktop) return remote();
+  try {
+    return await local();
+  } catch (err) {
+    console.error("Stockfish local indisponible", err);
+    return remote();
+  }
+}
 
 export async function fetchEngineAnalysis(
   serverUrl: string,
@@ -15,34 +28,38 @@ export async function fetchEngineAnalysis(
   multipv = 3,
   signal?: AbortSignal,
 ): Promise<EngineAnalyzeResponse> {
-  const base = serverUrl.replace(/\/$/, "");
-  const res = await fetch(`${base}/api/engine/analyze`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fen, depth, multipv, movesSan }),
-    signal,
+  return localFirst(() => analyzePosition(localAnalyze, { fen, depth, multipv, movesSan }), async () => {
+    const base = serverUrl.replace(/\/$/, "");
+    const res = await fetch(`${base}/api/engine/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fen, depth, multipv, movesSan }),
+      signal,
+    });
+    if (!res.ok) {
+      throw new Error(`Erreur moteur Stockfish (${res.status})`);
+    }
+    return (await res.json()) as EngineAnalyzeResponse;
   });
-  if (!res.ok) {
-    throw new Error(`Erreur moteur Stockfish (${res.status})`);
-  }
-  return (await res.json()) as EngineAnalyzeResponse;
 }
 
 export async function fetchFullGameReview(
   serverUrl: string,
   pgn: string,
 ): Promise<GameReviewResponse> {
-  const base = serverUrl.replace(/\/$/, "");
-  const res = await fetch(`${base}/api/engine/game-review`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pgn }),
+  return localFirst(() => runFullGameReview(localAnalyze, pgn), async () => {
+    const base = serverUrl.replace(/\/$/, "");
+    const res = await fetch(`${base}/api/engine/game-review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pgn }),
+    });
+    const data = (await res.json()) as GameReviewResponse & { error?: string };
+    if (!res.ok || data.error) {
+      throw new Error(data.error ?? `Erreur Game Review (${res.status})`);
+    }
+    return data;
   });
-  const data = (await res.json()) as GameReviewResponse & { error?: string };
-  if (!res.ok || data.error) {
-    throw new Error(data.error ?? `Erreur Game Review (${res.status})`);
-  }
-  return data;
 }
 
 export async function fetchBotMove(
@@ -51,16 +68,18 @@ export async function fetchBotMove(
   movesSan: string[],
   bot: BotConfig,
 ): Promise<BotMoveResponse> {
-  const base = serverUrl.replace(/\/$/, "");
-  const res = await fetch(`${base}/api/engine/bot-move`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fen, movesSan, bot }),
+  return localFirst(() => chooseBotMove(localAnalyze, { fen, movesSan, bot }), async () => {
+    const base = serverUrl.replace(/\/$/, "");
+    const res = await fetch(`${base}/api/engine/bot-move`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fen, movesSan, bot }),
+    });
+    if (!res.ok) {
+      throw new Error(`Erreur calcul Bot (${res.status})`);
+    }
+    return (await res.json()) as BotMoveResponse;
   });
-  if (!res.ok) {
-    throw new Error(`Erreur calcul Bot (${res.status})`);
-  }
-  return (await res.json()) as BotMoveResponse;
 }
 
 export async function fetchChessComProfile(

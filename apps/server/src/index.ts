@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
@@ -7,12 +8,12 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import type { WebSocket } from "ws";
 import {
+  analyzePosition,
+  chooseBotMove,
   describeMove,
-  cpToWinPercent,
-  detectOpening,
   GameTree,
-  pickStyleBookSan,
-  selectStyledMove,
+  runFullGameReview,
+  type AnalyzeFn,
 } from "@gambitlab/chess-core";
 import { buildCoachPrompts } from "@gambitlab/ai-coach";
 import {
@@ -38,7 +39,6 @@ import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
 import {
   fetchChessComProfileAndGames,
   runBatchDiagnosticScan,
-  runFullGameReview,
 } from "./review-scanner.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -48,12 +48,13 @@ dotenv.config({ path: path.resolve(REPO_ROOT, ".env") });
 const HOST = process.env.SERVER_HOST ?? "0.0.0.0";
 const PORT = Number(process.env.SERVER_PORT ?? 4100);
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434").replace(/\/$/, "");
-const OLLAMA_MODEL = process.env.OLLAMA_DEFAULT_MODEL ?? "qwen2.5:7b";
+const OLLAMA_MODEL = process.env.OLLAMA_DEFAULT_MODEL ?? "qwen3.5:9b";
 const AI_RATE_LIMIT = Number(process.env.AI_RATE_LIMIT_PER_MIN ?? 30);
 
 const stockfish = new StockfishPool(
   process.env.STOCKFISH_BIN_PATH ?? resolveDefaultStockfishPath(REPO_ROOT),
 );
+const analyze: AnalyzeFn = (fen, depth, multipv) => stockfish.analyze(fen, depth, multipv);
 
 interface RoomClient {
   socket: WebSocket;
@@ -80,9 +81,48 @@ interface LiveRoom {
   status: "waiting" | "active" | "finished";
   winner: "white" | "black" | "draw" | null;
   reason: GameOverReason | null;
+  /** When the last client left; the room is dropped after EMPTY_ROOM_TTL_MS */
+  emptySince: number | null;
 }
 
 const rooms = new Map<string, LiveRoom>();
+const ROOMS_FILE = path.join(REPO_ROOT, "apps/server/data/rooms.json");
+const MAX_ROOMS = 500;
+const EMPTY_ROOM_TTL_MS = 30 * 60_000;
+
+function saveRooms(): void {
+  try {
+    fs.mkdirSync(path.dirname(ROOMS_FILE), { recursive: true });
+    const plain = [...rooms.values()].map(({ tree: _t, clients: _c, ...rest }) => rest);
+    fs.writeFileSync(`${ROOMS_FILE}.tmp`, JSON.stringify(plain));
+    fs.renameSync(`${ROOMS_FILE}.tmp`, ROOMS_FILE);
+  } catch (err) {
+    app.log.error(err, "rooms save failed");
+  }
+}
+
+function restoreRooms(): void {
+  if (!fs.existsSync(ROOMS_FILE)) return;
+  try {
+    const now = Date.now();
+    for (const r of JSON.parse(fs.readFileSync(ROOMS_FILE, "utf8")) as Array<
+      Omit<LiveRoom, "tree" | "clients">
+    >) {
+      const tree = new GameTree();
+      for (const uci of r.movesUci) tree.playUci(uci);
+      // Downtime is not charged to the player on the move
+      rooms.set(r.code, {
+        ...r,
+        tree,
+        clients: new Map(),
+        emptySince: now,
+        lastTickAt: r.lastTickAt === null ? null : now,
+      });
+    }
+  } catch (err) {
+    app.log.error(err, "rooms restore failed");
+  }
+}
 
 function generateRoomCode(): string {
   const digits = Math.floor(1000 + Math.random() * 9000);
@@ -159,10 +199,16 @@ function broadcastRoom(room: LiveRoom): void {
     };
     socket.send(JSON.stringify(payload));
   }
+  saveRooms();
 }
 
 setInterval(() => {
   for (const room of rooms.values()) {
+    if (room.emptySince !== null && Date.now() - room.emptySince > EMPTY_ROOM_TTL_MS) {
+      rooms.delete(room.code);
+      saveRooms();
+      continue;
+    }
     if (room.status === "active" && room.movesUci.length > 0) {
       const before = room.status;
       updateRoomClocks(room);
@@ -185,11 +231,12 @@ async function checkOllamaStatus(): Promise<boolean> {
   }
 }
 
-const app = Fastify({ logger: true });
+// Behind Nginx Proxy Manager: trust X-Forwarded-For only from private networks
+const app = Fastify({ logger: true, trustProxy: ["loopback", "uniquelocal"] });
 
 await app.register(cors, { origin: true });
-await app.register(rateLimit, { global: false });
-await app.register(websocket);
+await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
+await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
 
 app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   const ollamaAvailable = await checkOllamaStatus();
@@ -219,30 +266,15 @@ app.post("/api/engine/analyze", async (request, reply): Promise<EngineAnalyzeRes
     });
   }
 
-  const { fen, depth, multipv, movesSan } = parsed.data;
-  const opening = movesSan ? detectOpening(movesSan) : null;
-  const result = await stockfish.analyze(fen, depth, multipv);
-  const top = result.lines[0];
-  const evalCpWhite = top?.evalCpWhite ?? 0;
-  const mateWhite = top?.mateWhite ?? null;
-
-  return {
-    fen,
-    turn: result.turn,
-    evalCpWhite,
-    mateWhite,
-    winPercentWhite: cpToWinPercent(evalCpWhite),
-    opening,
-    lines: result.lines,
-  };
+  return analyzePosition(analyze, parsed.data);
 });
 
-app.post("/api/engine/game-review", async (request, reply): Promise<GameReviewResponse | { error: string }> => {
+app.post("/api/engine/game-review", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (request, reply): Promise<GameReviewResponse | { error: string }> => {
   const parsed = GameReviewRequestSchema.safeParse(request.body);
   if (!parsed.success) {
     return reply.status(400).send({ error: "PGN invalide ou vide." });
   }
-  return runFullGameReview(stockfish, parsed.data.pgn);
+  return runFullGameReview(analyze, parsed.data.pgn);
 });
 
 app.get<{ Params: { username: string }; Querystring: { limit?: string } }>(
@@ -259,7 +291,7 @@ app.get<{ Params: { username: string }; Querystring: { limit?: string } }>(
   },
 );
 
-app.post("/api/chesscom/scan", async (request, reply): Promise<BatchScanResponse | { error: string }> => {
+app.post("/api/chesscom/scan", { config: { rateLimit: { max: 3, timeWindow: "1 minute" } } }, async (request, reply): Promise<BatchScanResponse | { error: string }> => {
   const parsed = BatchScanRequestSchema.safeParse(request.body);
   if (!parsed.success) {
     return reply.status(400).send({ error: "Paramètres du scanner invalides." });
@@ -303,50 +335,7 @@ app.post("/api/engine/bot-move", async (request, reply): Promise<BotMoveResponse
     });
   }
 
-  const bookSan = pickStyleBookSan(movesSan, bot.playstyle);
-  if (bookSan) {
-    const testNode = tree.playSan(bookSan);
-    if (testNode && testNode.uci && testNode.san) {
-      const quick = await stockfish.analyze(testNode.fen, 8, 1);
-      return {
-        uci: testNode.uci,
-        san: testNode.san,
-        evalCpWhite: quick.lines[0]?.evalCpWhite ?? 0,
-        source: "opening_book",
-        flavorLine: `Ouverture favorite (${bot.playstyle}) : ${testNode.san}`,
-      };
-    }
-  }
-
-  const searchDepth = bot.elo < 1000 ? 6 : bot.elo < 1700 ? 9 : bot.elo < 2300 ? 12 : 15;
-  const analysis = await stockfish.analyze(fen, searchDepth, 6);
-  const sign = analysis.turn === "white" ? 1 : -1;
-
-  const candidates = analysis.lines.map((l) => ({
-    uci: l.bestUci,
-    evalCpMover: l.evalCpWhite * sign,
-  }));
-
-  const styled = selectStyledMove(fen, candidates, bot);
-  if (!styled) {
-    const fallback = analysis.lines[0]!;
-    return {
-      uci: fallback.bestUci,
-      san: fallback.bestSan,
-      evalCpWhite: fallback.evalCpWhite,
-      source: "style_engine",
-      flavorLine: "À toi de jouer !",
-    };
-  }
-
-  const matchingLine = analysis.lines.find((l) => l.bestUci === styled.uci) ?? analysis.lines[0];
-  return {
-    uci: styled.uci,
-    san: styled.san,
-    evalCpWhite: matchingLine?.evalCpWhite ?? 0,
-    source: "style_engine",
-    flavorLine: styled.flavorLine,
-  };
+  return chooseBotMove(analyze, { fen, movesSan, bot });
 });
 
 app.post(
@@ -370,7 +359,7 @@ app.post(
     }
 
     const enriched = { ...parsed.data };
-    if (!enriched.bestMoveSan && stockfish.isBinaryPresent()) {
+    if (!enriched.bestMoveSan && !enriched.facts && stockfish.isBinaryPresent()) {
       try {
         const sf = await stockfish.analyze(enriched.fen, 12, 1);
         const top = sf.lines[0];
@@ -393,7 +382,8 @@ app.post(
         body: JSON.stringify({
           model: OLLAMA_MODEL,
           stream: false,
-          options: { temperature: 0.2 },
+          think: false,
+          options: { temperature: 0.2, num_ctx: 4096 },
           messages: [
             { role: "system", content: system },
             { role: "user", content: user },
@@ -446,6 +436,10 @@ app.get("/ws", { websocket: true }, (socket) => {
       }
 
       if (evt.type === "create_room") {
+        if (rooms.size >= MAX_ROOMS) {
+          send({ type: "error", message: "Trop de salles ouvertes, réessaie plus tard." });
+          return;
+        }
         let code = generateRoomCode();
         while (rooms.has(code)) code = generateRoomCode();
 
@@ -483,6 +477,7 @@ app.get("/ws", { websocket: true }, (socket) => {
           status: "waiting",
           winner: null,
           reason: null,
+          emptySince: null,
         };
         rooms.set(code, room);
         broadcastRoom(room);
@@ -497,6 +492,7 @@ app.get("/ws", { websocket: true }, (socket) => {
           return;
         }
         room.clients.set(socket, { socket, sessionId: evt.sessionId });
+        room.emptySince = null;
 
         if (room.whiteSessionId === evt.sessionId) {
           room.players.white = evt.playerName;
@@ -642,14 +638,12 @@ app.get("/ws", { websocket: true }, (socket) => {
   });
 
   socket.on("close", () => {
-    for (const [code, room] of rooms) {
-      room.clients.delete(socket);
-      if (room.clients.size === 0) {
-        rooms.delete(code);
-      }
+    for (const room of rooms.values()) {
+      if (room.clients.delete(socket) && room.clients.size === 0) room.emptySince = Date.now();
     }
   });
 });
 
+restoreRooms();
 await app.listen({ host: HOST, port: PORT });
 app.log.info(`GambitLab Server v0.4.0 listening on http://${HOST}:${PORT}`);

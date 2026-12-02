@@ -8,6 +8,7 @@ import {
   type AppSettings,
   type SavedGameRecord,
 } from "../bridge/storage";
+import { isDesktop } from "../bridge/native";
 import { BOARD_THEMES } from "./Board2D";
 import { Btn, Card, Field, INPUT, Toggle } from "./ui";
 
@@ -195,10 +196,11 @@ export function SettingsScreen({
             <p className="text-sm text-zinc-400">
               Parties, profil et réglages sont enregistrés sur cet appareil. La sauvegarde te permet
               de les garder dans un fichier ou de les transférer sur un autre PC.
+              {isDesktop && " Elle va dans Documents, dossier GambitLab/Sauvegardes."}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Btn kind="primary" onClick={exportAllData}>
-                Télécharger ma sauvegarde
+              <Btn kind="primary" onClick={() => void exportAllData().then(setMessage, (e) => setMessage(String(e)))}>
+                {isDesktop ? "Sauvegarder maintenant" : "Télécharger ma sauvegarde"}
               </Btn>
               <Btn onClick={() => fileRef.current?.click()}>Restaurer une sauvegarde</Btn>
             </div>

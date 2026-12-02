@@ -19,6 +19,7 @@ apps/desktop/src-tauri/binaries/*
 !.env.example
 
 # Local databases & logs
+apps/server/data/
 *.sqlite
 *.sqlite3
 *.db

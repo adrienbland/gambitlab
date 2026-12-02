@@ -20,7 +20,7 @@ export function resolveDefaultServerUrl(): string {
       return `${protocol}//${host}:4100`;
     }
   }
-  return envUrl ?? "http://127.0.0.1:4100";
+  return envUrl || "http://127.0.0.1:4100";
 }
 
 export function resolveWsUrl(httpServerUrl: string): string {

@@ -23,7 +23,7 @@ export function buildCoachPrompts(req: AICoachExplainRequest): {
     "RÈGLE ABSOLUE : Ne calcule jamais de variantes au hasard. Appuie-toi UNIQUEMENT sur l'évaluation et le meilleur coup Stockfish fournis dans le contexte.",
     "Réponds en français, directement au joueur (tutoiement), en 2 à 5 phrases simples et concrètes.",
     "Écris toujours les coups en toutes lettres (exemple : « cavalier en f3 »), jamais en notation abrégée.",
-    "Ne cite que des pièces présentes dans la liste fournie. Si tu ne sais pas, dis-le.",
+    "Tu rédiges à partir des FAITS VÉRIFIÉS fournis : n'invente aucune menace, aucune case, aucun coup. Si les faits ne répondent pas à la question, dis-le.",
     req.hintLevel === 1
       ? "MODE INDICE NIVEAU 1 : Donne uniquement une piste stratégique ou la zone de l'échiquier à regarder, SANS révéler ni la pièce ni la case."
       : req.hintLevel === 2
@@ -47,9 +47,12 @@ export function buildCoachPrompts(req: AICoachExplainRequest): {
     (req.bestMoveText ?? req.bestMoveSan)
       ? `Meilleur coup calculé par Stockfish : ${req.bestMoveText ?? req.bestMoveSan}`
       : null,
-    req.pvSan && req.pvSan.length > 0
-      ? `Suite optimale Stockfish (PV) : ${req.pvSan.join(" ")}`
-      : null,
+    req.facts?.length ? `FAITS VÉRIFIÉS :\n${req.facts.map((f) => `- ${f}`).join("\n")}` : null,
+    req.planText?.length
+      ? `Suite probable selon Stockfish : ${req.planText.join(" ; puis ")}`
+      : req.pvSan && req.pvSan.length > 0
+        ? `Suite optimale Stockfish (PV) : ${req.pvSan.join(" ")}`
+        : null,
     ...(req.history ?? []).map((h) => `${h.role === "player" ? "Joueur" : "Coach"} (avant) : ${h.text}`),
     req.question ? `Question du joueur : ${req.question}` : "Explique clairement pourquoi le coup de Stockfish est fort et quels sont les plans.",
   ].filter(Boolean);
@@ -87,13 +90,14 @@ export async function askCoach(
 
   if (config.mode === "local_ollama") {
     const ollamaUrl = (config.localOllamaUrl ?? "http://127.0.0.1:11434").replace(/\/$/, "");
-    const model = config.localModel ?? "qwen2.5:7b";
+    const model = config.localModel ?? "qwen3.5:9b";
     const res = await fetch(`${ollamaUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
         stream: false,
+        think: false,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

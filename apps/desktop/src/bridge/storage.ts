@@ -5,6 +5,7 @@ import type {
   PlayerProfile,
 } from "@gambitlab/protocol";
 import type { BoardTheme } from "../components/Board2D";
+import { isDesktop, nativeExport, nativeRead, nativeWrite } from "./native";
 
 export type GameMode = "bot" | "multiplayer" | "imported" | "chesscom";
 export type PlayerResult = "win" | "loss" | "draw";
@@ -96,7 +97,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   serverUrl: null,
   aiMode: "server_asus",
   localOllamaUrl: "http://127.0.0.1:11434",
-  localModel: "qwen2.5:7b",
+  localModel: "qwen3.5:9b",
   byokBaseUrl: "https://api.openai.com/v1",
   byokModel: "gpt-4o-mini",
 };
@@ -105,20 +106,51 @@ const SESSION_KEY = "gambitlab_session_id";
 const GAMES_KEY = "gambitlab_saved_games_v1";
 const SETTINGS_KEY = "gambitlab_settings_v1";
 const SCAN_KEY = "gambitlab_last_scan_v1";
-const MAX_GAMES = 500;
+// Browser storage is capped (~5 MB); files on disk are not
+const MAX_GAMES = isDesktop ? 20_000 : 500;
 
 export function loadJson<T>(key: string): T | null {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = isDesktop ? (cache.get(key) ?? null) : window.localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
 }
 
+/** Desktop: files in the app data folder, loaded once at startup. Browser: localStorage. */
+const cache = new Map<string, string>();
+/** Keys whose file could not be read: never overwrite them with defaults. */
+const unreadable = new Set<string>();
+let writes: Promise<void> = Promise.resolve();
+
+export async function loadNativeStore(): Promise<void> {
+  if (!isDesktop) return;
+  for (const key of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY]) {
+    try {
+      const raw = await nativeRead(key);
+      if (raw) cache.set(key, raw);
+    } catch (err) {
+      unreadable.add(key);
+      console.error(`Lecture impossible : ${key}`, err);
+    }
+  }
+}
+
 export function saveJson(key: string, value: unknown): boolean {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    const raw = JSON.stringify(value);
+    if (isDesktop) {
+      cache.set(key, raw);
+      if (!unreadable.has(key)) {
+        // One at a time, so an older save can never land after a newer one
+        writes = writes
+          .then(() => nativeWrite(key, raw))
+          .catch((err) => console.error(`Écriture impossible : ${key}`, err));
+      }
+    } else {
+      window.localStorage.setItem(key, raw);
+    }
     return true;
   } catch {
     return false; // quota
@@ -190,17 +222,21 @@ export function toPublicProfile(s: AppSettings, games: SavedGameRecord[]): Playe
   };
 }
 
-/** Everything the app keeps on this PC, as one JSON file. */
-export function exportAllData(): void {
-  const blob = new Blob(
-    [JSON.stringify({ app: "gambitlab", settings: loadSettings(), games: loadSavedGames() }, null, 2)],
-    { type: "application/json" },
+/** Everything the app keeps on this PC, as one JSON file. Returns a message for the player. */
+export async function exportAllData(): Promise<string> {
+  const json = JSON.stringify(
+    { app: "gambitlab", settings: loadSettings(), games: loadSavedGames() },
+    null,
+    2,
   );
+  if (isDesktop) return `Sauvegarde enregistrée : ${await nativeExport(json)}`;
+  const blob = new Blob([json], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `gambitlab-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+  return "Sauvegarde téléchargée.";
 }
 
 export function importAllData(text: string): { settings: AppSettings; games: SavedGameRecord[] } {
@@ -217,5 +253,5 @@ export function importAllData(text: string): { settings: AppSettings; games: Sav
 }
 
 export function clearSavedGames(): void {
-  window.localStorage.removeItem(GAMES_KEY);
+  saveJson(GAMES_KEY, []);
 }

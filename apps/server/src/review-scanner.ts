@@ -1,24 +1,16 @@
 import {
-  buildFrenchMoveComment,
-  classifyWinPercentDrop,
   computeMoveAccuracy,
   cpToWinPercent,
-  describeMove,
   detectOpening,
   extractPgnClockSeconds,
   GameTree,
-  parsePgnHeaders,
 } from "@gambitlab/chess-core";
 import type {
   BatchScanResponse,
   ChessComGameSummary,
   ChessComProfileResponse,
   CriticalBlunderPuzzle,
-  GameReviewResponse,
-  MoveClassification,
   OpeningDiagnosticStat,
-  ReviewedPly,
-  SideReviewSummary,
 } from "@gambitlab/protocol";
 import type { StockfishPool } from "./stockfish.js";
 
@@ -26,148 +18,6 @@ const CHESSCOM_HEADERS = {
   "User-Agent": "chess-study-client/0.3",
   Accept: "application/json",
 };
-
-function emptySummary(): SideReviewSummary {
-  return { accuracy: 100, best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
-}
-
-export async function runFullGameReview(
-  stockfish: StockfishPool,
-  pgn: string,
-): Promise<GameReviewResponse> {
-  const headers = parsePgnHeaders(pgn);
-  const tree = new GameTree();
-  tree.loadPgnMoves(pgn);
-  const mainline = tree.getMainlineNodes().slice(0, 140);
-  const movesSan = mainline.map((n) => n.san).filter((s): s is string => Boolean(s));
-  const opening = detectOpening(movesSan);
-
-  if (mainline.length === 0) {
-    return {
-      headers,
-      opening: null,
-      whiteSummary: emptySummary(),
-      blackSummary: emptySummary(),
-      plies: [],
-    };
-  }
-
-  // Evaluate root + each ply sequentially at fast depth 9 (~10-15ms/pos on AVX2)
-  const fens = [tree.root.fen, ...mainline.map((n) => n.fen)];
-  const evals: Array<{
-    evalCpWhite: number;
-    mateWhite: number | null;
-    bestSan: string;
-    bestUci: string;
-  }> = [];
-
-  for (const fen of fens) {
-    const res = await stockfish.analyze(fen, 8, 1);
-    const top = res.lines[0];
-    evals.push({
-      evalCpWhite: top?.evalCpWhite ?? 0,
-      mateWhite: top?.mateWhite ?? null,
-      bestSan: top?.bestSan ?? "",
-      bestUci: top?.bestUci ?? "",
-    });
-  }
-
-  const plies: ReviewedPly[] = [];
-  const whiteAccs: number[] = [];
-  const blackAccs: number[] = [];
-  const whiteSum = emptySummary();
-  const blackSum = emptySummary();
-
-  for (let i = 0; i < mainline.length; i++) {
-    const node = mainline[i]!;
-    const mover: "white" | "black" = fens[i]!.split(" ")[1] === "b" ? "black" : "white";
-    const before = evals[i]!;
-    const after = evals[i + 1]!;
-
-    // If checkmate was delivered on this ply, force decisive score
-    const checkmated = node.san?.includes("#") ?? false;
-    const afterCpWhite = checkmated
-      ? mover === "white"
-        ? 10000
-        : -10000
-      : after.evalCpWhite;
-    const afterMateWhite = checkmated ? (mover === "white" ? 0 : 0) : after.mateWhite;
-
-    const winBeforeWhite = cpToWinPercent(before.evalCpWhite);
-    const winAfterWhite = cpToWinPercent(afterCpWhite);
-
-    const winBeforeMover = mover === "white" ? winBeforeWhite : 100 - winBeforeWhite;
-    const winAfterMover = mover === "white" ? winAfterWhite : 100 - winAfterWhite;
-
-    const playedEngineBest = node.uci === before.bestUci || node.san === before.bestSan;
-    const classification: MoveClassification = playedEngineBest
-      ? "best"
-      : classifyWinPercentDrop(winBeforeMover, winAfterMover);
-
-    const accuracy = playedEngineBest ? 100 : computeMoveAccuracy(winBeforeMover, winAfterMover);
-    const targetSum = mover === "white" ? whiteSum : blackSum;
-    if (mover === "white") whiteAccs.push(accuracy);
-    else blackAccs.push(accuracy);
-
-    if (classification === "best" || classification === "great" || classification === "brilliant") {
-      targetSum.best++;
-    } else if (classification === "good") {
-      targetSum.good++;
-    } else if (classification === "inaccuracy") {
-      targetSum.inaccuracy++;
-    } else if (classification === "mistake") {
-      targetSum.mistake++;
-    } else {
-      targetSum.blunder++;
-    }
-
-    const bestSan = before.bestSan || node.san!;
-    const bestUci = before.bestUci || node.uci!;
-    const bestText = describeMove(fens[i]!, bestUci);
-    const commentFr = buildFrenchMoveComment({
-      classification,
-      isEngineBest: playedEngineBest,
-      bestText,
-      evalBeforeWhiteCp: before.evalCpWhite,
-      mateBefore: before.mateWhite,
-      evalAfterWhiteCp: afterCpWhite,
-      mateAfter: afterMateWhite,
-    });
-
-    plies.push({
-      ply: node.ply,
-      mover,
-      san: node.san!,
-      uci: node.uci!,
-      fenBefore: fens[i]!,
-      fenAfter: node.fen,
-      evalCpWhite: afterCpWhite,
-      mateWhite: afterMateWhite,
-      winPercentWhite: winAfterWhite,
-      accuracy,
-      classification,
-      bestSan,
-      bestUci,
-      playedText: describeMove(fens[i]!, node.uci!),
-      bestText,
-      commentFr,
-    });
-  }
-
-  const avg = (arr: number[]) =>
-    arr.length === 0 ? 100 : Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10;
-
-  whiteSum.accuracy = avg(whiteAccs);
-  blackSum.accuracy = avg(blackAccs);
-
-  return {
-    headers,
-    opening,
-    whiteSummary: whiteSum,
-    blackSummary: blackSum,
-    plies,
-  };
-}
 
 export async function fetchChessComProfileAndGames(
   rawUsername: string,
@@ -468,6 +318,8 @@ export async function runBatchDiagnosticScan(params: {
       body: JSON.stringify({
         model: params.ollamaModel,
         stream: false,
+        think: false,
+        options: { num_ctx: 4096 },
         messages: [
           {
             role: "system",

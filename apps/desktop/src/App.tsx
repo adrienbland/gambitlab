@@ -26,11 +26,13 @@ import {
   describePosition,
   detectOpening,
   evalInWords,
+  findCoachErrors,
   frenchSan,
   GameTree,
   getMaterialSummary,
   INITIAL_FEN,
   parsePgnHeaders,
+  positionFacts,
 } from "@gambitlab/chess-core";
 import { askCoach } from "@gambitlab/ai-coach";
 import {
@@ -193,6 +195,9 @@ export function App() {
 
   // Multiplayer
   const wsRef = useRef<WebSocket | null>(null);
+  const roomCodeRef = useRef<string | null>(null);
+  const ensureWsRef = useRef<() => Promise<WebSocket>>(() => Promise.reject(new Error("init")));
+  const joinMessage = useRef<(code: string) => string>(() => "");
   const [roomCodeInput, setRoomCodeInput] = useState("");
   const [room, setRoom] = useState<(RoomStatePayload & { receivedAt: number }) | null>(null);
   const [wsError, setWsError] = useState<string | null>(null);
@@ -289,6 +294,7 @@ export function App() {
         if (evt.type === "error") setWsError(evt.message);
         if (evt.type !== "room_state") return;
         const state = evt;
+        roomCodeRef.current = state.status === "finished" ? null : state.roomCode;
         setRoom((prev) => {
           if (prev && state.movesUci.length > prev.movesUci.length) {
             const san = state.movesSan[state.movesSan.length - 1] ?? "";
@@ -336,10 +342,27 @@ export function App() {
           });
         }
       };
+      ws.onclose = () => {
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
+        const code = roomCodeRef.current;
+        if (!code) return;
+        setWsError("Connexion perdue, reconnexion...");
+        setTimeout(() => {
+          if (roomCodeRef.current !== code || wsRef.current) return;
+          ensureWsRef.current()
+            .then((next) => next.send(joinMessage.current(code)))
+            .catch(() => {});
+        }, 2000);
+      };
       ws.onopen = () => resolve(ws);
       ws.onerror = () => reject(new Error("Connexion au serveur impossible."));
     });
   }, [serverUrl, playMoveSound, upsertGame]);
+
+  ensureWsRef.current = ensureWs;
+  joinMessage.current = (roomCode) =>
+    JSON.stringify({ type: "join_room", sessionId, roomCode, playerName: myName, profile: myProfile });
 
   const sendWs = (payload: Record<string, unknown>) =>
     wsRef.current?.send(JSON.stringify({ sessionId, ...payload }));
@@ -347,6 +370,7 @@ export function App() {
   const openRoom = async (payload: Record<string, unknown>) => {
     setWsError(null);
     setRoom(null);
+    roomCodeRef.current = null;
     setScreen("multiplayer_match");
     try {
       const ws = await ensureWs();
@@ -849,20 +873,44 @@ export function App() {
       const top = matched ? undefined : (await analysisHere())?.lines[0];
       const before = path[path.length - 2]?.fen ?? tree.root.fen;
       const bestMoveText = matched?.bestText ?? (top ? describeMove(fen, top.bestUci) : undefined);
-      const res = await askCoach(
+      const coachFen = matched?.fenBefore ?? fen;
+      const player = screen === "bot_match" && match ? match.humanColor : orientation;
+      const evalText = matched
+        ? evalInWords(matched.evalCpWhite, matched.mateWhite)
+        : top
+          ? evalInWords(top.evalCpWhite, top.mateWhite)
+          : null;
+      // In words: small models misread raw numbers
+      const facts = [
+        ...(evalText ? [`Évaluation de Stockfish : ${evalText}.`] : []),
+        ...positionFacts(coachFen, player),
+      ];
+      // Every move the coach is told about, with the position it is played in
+      const known: Array<{ fenBefore: string; uci: string }> = [];
+      if (matched) known.push({ fenBefore: coachFen, uci: matched.uci }, { fenBefore: coachFen, uci: matched.bestUci });
+      else if (node.uci) known.push({ fenBefore: before, uci: node.uci });
+      const line = new GameTree(coachFen);
+      const planText: string[] = [];
+      for (const uci of top?.pvUci.slice(0, 4) ?? []) {
+        const at = line.current.fen;
+        if (!line.playUci(uci)) break;
+        known.push({ fenBefore: at, uci });
+        planText.push(describeMove(at, uci));
+      }
+      const askOnce = (q: string) => askCoach(
         {
-          fen: matched?.fenBefore ?? fen,
-          boardText: describePosition(matched?.fenBefore ?? fen),
+          fen: coachFen,
+          boardText: describePosition(coachFen),
+          facts,
+          planText,
           openingName: opening?.name,
           lastMoveText: matched?.playedText ?? (node.uci ? describeMove(before, node.uci) : undefined),
           bestMoveSan: matched?.bestSan ?? top?.bestSan,
           bestMoveText,
-          pvSan: top?.pvSan.map(frenchSan),
-          evalCp: matched?.evalCpWhite ?? top?.evalCpWhite,
           classification: matched?.classification,
-          playerColor: screen === "bot_match" ? match?.humanColor : orientation,
+          playerColor: player,
           history: history.map((h) => ({ ...h, text: h.text.slice(0, 1500) })),
-          question,
+          question: q.slice(0, 1000),
         },
         {
           mode: settings.aiMode,
@@ -874,8 +922,20 @@ export function App() {
           byokApiKey,
         },
       );
+      let res = await askOnce(question);
+      let errors = findCoachErrors(res.explanation, coachFen, known);
+      if (errors.length > 0) {
+        res = await askOnce(
+          `${question}\n(Ta réponse précédente citait des éléments faux : ${errors.join(", ")}. Recommence sans eux.)`,
+        );
+        errors = findCoachErrors(res.explanation, coachFen, known);
+      }
+      const answer =
+        errors.length === 0
+          ? res.explanation
+          : `Voici ce qui est sûr dans cette position :\n${facts.map((f) => `• ${f}`).join("\n")}`;
       // Small LLMs can misquote squares: the exact engine move always closes the answer
-      reply(bestMoveText ? `${res.explanation}\n\nStockfish conseille : ${bestMoveText}.` : res.explanation);
+      reply(bestMoveText ? `${answer}\n\nStockfish conseille : ${bestMoveText}.` : answer);
     } catch (err) {
       reply(err instanceof Error ? err.message : "Le coach ne répond pas.");
     } finally {

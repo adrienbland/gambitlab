@@ -8,7 +8,11 @@ import {
   describePosition,
   detectOpening,
   evalInWords,
+  findCoachErrors,
   frenchSan,
+  INITIAL_FEN,
+  parseUciAnalysis,
+  positionFacts,
   extractPgnClockSeconds,
   GameTree,
   getMaterialSummary,
@@ -126,6 +130,28 @@ describe("GameTree & Chess Core", () => {
     const reloaded = new GameTree();
     expect(reloaded.loadPgnMoves(custom.toPgn())).toBe(1);
     expect(reloaded.current.fen).toBe(custom.current.fen);
+  });
+
+  it("computes verified facts and catches false coach claims", () => {
+    // White knight c7 forks king e8 and rook a8
+    const fork = positionFacts("r3k3/2N5/8/8/8/8/8/4K3 b - - 0 30", "black").join(" ");
+    expect(fork).toContain("Fourchette adverse : cavalier c7");
+    expect(fork).toContain("tour a8");
+    // Black knight e6... pinned on its king by rook e1
+    const pin = positionFacts("4k3/8/4n3/8/8/8/8/K3R3 b - - 0 30", "black").join(" ");
+    expect(pin).toContain("clouée sur son roi : cavalier e6 (par tour e1)");
+
+    const moves = [{ fenBefore: INITIAL_FEN, uci: "g1f3" }];
+    expect(findCoachErrors("Développe le cavalier en f3, ton fou f1 suivra.", INITIAL_FEN, moves)).toEqual([]);
+    expect(findCoachErrors("Joue d1-d4 avec le fou en c5.", INITIAL_FEN, moves)).toEqual(["fou c5", "d1-d4"]);
+  });
+
+  it("parses raw UCI output", () => {
+    const { lines } = parseUciAnalysis("4k3/8/8/8/8/8/8/K3R3 b - - 0 30", [
+      "info depth 5 multipv 1 score cp -120 nodes 1 pv e8d7 a1b1",
+    ]);
+    expect(lines[0]?.evalCpWhite).toBe(120);
+    expect(lines[0]?.bestUci).toBe("e8d7");
   });
 
   it("computes accuracy % and readable French review comments", () => {

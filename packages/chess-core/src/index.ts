@@ -10,6 +10,8 @@ export { INITIAL_FEN };
 export * from "./openings.js";
 export * from "./style-selector.js";
 export * from "./review-helpers.js";
+export * from "./engine.js";
+export * from "./facts.js";
 
 export type PieceRole = "queen" | "rook" | "bishop" | "knight" | "pawn";
 
