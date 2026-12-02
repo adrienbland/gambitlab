@@ -32,6 +32,13 @@ fn engine_analyze(
     result
 }
 
+/// Frees stockfish(.exe) so an update can replace it.
+#[tauri::command(async)]
+fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> {
+    *state.0.lock().map_err(|e| e.to_string())? = None;
+    Ok(())
+}
+
 #[tauri::command(async)]
 fn store_read(app: AppHandle, key: String) -> Result<Option<String>, String> {
     store::read(&app.path().app_data_dir().map_err(|e| e.to_string())?, &key)
@@ -70,11 +77,13 @@ fn export_backup(app: AppHandle, contents: String) -> Result<String, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(EngineState::default())
         .manage(StoreLock::default())
         .invoke_handler(tauri::generate_handler![
             engine_analyze,
+            engine_stop,
             store_read,
             store_write,
             export_backup

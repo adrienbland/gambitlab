@@ -55,6 +55,7 @@ import { PlayerBar } from "./components/PlayerBar";
 import { ProfileModal } from "./components/ProfileModal";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
@@ -1180,6 +1181,7 @@ export function App() {
 
       {screen === "home" && (
         <main className="max-w-5xl w-full mx-auto px-4 py-8 space-y-6">
+          <UpdateBanner />
           <h1 className="text-2xl font-bold text-white">Bonjour {myName}, on joue ?</h1>
 
           {resumable.map((g) => (

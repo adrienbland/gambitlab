@@ -1,3 +1,6 @@
+/** Multiplayer, Chess.com and coach server used by the installed app. */
+const PUBLIC_SERVER_URL = "https://gambitlab.duckdns.org";
+
 export type RuntimeEnvironment = "tauri_desktop" | "web_mirror";
 
 export function detectRuntime(): RuntimeEnvironment {
@@ -20,7 +23,8 @@ export function resolveDefaultServerUrl(): string {
       return `${protocol}//${host}:4100`;
     }
   }
-  return envUrl || "http://127.0.0.1:4100";
+  if (envUrl) return envUrl;
+  return detectRuntime() === "tauri_desktop" ? PUBLIC_SERVER_URL : "http://127.0.0.1:4100";
 }
 
 export function resolveWsUrl(httpServerUrl: string): string {
