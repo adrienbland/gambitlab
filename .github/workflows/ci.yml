@@ -27,3 +27,7 @@ jobs:
         run: pnpm test
       - name: Build packages, server & web bundle
         run: pnpm build
+      - name: Run Rust unit tests (storage)
+        run: |
+          rustc --edition 2021 --test apps/desktop/src-tauri/src/store.rs -o store_tests
+          ./store_tests
