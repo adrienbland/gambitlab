@@ -17,13 +17,13 @@ const output = new Writable({
 const rl = readline.createInterface({ input: process.stdin, output, terminal: true });
 const ask = (label: string, secret = false) =>
   new Promise<string>((resolve) => {
-    process.stdout.write(label);
-    hidden = secret;
-    rl.question("", (answer) => {
+    // The label must be readline's own prompt: in a terminal it erases anything else on the line
+    rl.question(label, (answer) => {
       hidden = false;
       if (secret) process.stdout.write("\n");
       resolve(answer);
     });
+    hidden = secret;
   });
 
 const user = (await ask("Identifiant admin : ")).trim();
