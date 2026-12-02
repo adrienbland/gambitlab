@@ -2,10 +2,23 @@ mod engine;
 mod store;
 
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State, Url};
+use tauri_plugin_updater::{Update, UpdaterExt};
+
+const UPDATES: &str = "https://gambitlab.duckdns.org/updates";
 
 #[derive(Default)]
 struct EngineState(Mutex<Option<engine::Engine>>);
+
+#[derive(Default)]
+struct PendingUpdate(Mutex<Option<Update>>);
+
+#[derive(serde::Serialize)]
+struct UpdateInfo {
+    version: String,
+    body: Option<String>,
+}
 
 #[derive(Default)]
 struct StoreLock(Mutex<()>);
@@ -30,13 +43,6 @@ fn engine_analyze(
         *slot = None; // restart on next call
     }
     result
-}
-
-/// Frees stockfish(.exe) so an update can replace it.
-#[tauri::command(async)]
-fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> {
-    *state.0.lock().map_err(|e| e.to_string())? = None;
-    Ok(())
 }
 
 #[tauri::command(async)]
@@ -74,16 +80,74 @@ fn export_backup(app: AppHandle, contents: String) -> Result<String, String> {
     Ok(path.display().to_string())
 }
 
+/// `beta` follows the test channel; both manifests carry the same signed installers.
+#[tauri::command]
+async fn update_check(
+    app: AppHandle,
+    pending: State<'_, PendingUpdate>,
+    beta: bool,
+) -> Result<Option<UpdateInfo>, String> {
+    let path = if beta { "beta/latest.json" } else { "latest.json" };
+    let url = Url::parse(&format!("{UPDATES}/{path}")).map_err(|e| e.to_string())?;
+    let update = app
+        .updater_builder()
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?;
+    let info = update.as_ref().map(|u| UpdateInfo {
+        version: u.version.clone(),
+        body: u.body.clone(),
+    });
+    *pending.0.lock().map_err(|e| e.to_string())? = update;
+    Ok(info)
+}
+
+#[tauri::command]
+async fn update_install(
+    app: AppHandle,
+    pending: State<'_, PendingUpdate>,
+    engine: State<'_, EngineState>,
+    events: Channel<Option<u32>>,
+) -> Result<(), String> {
+    let update = pending
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+        .ok_or("Aucune mise à jour en attente")?;
+    let mut done = 0usize;
+    let bytes = update
+        .download(
+            |chunk, total| {
+                done += chunk;
+                let percent = total.map(|t| ((done as u64 * 100) / t.max(1)).min(100) as u32);
+                let _ = events.send(percent);
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    // Frees stockfish(.exe) so the installer can replace it
+    *engine.0.lock().map_err(|e| e.to_string())? = None;
+    update.install(bytes).map_err(|e| e.to_string())?;
+    app.restart()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
         .manage(EngineState::default())
         .manage(StoreLock::default())
+        .manage(PendingUpdate::default())
         .invoke_handler(tauri::generate_handler![
             engine_analyze,
-            engine_stop,
+            update_check,
+            update_install,
             store_read,
             store_write,
             export_backup

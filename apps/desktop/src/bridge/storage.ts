@@ -5,6 +5,7 @@ import type {
   PlayerProfile,
 } from "@gambitlab/protocol";
 import type { BoardTheme } from "../components/Board2D";
+import { CHANNEL_KEY, channel, readChannel, scoped, type Channel } from "./channel";
 import { isDesktop, nativeExport, nativeRead, nativeWrite } from "./native";
 
 export type GameMode = "bot" | "multiplayer" | "imported" | "chesscom";
@@ -43,6 +44,7 @@ export interface AppSettings {
   chesscom: (Omit<ChessComProfileResponse, "recentGames"> & { syncedAt: number }) | null;
   // Board
   boardTheme: BoardTheme;
+  pieceSet: "net" | "classic";
   coordinates: boolean;
   showDests: boolean;
   highlightLastMove: boolean;
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shareChessCom: true,
   chesscom: null,
   boardTheme: "emerald",
+  pieceSet: "net",
   coordinates: true,
   showDests: true,
   highlightLastMove: true,
@@ -136,7 +139,7 @@ const MAX_GAMES = isDesktop ? 20_000 : 500;
 
 export function loadJson<T>(key: string): T | null {
   try {
-    const raw = isDesktop ? (cache.get(key) ?? null) : window.localStorage.getItem(key);
+    const raw = isDesktop ? (cache.get(scoped(key)) ?? null) : window.localStorage.getItem(scoped(key));
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
@@ -151,7 +154,9 @@ let writes: Promise<void> = Promise.resolve();
 
 export async function loadNativeStore(): Promise<void> {
   if (!isDesktop) return;
-  for (const key of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1"]) {
+  readChannel(await nativeRead(CHANNEL_KEY).catch(() => null));
+  for (const name of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1"]) {
+    const key = scoped(name);
     try {
       const raw = await nativeRead(key);
       if (raw) cache.set(key, raw);
@@ -166,15 +171,16 @@ export function saveJson(key: string, value: unknown): boolean {
   try {
     const raw = JSON.stringify(value);
     if (isDesktop) {
-      cache.set(key, raw);
-      if (!unreadable.has(key)) {
+      const file = scoped(key);
+      cache.set(file, raw);
+      if (!unreadable.has(file)) {
         // One at a time, so an older save can never land after a newer one
         writes = writes
-          .then(() => nativeWrite(key, raw))
+          .then(() => nativeWrite(file, raw))
           .catch((err) => console.error(`Écriture impossible : ${key}`, err));
       }
     } else {
-      window.localStorage.setItem(key, raw);
+      window.localStorage.setItem(scoped(key), raw);
     }
     return true;
   } catch {
@@ -195,6 +201,14 @@ export function getTabSessionId(): string {
   }
   return id;
 }
+
+/** Desktop only: switches channel, then restarts the interface with the other saves. */
+export async function setChannel(next: Channel): Promise<void> {
+  await writes;
+  await nativeWrite(CHANNEL_KEY, JSON.stringify(next));
+  window.location.reload();
+}
+export { channel };
 
 export function loadSettings(): AppSettings {
   return { ...DEFAULT_SETTINGS, ...(loadJson<Partial<AppSettings>>(SETTINGS_KEY) ?? {}) };

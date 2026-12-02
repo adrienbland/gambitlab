@@ -4,11 +4,13 @@ import {
   clearSavedGames,
   exportAllData,
   importAllData,
+  setChannel,
   DEFAULT_SETTINGS,
   type AppSettings,
   type SavedGameRecord,
 } from "../bridge/storage";
 import { APP_VERSION } from "../bridge/identity";
+import { channel, isTestUrl } from "../bridge/channel";
 import { isDesktop } from "../bridge/native";
 import { BOARD_THEMES } from "./Board2D";
 import { Btn, Card, Field, INPUT, Toggle } from "./ui";
@@ -32,6 +34,7 @@ export function SettingsScreen({
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Échiquier");
   const [message, setMessage] = useState<string | null>(null);
+  const [testUrl, setTestUrl] = useState(channel().url);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const range = (label: string, value: number, min: number, max: number, step: number, text: string, set: (v: number) => void): ReactNode => (
@@ -91,6 +94,30 @@ export function SettingsScreen({
                       <span className="flex-1" style={{ background: t.dark }} />
                     </span>
                     {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="py-2 space-y-2">
+              <span className="block text-sm text-zinc-100">Pièces</span>
+              <div className="flex gap-2">
+                {(
+                  [
+                    ["net", "Net", "gras, lisible partout"],
+                    ["classic", "Classique", "traits fins"],
+                  ] as const
+                ).map(([id, label, hint]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={settings.pieceSet === id}
+                    onClick={() => update({ pieceSet: id })}
+                    className={`rounded-xl px-4 py-2 border text-left ${
+                      settings.pieceSet === id ? "border-amber-500 text-amber-300" : "border-zinc-800 text-zinc-300"
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{label}</span>
+                    <span className="block text-xs text-zinc-500">{hint}</span>
                   </button>
                 ))}
               </div>
@@ -234,6 +261,34 @@ export function SettingsScreen({
                 }
               }}
             />
+            {isDesktop && (
+              <div className="space-y-2 pt-3 border-t border-white/10">
+                <span className="block text-sm text-zinc-100">
+                  Canal de test {channel().test ? "(actif)" : ""}
+                </span>
+                <p className="text-xs text-zinc-500">
+                  Reçoit les versions d'essai et utilise un autre serveur. Les parties y sont séparées des vraies.
+                </p>
+                {channel().test ? (
+                  <Btn onClick={() => void setChannel({ test: false, url: channel().url })}>Revenir au canal normal</Btn>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      className={`${INPUT} font-mono`}
+                      placeholder="Adresse du serveur de test"
+                      value={testUrl}
+                      onChange={(e) => setTestUrl(e.target.value)}
+                    />
+                    <Btn
+                      disabled={!isTestUrl(testUrl.trim())}
+                      onClick={() => void setChannel({ test: true, url: testUrl.trim() })}
+                    >
+                      Activer
+                    </Btn>
+                  </div>
+                )}
+              </div>
+            )}
             <p className="text-xs text-zinc-500">
               Version {APP_VERSION}. Confidentialité et licences : gambitlab.duckdns.org
             </p>

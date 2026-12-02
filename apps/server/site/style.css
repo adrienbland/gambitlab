@@ -43,3 +43,5 @@ main>h1{font-size:clamp(2rem,5vw,3.2rem)}main>h2{font-size:1.5rem;margin:2.4rem 
 @media(max-width:56rem){.hero,.split,.flip{grid-template-columns:1fr}.flip>div:first-child{order:0}.hero{min-height:0}.versus{grid-template-columns:1fr}.arrow{rotate:90deg}.bento{grid-template-columns:1fr 1fr}.tilt{--rx:8deg;--ry:-6deg;--rz:0deg}}
 @media(max-width:34rem){.full{grid-template-columns:1fr}.bento{grid-template-columns:1fr}.wide{grid-column:auto;grid-row:auto}nav{gap:1rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .reveal{opacity:1;translate:0;transition:none}.tilt{transform:none;transition:none}.board img,.evalbar i{transition:none}.fade,.shake{animation:none!important}}
+.ribbon{background:#7c3aed;color:#fff;text-align:center;border-radius:.7rem;padding:.4rem;font-weight:700;margin:0}.vers{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}.log{max-height:14rem;overflow:auto;font-size:.85rem}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:1.2rem;padding:1.5rem;max-width:26rem}dialog::backdrop{background:#000a}dialog .login{margin:0}

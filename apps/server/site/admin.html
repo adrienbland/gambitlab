@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>GambitLab, administration</title>
-<link rel="icon" href="/site/icon.png"><link rel="stylesheet" href="/site/style.css?v=2"><script src="/admin/admin.js" defer></script></head>
+<link rel="icon" href="/site/icon.png"><link rel="stylesheet" href="/site/style.css?v=3"><script src="/admin/admin.js" defer></script></head>
 <body class="admin"><main>
 <form id="login" class="login" hidden><h1>Administration</h1>
 <label>Identifiant<br><input id="user" autocomplete="username" required></label>
@@ -10,6 +10,9 @@
 <div id="app" hidden>
 <div class="row"><h1>Activité</h1><div class="row"><span id="updated" class="muted"></span><button id="logout" class="ghost">Se déconnecter</button></div></div>
 <div id="alerts"></div><div id="tiles" class="tiles"></div>
+<section id="releases" hidden><h2>Versions</h2><div id="versTiles" class="vers"></div>
+<div class="row"><div class="row"><button id="relBuild">Construire</button><button id="relTest">Mettre en test</button><button id="relProd">Passer en production</button><button id="relBack" class="ghost">Revenir en arrière</button></div></div>
+<p id="relInfo" class="muted" role="status"></p><pre id="relLog" class="log" hidden></pre></section>
 <h2>Requêtes par heure, 24 dernières heures</h2>
 <div class="chart"><div id="bars" class="bars"></div><div class="axis"><span id="axisStart"></span><span>maintenant</span></div><div id="tip" class="tip">Survole une barre pour le détail.</div></div>
 <h2>Parties en cours et récentes</h2><div class="table"><table><thead><tr><th>Salle</th><th>Blancs</th><th>Noirs</th><th>État</th><th>Coups</th><th>Connectés</th></tr></thead><tbody id="rooms"></tbody></table></div>
@@ -18,7 +21,7 @@
 <h2>Joueurs bloqués</h2><div class="table"><table><thead><tr><th>Pseudo</th><th>Identifiant</th><th>IP bloquées</th><th>Raison</th><th>Depuis</th><th></th></tr></thead><tbody id="blocks"></tbody></table></div>
 <h2>Messages reçus</h2><div class="table"><table><thead><tr><th>Date</th><th>Réponse à</th><th>Message</th><th></th></tr></thead><tbody id="messages"></tbody></table></div>
 <h2>Fonctions les plus appelées</h2><div class="table"><table><thead><tr><th>Fonction</th><th>Appels</th><th>Erreurs</th><th>Durée moyenne</th></tr></thead><tbody id="routes"></tbody></table></div>
-<div class="row"><h2>Événements</h2><div class="row"><select id="kind"><option value="">Tous les types</option><option value="http">Requêtes</option><option value="room_create">Salle créée</option><option value="room_join">Salle rejointe</option><option value="game_start">Début de partie</option><option value="game_end">Fin de partie</option><option value="rejected">Refusé</option><option value="disconnect">Déconnexion</option><option value="blocked">Blocage</option><option value="unblocked">Déblocage</option><option value="admin_login">Connexion admin</option><option value="admin_login_failed">Échec admin</option></select>
+<div class="row"><h2>Événements</h2><div class="row"><select id="kind"><option value="">Tous les types</option><option value="http">Requêtes</option><option value="room_create">Salle créée</option><option value="room_join">Salle rejointe</option><option value="game_start">Début de partie</option><option value="game_end">Fin de partie</option><option value="rejected">Refusé</option><option value="disconnect">Déconnexion</option><option value="blocked">Blocage</option><option value="unblocked">Déblocage</option><option value="release">Versions</option><option value="admin_login">Connexion admin</option><option value="admin_login_failed">Échec admin</option></select>
 <label><input id="problems" type="checkbox"> Problèmes seulement</label><button id="clear" class="ghost" hidden>Tous les joueurs</button></div></div>
 <div class="table"><table><thead><tr><th>Heure</th><th>Type</th><th>Joueur</th><th>Détail</th><th>Résultat</th></tr></thead><tbody id="events"></tbody></table></div>
-<p class="muted" id="retention"></p></div></main></body></html>
+<p class="muted" id="retention"></p></div><dialog id="confirm"><form method="dialog" class="login"><h2 id="confirmTitle"></h2><p id="confirmText"></p><label>Ton mot de passe admin<br><input id="confirmPassword" type="password" autocomplete="current-password" required></label><button value="ok">Confirmer</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></form></dialog></main></body></html>

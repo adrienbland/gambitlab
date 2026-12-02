@@ -8,3 +8,4 @@
 apps/server/data
 apps/desktop/src-tauri
 !apps/desktop/src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu
+apps/server/data-test

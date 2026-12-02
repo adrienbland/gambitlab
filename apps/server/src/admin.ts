@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Block, BlockList } from "./blocks.js";
 import type { Messages } from "./messages.js";
 import type { Monitor } from "./monitor.js";
+import { ACTIONS, type ReleaseAction, type Releases } from "./releases.js";
 
 const SESSION_MS = 8 * 3600_000;
 const COOKIE = "gl_admin";
@@ -45,6 +46,8 @@ export interface AdminDeps {
   aiOk: () => Promise<boolean>;
   blocks: BlockList;
   messages: Messages;
+  /** Absent on the test server */
+  releases: Releases | null;
   /** Cuts the open connections of a player who was just blocked */
   onBlocked: (block: Block) => void;
 }
@@ -130,6 +133,41 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       aiOk: await deps.aiOk(),
     },
   }));
+
+  app.get("/admin/api/releases", { preHandler: requireAdmin }, async () => ({
+    available: deps.releases !== null,
+    status: deps.releases?.read() ?? null,
+  }));
+
+  app.post<{ Body: { action?: unknown; version?: unknown; password?: unknown } }>(
+    "/admin/api/releases",
+    { preHandler: requireAdmin, bodyLimit: 2048, config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+    async (request, reply) => {
+      const { action, version, password } = request.body ?? {};
+      if (!deps.releases) return reply.status(404).send({ error: "Indisponible ici." });
+      if (
+        !ACTIONS.includes(action as ReleaseAction) ||
+        typeof version !== "string" ||
+        !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version)
+      ) {
+        return reply.status(400).send({ error: "Demande invalide." });
+      }
+      // What players receive: the password again, even with an open session
+      if (action === "prod" || action === "rollback") {
+        const account = readAccount(accountFile)!;
+        const given = derive(typeof password === "string" ? password.slice(0, 200) : "", account.salt);
+        if (!timingSafeEqual(given, Buffer.from(account.hash, "hex"))) {
+          monitor.record({ kind: "admin_login_failed", detail: `confirmation ${action}` });
+          return reply.status(403).send({ error: "Mot de passe incorrect." });
+        }
+      }
+      if (!deps.releases.request(action as ReleaseAction, version)) {
+        return reply.status(409).send({ error: "Une demande est déjà en attente." });
+      }
+      monitor.record({ kind: "release", detail: `${action} ${version}` });
+      return { ok: true };
+    },
+  );
 
   app.get("/admin/api/blocks", { preHandler: requireAdmin }, async () => deps.blocks.all());
 

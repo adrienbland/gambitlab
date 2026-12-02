@@ -71,11 +71,11 @@ export function renderChangelog(md: string): string {
 
 export function registerSiteRoutes(
   app: FastifyInstance,
-  { updatesDir, siteDir, webDir, changelog }: { updatesDir: string; siteDir: string; webDir: string; changelog: string },
+  { test, updatesDir, siteDir, webDir, changelog }: { test: boolean; updatesDir: string; siteDir: string; webDir: string; changelog: string },
 ): void {
-  const readManifest = (): Manifest | null => {
+  const readManifest = (dir = updatesDir): Manifest | null => {
     try {
-      return JSON.parse(fs.readFileSync(path.join(updatesDir, "latest.json"), "utf8")) as Manifest;
+      return JSON.parse(fs.readFileSync(path.join(dir, "latest.json"), "utf8")) as Manifest;
     } catch {
       return null;
     }
@@ -84,27 +84,33 @@ export function registerSiteRoutes(
     reply
       .type("text/html; charset=utf-8")
       .header("Cache-Control", "no-cache")
-      .send(versioned(layout(title, body)));
+      .send(versioned(layout(test ? `TEST, ${title}` : title, test ? `<p class="ribbon">Environnement de test</p>${body}` : body)));
 
-  app.get("/updates/latest.json", async (_request, reply) => {
-    const manifest = readManifest();
-    if (!manifest) return reply.status(404).send({ error: "Aucune version publiée." });
-    return reply.header("Cache-Control", "no-cache").send(manifest);
-  });
+  // Production, and the versions being tested
+  for (const [prefix, dir] of [
+    ["/updates", updatesDir],
+    ["/updates/beta", path.join(updatesDir, "beta")],
+  ] as const) {
+    app.get(`${prefix}/latest.json`, async (_request, reply) => {
+      const manifest = readManifest(dir);
+      if (!manifest) return reply.status(404).send({ error: "Aucune version publiée." });
+      return reply.header("Cache-Control", "no-cache").send(manifest);
+    });
 
-  app.get<{ Params: { name: string } }>("/updates/files/:name", async (request, reply) => {
-    const { name } = request.params;
-    const file = path.join(updatesDir, "files", name);
-    // Plain installer names only: no separators, no dotfiles
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.(exe|AppImage|tar\.gz)$/.test(name) || !fs.existsSync(file)) {
-      return reply.status(404).send({ error: "Fichier introuvable." });
-    }
-    return reply
-      .header("Content-Type", "application/octet-stream")
-      .header("Content-Length", fs.statSync(file).size)
-      .header("Content-Disposition", `attachment; filename="${name}"`)
-      .send(fs.createReadStream(file));
-  });
+    app.get<{ Params: { name: string } }>(`${prefix}/files/:name`, async (request, reply) => {
+      const { name } = request.params;
+      const file = path.join(dir, "files", name);
+      // Plain installer names only: no separators, no dotfiles
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.(exe|AppImage|tar\.gz)$/.test(name) || !fs.existsSync(file)) {
+        return reply.status(404).send({ error: "Fichier introuvable." });
+      }
+      return reply
+        .header("Content-Type", "application/octet-stream")
+        .header("Content-Length", fs.statSync(file).size)
+        .header("Content-Disposition", `attachment; filename="${name}"`)
+        .send(fs.createReadStream(file));
+    });
+  }
 
   // One version for all the assets: any change gives every URL a new name
   const hash = createHash("sha256");

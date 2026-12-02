@@ -3,6 +3,8 @@ export interface EvalBarProps {
   mateWhite: number | null;
   winPercentWhite: number;
   orientation: "white" | "black";
+  /** Thin bar above the board, for phones */
+  horizontal?: boolean;
 }
 
 export function EvalBar({
@@ -10,6 +12,7 @@ export function EvalBar({
   mateWhite,
   winPercentWhite,
   orientation,
+  horizontal = false,
 }: EvalBarProps) {
   const clampedPct = Math.max(3, Math.min(97, winPercentWhite));
   // Height of White's bar portion
@@ -23,6 +26,27 @@ export function EvalBar({
       : `${evalCpWhite >= 0 ? "+" : ""}${(evalCpWhite / 100).toFixed(1)}`;
 
   const whiteAhead = evalCpWhite >= 0;
+
+  if (horizontal) {
+    return (
+      <div
+        title={`Évaluation Stockfish : ${formattedScore}`}
+        className="relative w-full h-4 overflow-hidden bg-zinc-800 shrink-0 select-none"
+      >
+        <div
+          className="h-full bg-zinc-100 transition-all duration-500 ease-out"
+          style={{ width: `${whiteHeightPct}%` }}
+        />
+        <span
+          className={`absolute inset-y-0 text-[10px] leading-4 font-extrabold px-1.5 ${
+            whiteAhead ? "left-0 text-zinc-900" : "right-0 text-zinc-100"
+          }`}
+        >
+          {formattedScore}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div

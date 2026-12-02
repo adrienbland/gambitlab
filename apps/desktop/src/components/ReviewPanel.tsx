@@ -130,7 +130,7 @@ export function ReviewPanel(p: ReviewPanelProps) {
         {p.error && <p className="text-sm text-red-300">{p.error}</p>}
       </div>
 
-      <div className="grid grid-cols-[auto_auto_auto_auto_1fr] gap-2">
+      <div className="review-nav grid grid-cols-[auto_auto_auto_auto_1fr] gap-2">
         <Btn title="Début" onClick={() => p.onNav("start")}><ChevronsLeft className="w-4 h-4" /></Btn>
         <Btn title="Coup précédent (flèche gauche)" onClick={() => p.onNav("back")}><ChevronLeft className="w-4 h-4" /></Btn>
         <Btn title="Coup suivant (flèche droite)" onClick={() => p.onNav("forward")}><ChevronRight className="w-4 h-4" /></Btn>

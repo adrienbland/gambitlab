@@ -23,6 +23,7 @@ apps/desktop/src-tauri/binaries/*
 
 # Local databases & logs
 apps/server/data/
+apps/server/data-test/
 apps/server/webapp/
 *.sqlite
 *.sqlite3

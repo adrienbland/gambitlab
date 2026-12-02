@@ -19,6 +19,7 @@ export interface MonitorEvent {
     | "disconnect"
     | "blocked"
     | "unblocked"
+    | "release"
     | "admin_login"
     | "admin_login_failed";
   client?: string;

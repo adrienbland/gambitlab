@@ -1,6 +1,6 @@
 // Every value below can come from a stranger: text is only ever set with textContent.
 const $ = (id) => document.getElementById(id);
-const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", blocked: "Blocage", unblocked: "Déblocage", admin_login: "Connexion admin", admin_login_failed: "Échec admin" };
+const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", release: "Version", blocked: "Blocage", unblocked: "Déblocage", admin_login: "Connexion admin", admin_login_failed: "Échec admin" };
 const STATUS = { waiting: "En attente", active: "En cours", finished: "Terminée" };
 const when = (t) => new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" });
 const hour = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -81,7 +81,67 @@ const action = (tr, label, run) => {
   return tr;
 };
 
+// -------------------------------------------------------------------- Releases
+const WHAT = { build: "Construction", test: "Mise en test", prod: "Passage en production", rollback: "Retour en arrière" };
+let rel = null;
+async function refreshReleases() {
+  const { available, status } = await api("releases");
+  $("releases").hidden = !available;
+  if (!available) return;
+  rel = status;
+  const alive = status && Date.now() - status.at < 60_000;
+  const tile = (value, label) => {
+    const d = el("div");
+    d.className = "tile";
+    d.append(el("b", value ?? "–"), el("span", label));
+    return d;
+  };
+  $("versTiles").replaceChildren(
+    tile(status?.prod, "en production"),
+    tile(status?.test, "en test"),
+    tile(status?.published, "app téléchargeable"),
+    tile(status?.head ? status.head.version : null, status?.head && !status.head.clean ? "code actuel (non commité)" : "code actuel"),
+    tile(status?.previous, "version précédente"),
+  );
+  const head = status?.head?.version;
+  const busy = !alive || status.job?.running;
+  $("relBuild").disabled = busy || !head || !status.head.clean || Boolean(status.releases[head]);
+  $("relTest").disabled = busy || !head || !status.releases[head] || status.test === head;
+  $("relProd").disabled =
+    busy || !status.test || !status.releases[status.test] || (status.test === status.prod && status.published === status.test);
+  $("relBack").disabled = busy || !status.previous;
+  const job = status?.job;
+  $("relInfo").textContent = !alive
+    ? "Le programme de publication ne répond pas sur le serveur."
+    : job
+      ? `${WHAT[job.action] ?? job.action} de ${job.version} : ${job.running ? "en cours" : job.error ? "échec, " + job.error : "terminé"}.${status.test ? ` Serveur de test : ${status.testUrl}` : ""}`
+      : "Aucune opération pour l'instant.";
+  $("relLog").hidden = !job?.log?.length;
+  $("relLog").textContent = job?.log?.join("\n") ?? "";
+}
+async function askRelease(action, version, text) {
+  let password;
+  if (text) {
+    $("confirmTitle").textContent = `${WHAT[action]} de ${version}`;
+    $("confirmText").textContent = text;
+    $("confirmPassword").value = "";
+    $("confirm").showModal();
+    const answer = await new Promise((done) => $("confirm").addEventListener("close", () => done($("confirm").returnValue), { once: true }));
+    password = $("confirmPassword").value;
+    $("confirmPassword").value = "";
+    $("confirm").returnValue = "";
+    if (answer !== "ok") return;
+  }
+  try {
+    await post("releases", { action, version, password });
+    $("relInfo").textContent = "Demande envoyée...";
+  } catch (err) {
+    window.alert(err.message);
+  }
+}
+
 async function refresh() {
+  await refreshReleases();
   const query = new URLSearchParams({ kind: $("kind").value, client, problems: $("problems").checked ? "1" : "" });
   const [o, players, events, blocks, messages] = await Promise.all([api("overview"), api("players"), api(`events?${query}`), api("blocks"), api("messages")]);
   const blocked = new Set(blocks.map((b) => b.client));
@@ -207,6 +267,10 @@ $("login").addEventListener("submit", async (e) => {
     $("loginError").textContent = err.message;
   }
 });
+$("relBuild").addEventListener("click", () => askRelease("build", rel.head.version));
+$("relTest").addEventListener("click", () => askRelease("test", rel.head.version));
+$("relProd").addEventListener("click", () => askRelease("prod", rel.test, "Tout le monde recevra cette version : le serveur, le site et la mise à jour de l'app."));
+$("relBack").addEventListener("click", () => askRelease("rollback", rel.previous, "Le serveur et le site reprennent la version d'avant. Les apps déjà mises à jour ne redescendent pas."));
 $("logout").addEventListener("click", async () => {
   await api("logout", { method: "POST" }).catch(() => {});
   showLogin();

@@ -50,6 +50,7 @@ import {
 import { Board2D, type BoardArrowShape } from "./components/Board2D";
 import { ChessComScannerView } from "./components/ChessComScannerView";
 import { CoachPanel, type CoachMessage } from "./components/CoachPanel";
+import { GameOver } from "./components/GameOver";
 import { EvalBar } from "./components/EvalBar";
 import { GameRow, GamesScreen } from "./components/GamesScreen";
 import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions";
@@ -63,6 +64,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot, Toggle } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
 import { APP_VERSION, apiFetch, clientHeaders, clientId } from "./bridge/identity";
+import { channel } from "./bridge/channel";
 import { copyTextUniversal } from "./bridge/clipboard";
 import { resolveDefaultServerUrl, resolveWsUrl } from "./bridge/platform";
 import {
@@ -139,10 +141,33 @@ interface BarEval {
 }
 
 const EVEN: BarEval = { evalCpWhite: 0, mateWhite: null, winPercentWhite: 50 };
+const SCREEN_TITLE: Record<ScreenMode, string> = {
+  home: "Jouer",
+  games: "Mes parties",
+  bot_match: "Contre un bot",
+  multiplayer_match: "Avec un ami",
+  analysis: "Analyse",
+  chesscom_scanner: "Diagnostic",
+  profile: "Profil",
+  settings: "Paramètres",
+};
 const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
 const sideLabel = (c: Side) => (c === "white" ? "Blancs" : "Noirs");
 const sansOf = (nodes: Array<{ san: string | null }>) =>
   nodes.map((n) => n.san).filter((s): s is string => Boolean(s));
+
+/** Narrow touch layout: board edge to edge, actions under it. */
+function usePhone(): boolean {
+  const query = "(max-width: 640px)";
+  const [phone, setPhone] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const on = () => setPhone(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
 
 export function App() {
   const sessionId = useMemo(() => getTabSessionId(), []);
@@ -198,7 +223,7 @@ export function App() {
     });
     setDirty((n) => n + 1);
   }, []);
-  const serverUrl = settings.serverUrl ?? resolveDefaultServerUrl();
+  const serverUrl = channel().test ? channel().url : (settings.serverUrl ?? resolveDefaultServerUrl());
   const [byokApiKey, setByokApiKey] = useState("");
   const [health, setHealth] = useState<ServerHealthStatus | null>(null);
   const [games, setGames] = useState<SavedGameRecord[]>(loadSavedGames);
@@ -224,6 +249,11 @@ export function App() {
   const [botError, setBotError] = useState<string | null>(null);
   const [botBubble, setBotBubble] = useState<string | null>(null);
   const [matchEnd, setMatchEnd] = useState<string | null>(null);
+  const [matchResult, setMatchResult] = useState<PlayerResult | null>(null);
+  /** The finished game whose window was closed */
+  const [closedEnd, setClosedEnd] = useState<string | null>(null);
+  const phone = usePhone();
+  const [phonePanel, setPhonePanel] = useState<"none" | "coach" | "moves">("none");
   const [botClocks, setBotClocks] = useState<{
     whiteMs: number | null;
     blackMs: number | null;
@@ -620,6 +650,7 @@ export function App() {
   const endMatch = useCallback(
     (m: BotMatch, label: string, result: PlayerResult) => {
       setMatchEnd(label);
+      setMatchResult(result);
       turnStartedAt.current = null;
       saveMatch(m, { label, result });
     },
@@ -687,6 +718,7 @@ export function App() {
     setMatch(m);
     setOrientation(humanColor);
     setMatchEnd(null);
+    setPhonePanel("none");
     setBotError(null);
     setBotBubble(null);
     lastEval.current = EVEN;
@@ -1248,8 +1280,71 @@ export function App() {
     ? { mine: room.rematchVotes[room.yourColor], theirs: room.rematchVotes[opposite(room.yourColor)] }
     : null;
 
+  // ------------------------------------------------------------- End of game
+  const endKey =
+    screen === "bot_match" && match && matchEnd
+      ? match.id
+      : screen === "multiplayer_match" && room?.status === "finished"
+        ? room.gameId
+        : null;
+  const endDetails = [
+    `${Math.ceil(sans.length / 2)} coup${sans.length > 2 ? "s" : ""}`,
+    ...(opening ? [opening.name] : []),
+  ];
+  const gameOver =
+    !endKey || closedEnd === endKey
+      ? null
+      : screen === "bot_match" && match
+        ? {
+            result: matchResult,
+            reason: matchEnd!,
+            details: endDetails,
+            onAnalyze: () =>
+              void openReview(matchTree.current.toPgn(), games.find((g) => g.id === match.id)),
+            onNew: () => navigate("home"),
+            onClose: () => setClosedEnd(endKey),
+            rematch: { label: "Revanche", run: () => startMatch(opposite(match.humanColor)) },
+          }
+        : room
+          ? {
+              result:
+                room.yourColor === "spectator"
+                  ? null
+                  : room.winner === "draw" || !room.winner
+                    ? ("draw" as const)
+                    : room.winner === room.yourColor
+                      ? ("win" as const)
+                      : ("loss" as const),
+              reason:
+                room.reason === "resign" && room.winner && room.winner !== "draw"
+                  ? `${room.players[opposite(room.winner)] ?? sideLabel(opposite(room.winner))} a abandonné`
+                  : `${room.winner && room.winner !== "draw" ? `Victoire des ${sideLabel(room.winner)}, ` : ""}${END_REASON[room.reason ?? ""] ?? "fin"}`,
+              details: endDetails,
+              onAnalyze: () => {
+                const g = games.find((x) => x.id === `mp_${room.gameId}`);
+                void openReview(g?.pgn ?? room.movesSan.join(" "), g);
+              },
+              onNew: () => navigate("home"),
+              onClose: () => setClosedEnd(endKey),
+              rematch: rematch
+                ? {
+                    label: rematch.mine
+                      ? "En attente de l'adversaire"
+                      : rematch.theirs
+                        ? "Accepter la revanche"
+                        : "Proposer une revanche",
+                    disabled: rematch.mine,
+                    notice: rematch.theirs && !rematch.mine ? "Ton adversaire veut une revanche !" : undefined,
+                    run: () => sendWs({ type: "rematch", roomCode: room.roomCode }),
+                  }
+                : undefined,
+            }
+          : null;
+
   return (
-    <div className="app-shell flex flex-col text-zinc-100">
+    <div
+      className={`app-shell flex flex-col text-zinc-100 ${settings.pieceSet === "net" ? "pieces-net" : ""} ${phone ? "is-phone" : ""}`}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -1280,7 +1375,7 @@ export function App() {
           </span>
           <span className="hidden lg:inline font-extrabold text-white">GambitLab</span>
         </button>
-        <nav className="flex gap-1">
+        <nav className="hidden sm:flex gap-1">
           {NAV.map(({ id, label, icon: Icon }) => {
             const active =
               screen === id || (id === "home" && (screen === "bot_match" || screen === "multiplayer_match"));
@@ -1299,7 +1394,13 @@ export function App() {
             );
           })}
         </nav>
+        {phone && screen !== "home" && (
+          <span className="font-display text-lg truncate">{SCREEN_TITLE[screen]}</span>
+        )}
         <div className="ml-auto flex items-center gap-2">
+          {channel().test && (
+            <span className="text-xs font-bold px-2 py-1 rounded-lg bg-violet-600 text-white">TEST</span>
+          )}
           {!health && (
             <span className="flex items-center gap-1.5 text-xs text-red-300">
               <WifiOff className="w-4 h-4" /> <span className="hidden sm:inline">Hors-ligne</span>
@@ -1326,11 +1427,11 @@ export function App() {
       {screen === "home" && (
         <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
           <UpdateBanner />
-          <section className="home-hero rounded-3xl border border-white/10 p-6 lg:p-8 flex flex-wrap items-center gap-6">
+          <section className="home-hero rounded-3xl border border-white/10 p-4 sm:p-6 lg:p-8 flex flex-wrap items-center gap-4 sm:gap-6">
             <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
-              <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-16 h-16" />
+              <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-14 h-14 sm:w-16 sm:h-16" />
             </button>
-            <div className="flex-1 min-w-[14rem]">
+            <div className="flex-1 min-w-[10rem]">
               <h1 className="font-display text-3xl lg:text-4xl text-white">Bonjour {myName}</h1>
               <p className="text-zinc-400 mt-1">
                 {stats.games === 0
@@ -1609,13 +1710,14 @@ export function App() {
       )}
 
       {boardScreen && (
-        <main className="flex-1 w-full max-w-[1400px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
+        <main className="board-main flex-1 w-full max-w-[1400px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
           <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
             <div className="board-col">{renderPlayer(opposite(orientation))}</div>
-            <div className="flex items-center gap-2.5">
+            <div className="board-row relative flex items-center gap-2.5">
               {(screen === "analysis" || (screen === "bot_match" && settings.showEvalInMatch)) && (
-                <EvalBar {...barEval} orientation={orientation} />
+                <EvalBar {...barEval} orientation={orientation} horizontal={phone} />
               )}
+              {gameOver && <GameOver {...gameOver} />}
               <Board2D
                 key={String(settings.coordinates)}
                 fen={boardFen}
@@ -1676,6 +1778,44 @@ export function App() {
                     </div>
                   </Card>
                 ) : (
+                  phone ? (
+                    <div className="phone-actions grid grid-flow-col auto-cols-fr gap-1.5">
+                      {match.hints && (
+                        <PhoneAction
+                          icon={Lightbulb}
+                          label={hintStage === 0 ? "Indice" : "Solution"}
+                          disabled={status.turn !== match.humanColor}
+                          onClick={() => void showHint(hintStage === 0 ? 1 : 2)}
+                        />
+                      )}
+                      {match.takeback && (
+                        <PhoneAction icon={Undo2} label="Reprendre" disabled={node.ply === 0} onClick={takeBack} />
+                      )}
+                      {match.coach && (
+                        <PhoneAction
+                          icon={MessageCircle}
+                          label="Coach"
+                          active={phonePanel === "coach"}
+                          onClick={() => setPhonePanel((p) => (p === "coach" ? "none" : "coach"))}
+                        />
+                      )}
+                      <PhoneAction
+                        icon={History}
+                        label="Coups"
+                        active={phonePanel === "moves"}
+                        onClick={() => setPhonePanel((p) => (p === "moves" ? "none" : "moves"))}
+                      />
+                      <PhoneAction
+                        icon={Flag}
+                        label="Abandon"
+                        onClick={() => {
+                          if (settings.confirmResign && !window.confirm("Abandonner la partie ?")) return;
+                          endMatch(match, "Abandon", "loss");
+                          soundEngine.playGameEnd(false);
+                        }}
+                      />
+                    </div>
+                  ) : (
                   <Card className="!p-4 space-y-3">
                     {botError && <p className="text-sm text-red-300">{botError}</p>}
                     <div className={match.hints && match.takeback ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
@@ -1703,14 +1843,18 @@ export function App() {
                       <Flag className="w-4 h-4" /> Abandonner
                     </Btn>
                   </Card>
+                  )
                 )}
-                {match.coach && <Card className="!p-4 space-y-3">
+                {phone && (botError || hintText) && (
+                  <p className="text-sm text-amber-200 px-1">{botError ?? hintText}</p>
+                )}
+                {match.coach && (!phone || phonePanel === "coach") && <Card className="!p-4 space-y-3">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <MessageCircle className="w-4 h-4 text-amber-400" /> Demander au coach
                   </h3>
                   {coachPanel(["Quel est mon plan ?", "Pourquoi ce coup du bot ?", "Suis-je en danger ?"])}
                 </Card>}
-                {moveList("Joue ton premier coup !")}
+                {(!phone || phonePanel === "moves") && moveList("Joue ton premier coup !")}
               </>
             )}
 
@@ -1875,6 +2019,52 @@ export function App() {
         </main>
       )}
       </div>
+      {phone && !(screen === "bot_match" || screen === "multiplayer_match") && (
+        <nav className="phone-nav shrink-0 grid grid-cols-4 border-t border-white/10 bg-zinc-950/95">
+          {NAV.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => goTo(id)}
+              aria-current={screen === id}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${
+                screen === id ? "text-amber-400 font-semibold" : "text-zinc-400"
+              }`}
+            >
+              <Icon className="w-5 h-5" /> {label}
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
+  );
+}
+
+
+function PhoneAction({
+  icon: Icon,
+  label,
+  onClick,
+  disabled,
+  active,
+}: {
+  icon: typeof Play;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs disabled:opacity-35 ${
+        active ? "bg-amber-500 text-zinc-950 font-bold" : "bg-zinc-800 text-zinc-200"
+      }`}
+    >
+      <Icon className="w-5 h-5" /> {label}
+    </button>
   );
 }

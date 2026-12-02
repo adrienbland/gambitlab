@@ -2,6 +2,16 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.0] - 2026-12-03
+
+### Nouveau
+- Fenêtre de fin de partie sur l'échiquier : analyser, revanche, nouvelle partie.
+- Nouvelles pièces « Net », plus grasses et lisibles, au choix avec les classiques.
+- Canal de test, pour essayer les versions à venir.
+
+### Amélioré
+- Jeu sur téléphone : échiquier bord à bord, boutons sous le pouce, pièce agrandie sous le doigt.
+
 ## [0.6.0] - 2026-12-02
 
 ### Nouveau

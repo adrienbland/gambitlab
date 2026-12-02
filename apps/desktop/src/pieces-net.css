@@ -1,0 +1,49 @@
+/* GambitLab "Net" pieces: bold shapes that stay readable on a phone (GPL-3.0-or-later) */
+.pieces-net .cg-wrap piece.pawn.white,
+.pieces-net.cg-wrap piece.pawn.white {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%23fffaf0%27 stroke=%27%231f1b16%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M22.5 8.5a6.3 6.3 0 0 1 3.7 11.4h1.6a1.4 1.4 0 0 1 0 2.8h-1.6c.5 4 2 7 4.3 9.3H14.5c2.3-2.3 3.8-5.3 4.3-9.3h-1.6a1.4 1.4 0 0 1 0-2.8h1.6A6.3 6.3 0 0 1 22.5 8.5z%27/%3E%3C/g%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.rook.white,
+.pieces-net.cg-wrap piece.rook.white {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%23fffaf0%27 stroke=%27%231f1b16%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M11 7.5h4.6v3.6h4V7.5h5.8v3.6h4V7.5H34v8.2l-3.6 3.3 1.4 13H13.2l1.4-13L11 15.700z%27/%3E%3C/g%3E%3Cpath d=%27M15.200 20h14.600%27 fill=%27none%27 stroke=%27%231f1b16%27 stroke-width=%271.800%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.bishop.white,
+.pieces-net.cg-wrap piece.bishop.white {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%23fffaf0%27 stroke=%27%231f1b16%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M22.500 5.200a2.600 2.600 0 0 1 1.700 4.600c4.300 2.700 7.100 6.700 7.100 10.600 0 2.800-1.300 5-3.300 6.300l1.800 5.300H15.200l1.800-5.300c-2-1.300-3.300-3.500-3.300-6.300 0-3.900 2.800-7.900 7.100-10.600a2.600 2.600 0 0 1 1.700-4.600z%27/%3E%3C/g%3E%3Cpath d=%27M22.5 14.500v8M18.800 18.300h7.400%27 fill=%27none%27 stroke=%27%231f1b16%27 stroke-width=%272%27 stroke-linecap=%27round%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.queen.white,
+.pieces-net.cg-wrap piece.queen.white {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%23fffaf0%27 stroke=%27%231f1b16%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M9.200 12.200a2.500 2.500 0 1 1 2.300.2l4.200 8.100 2-10.200a2.500 2.500 0 1 1 2.200-.1l2.600 9.600 2.600-9.600a2.500 2.500 0 1 1 2.200.1l2 10.200 4.200-8.100a2.500 2.500 0 1 1 2.300.2L31.800 32H13.200z%27/%3E%3C/g%3E%3Cpath d=%27M13.900 28h17.200%27 fill=%27none%27 stroke=%27%231f1b16%27 stroke-width=%271.800%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.king.white,
+.pieces-net.cg-wrap piece.king.white {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%23fffaf0%27 stroke=%27%231f1b16%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M21 3.500h3v2.700h2.700v3H24v2.500c5.500-3.200 12-.8 12 5.300 0 5.200-4.200 8-4.900 15H13.900C13.200 25 9 22.200 9 17c0-6.100 6.500-8.500 12-5.300V9.200h-2.700v-3H21z%27/%3E%3C/g%3E%3Cpath d=%27M14.500 27.500h16M22.500 15v7%27 fill=%27none%27 stroke=%27%231f1b16%27 stroke-width=%271.800%27 stroke-linecap=%27round%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.knight.white,
+.pieces-net.cg-wrap piece.knight.white {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%23fffaf0%27 stroke=%27%231f1b16%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M16.300 5l4.300 3.200c8.800.8 13.400 8.200 13.400 18.300V32H13c.3-4.800 3.700-7 5.600-9.300.8-1 .9-2 .7-3.100-1.700 1.500-3.700 1.800-5.500 2.600-1 .5-1.500 1.700-2.600 1.900-1.900.3-3.600-1.700-3.300-3.700.5-3.300 3.900-5.600 5.200-9.600.4-1.300.4-2.600 1.200-3.700z%27/%3E%3C/g%3E%3Ccircle cx=%2717.600%27 cy=%2713.300%27 r=%271.500%27 fill=%27%231f1b16%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.pawn.black,
+.pieces-net.cg-wrap piece.pawn.black {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%233b3834%27 stroke=%27%230d0c0b%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M22.5 8.5a6.3 6.3 0 0 1 3.7 11.4h1.6a1.4 1.4 0 0 1 0 2.8h-1.6c.5 4 2 7 4.3 9.3H14.5c2.3-2.3 3.8-5.3 4.3-9.3h-1.6a1.4 1.4 0 0 1 0-2.8h1.6A6.3 6.3 0 0 1 22.5 8.5z%27/%3E%3C/g%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.rook.black,
+.pieces-net.cg-wrap piece.rook.black {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%233b3834%27 stroke=%27%230d0c0b%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M11 7.5h4.6v3.6h4V7.5h5.8v3.6h4V7.5H34v8.2l-3.6 3.3 1.4 13H13.2l1.4-13L11 15.700z%27/%3E%3C/g%3E%3Cpath d=%27M15.200 20h14.600%27 fill=%27none%27 stroke=%27%23d8d2c6%27 stroke-width=%271.800%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.bishop.black,
+.pieces-net.cg-wrap piece.bishop.black {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%233b3834%27 stroke=%27%230d0c0b%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M22.500 5.200a2.600 2.600 0 0 1 1.700 4.600c4.300 2.700 7.100 6.700 7.100 10.600 0 2.800-1.300 5-3.300 6.300l1.800 5.300H15.200l1.800-5.300c-2-1.300-3.300-3.500-3.300-6.300 0-3.900 2.800-7.900 7.100-10.600a2.600 2.600 0 0 1 1.700-4.600z%27/%3E%3C/g%3E%3Cpath d=%27M22.5 14.500v8M18.800 18.300h7.400%27 fill=%27none%27 stroke=%27%23d8d2c6%27 stroke-width=%272%27 stroke-linecap=%27round%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.queen.black,
+.pieces-net.cg-wrap piece.queen.black {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%233b3834%27 stroke=%27%230d0c0b%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M9.200 12.200a2.500 2.500 0 1 1 2.300.2l4.200 8.100 2-10.200a2.500 2.500 0 1 1 2.200-.1l2.600 9.600 2.600-9.600a2.500 2.500 0 1 1 2.200.1l2 10.200 4.200-8.100a2.500 2.500 0 1 1 2.300.2L31.800 32H13.200z%27/%3E%3C/g%3E%3Cpath d=%27M13.900 28h17.200%27 fill=%27none%27 stroke=%27%23d8d2c6%27 stroke-width=%271.800%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.king.black,
+.pieces-net.cg-wrap piece.king.black {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%233b3834%27 stroke=%27%230d0c0b%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M21 3.500h3v2.700h2.700v3H24v2.500c5.500-3.200 12-.8 12 5.300 0 5.200-4.200 8-4.900 15H13.900C13.200 25 9 22.200 9 17c0-6.100 6.500-8.500 12-5.300V9.200h-2.700v-3H21z%27/%3E%3C/g%3E%3Cpath d=%27M14.500 27.500h16M22.500 15v7%27 fill=%27none%27 stroke=%27%23d8d2c6%27 stroke-width=%271.800%27 stroke-linecap=%27round%27/%3E%3C/svg%3E");
+}
+.pieces-net .cg-wrap piece.knight.black,
+.pieces-net.cg-wrap piece.knight.black {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%271.2 0.2 42.600 42.600%27%3E%3Cg fill=%27%233b3834%27 stroke=%27%230d0c0b%27 stroke-width=%272%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M11 32h23a3 3 0 0 1 3 3v2.4a1.6 1.6 0 0 1-1.6 1.6H9.6A1.6 1.6 0 0 1 8 37.4V35a3 3 0 0 1 3-3z%27/%3E%3Cpath d=%27M16.300 5l4.300 3.200c8.800.8 13.400 8.200 13.400 18.300V32H13c.3-4.800 3.700-7 5.600-9.300.8-1 .9-2 .7-3.100-1.700 1.500-3.700 1.800-5.500 2.600-1 .5-1.500 1.700-2.600 1.900-1.900.3-3.600-1.700-3.300-3.700.5-3.300 3.900-5.600 5.200-9.600.4-1.300.4-2.600 1.200-3.700z%27/%3E%3C/g%3E%3Ccircle cx=%2717.600%27 cy=%2713.300%27 r=%271.500%27 fill=%27%23d8d2c6%27/%3E%3C/svg%3E");
+}

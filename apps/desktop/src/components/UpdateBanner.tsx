@@ -25,7 +25,7 @@ export function UpdateBanner() {
     setBusy(true);
     setError(null);
     try {
-      await installUpdate(update, setProgress);
+      await installUpdate(setProgress);
     } catch (err) {
       setError(`Mise à jour impossible : ${err instanceof Error ? err.message : String(err)}`);
       setBusy(false);

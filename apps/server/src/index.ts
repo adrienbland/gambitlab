@@ -40,6 +40,7 @@ import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
+import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
 import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
 import {
@@ -261,6 +262,7 @@ const app = Fastify({
 await app.register(cors, { origin: true });
 // sslh hides client IPs, so all public players share these limits
 await app.register(rateLimit, { max: 3000, timeWindow: "1 minute" });
+const SITE_ENV = process.env.SITE_ENV === "test" ? "test" : "production";
 const DATA_DIR = path.join(REPO_ROOT, "apps/server/data");
 const SITE_DIR = path.join(REPO_ROOT, "apps/server/site");
 const monitor = new Monitor(path.join(DATA_DIR, "monitor"));
@@ -312,7 +314,7 @@ app.addHook("onSend", async (_request, reply, payload) => {
   return payload;
 });
 
-registerSiteRoutes(app, { updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
+registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
 registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
 registerAdminRoutes(app, {
   accountFile: path.join(DATA_DIR, "admin.json"),
@@ -332,6 +334,7 @@ registerAdminRoutes(app, {
   aiOk: checkOllamaStatus,
   blocks,
   messages,
+  releases: SITE_ENV === "test" ? null : new Releases(path.join(DATA_DIR, "control")),
   onBlocked: (block) => {
     for (const c of connections) {
       if (c.client === block.client || (c.ip && block.ips.includes(c.ip))) c.socket.terminate();
@@ -360,7 +363,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.6.0",
+    version: "0.7.0",
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -802,4 +805,4 @@ setInterval(() => {
 
 restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.6.0 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.7.0 listening on http://${HOST}:${PORT}`);
