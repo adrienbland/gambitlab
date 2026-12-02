@@ -1,23 +1,28 @@
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import type { PieceRole } from "@gambitlab/chess-core";
+import { SideDot } from "./ui";
 
 const PIECE_GLYPH: Record<PieceRole, string> = {
-  queen: "♛",
-  rook: "♜",
-  bishop: "♝",
-  knight: "♞",
-  pawn: "♟",
+  queen: "♛\uFE0E",
+  rook: "♜\uFE0E",
+  bishop: "♝\uFE0E",
+  knight: "♞\uFE0E",
+  pawn: "♟\uFE0E",
 };
 
 export interface PlayerBarProps {
   name: string;
   subtitle?: string;
-  avatarEmoji: string;
+  avatar: ReactNode;
   color: "white" | "black";
+  onShowProfile?: () => void;
   isTurn: boolean;
   captured: PieceRole[];
   materialAdvantage: number;
-  clockMs?: number | null;
+  baseClockMs?: number | null;
+  clockSyncedAt?: number;
   clockActive?: boolean;
+  onTimeout?: () => void;
   speechBubble?: string | null;
 }
 
@@ -33,24 +38,79 @@ function formatClock(ms: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-export function PlayerBar({
+/**
+ * Isolated 100ms countdown component so ticking NEVER re-renders App or Chessground!
+ */
+function IsolatedDigitalClock({
+  baseMs,
+  syncedAt,
+  active,
+  onTimeout,
+}: {
+  baseMs: number;
+  syncedAt: number;
+  active: boolean;
+  onTimeout?: () => void;
+}) {
+  const remaining = () => Math.max(0, active ? baseMs - (Date.now() - syncedAt) : baseMs);
+  const [displayMs, setDisplayMs] = useState(remaining);
+  // Ref, not a dep: a new callback on each App render would restart the countdown.
+  const onTimeoutRef = useRef(onTimeout);
+  onTimeoutRef.current = onTimeout;
+
+  useEffect(() => {
+    setDisplayMs(remaining());
+    if (!active) return;
+
+    let firedTimeout = false;
+    const id = setInterval(() => {
+      const next = remaining();
+      setDisplayMs(next);
+      if (next === 0 && !firedTimeout) {
+        firedTimeout = true;
+        onTimeoutRef.current?.();
+      }
+    }, 100);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseMs, syncedAt, active]);
+
+  const lowTime = displayMs < 20_000;
+
+  return (
+    <div
+      className={`px-3 py-1.5 rounded-lg font-mono font-bold text-sm sm:text-base tracking-wider border transition ${
+        lowTime && active
+          ? "bg-red-600 text-white border-red-400 animate-pulse"
+          : active
+            ? "bg-amber-500 text-zinc-950 border-amber-400"
+            : "bg-zinc-950 text-zinc-400 border-zinc-800"
+      }`}
+    >
+      {formatClock(displayMs)}
+    </div>
+  );
+}
+
+export const PlayerBar = memo(function PlayerBar({
   name,
   subtitle,
-  avatarEmoji,
+  avatar,
   color,
+  onShowProfile,
   isTurn,
   captured,
   materialAdvantage,
-  clockMs,
-  clockActive,
+  baseClockMs,
+  clockSyncedAt = 0,
+  clockActive = false,
+  onTimeout,
   speechBubble,
 }: PlayerBarProps) {
-  const lowTime = clockMs !== null && clockMs !== undefined && clockMs < 20_000;
-
   return (
     <div className="w-full flex flex-col gap-1.5">
       {speechBubble && (
-        <div className="self-start ml-11 px-3 py-1.5 rounded-xl rounded-bl-none bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs italic animate-fade-in">
+        <div className="self-start ml-11 px-3 py-1 max-w-full truncate rounded-xl rounded-bl-none bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs italic">
           « {speechBubble} »
         </div>
       )}
@@ -63,18 +123,19 @@ export function PlayerBar({
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div
-            className={`w-9 h-9 rounded-lg flex items-center justify-center text-lg shrink-0 border ${
-              color === "white"
-                ? "bg-zinc-100 text-zinc-900 border-white"
-                : "bg-zinc-800 text-zinc-100 border-zinc-700"
-            }`}
+          <button
+            type="button"
+            disabled={!onShowProfile}
+            title={onShowProfile ? `Voir le profil de ${name}` : undefined}
+            onClick={onShowProfile}
+            className={onShowProfile ? "hover:opacity-80 transition" : "cursor-default"}
           >
-            {avatarEmoji}
-          </div>
+            {avatar}
+          </button>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
+              <SideDot side={color} />
               <span className="font-semibold text-sm text-zinc-100 truncate">{name}</span>
               {subtitle && (
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 shrink-0">
@@ -98,20 +159,15 @@ export function PlayerBar({
           </div>
         </div>
 
-        {clockMs !== undefined && clockMs !== null && (
-          <div
-            className={`px-3 py-1.5 rounded-lg font-mono font-bold text-sm sm:text-base tracking-wider border transition ${
-              lowTime && clockActive
-                ? "bg-red-600 text-white border-red-400 animate-pulse"
-                : clockActive
-                  ? "bg-amber-500 text-zinc-950 border-amber-400"
-                  : "bg-zinc-950 text-zinc-400 border-zinc-800"
-            }`}
-          >
-            {formatClock(clockMs)}
-          </div>
+        {baseClockMs !== undefined && baseClockMs !== null && (
+          <IsolatedDigitalClock
+            baseMs={baseClockMs}
+            syncedAt={clockSyncedAt}
+            active={clockActive}
+            onTimeout={onTimeout}
+          />
         )}
       </div>
     </div>
   );
-}
+});

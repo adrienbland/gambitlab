@@ -8,10 +8,10 @@ export interface PromotionModalProps {
 
 const OPTIONS: Array<{ id: PromotionPiece; label: string; whiteGlyph: string; blackGlyph: string }> =
   [
-    { id: "q", label: "Dame", whiteGlyph: "♕", blackGlyph: "♛" },
-    { id: "n", label: "Cavalier", whiteGlyph: "♘", blackGlyph: "♞" },
-    { id: "r", label: "Tour", whiteGlyph: "♖", blackGlyph: "♜" },
-    { id: "b", label: "Fou", whiteGlyph: "♗", blackGlyph: "♝" },
+    { id: "q", label: "Dame", whiteGlyph: "♕\uFE0E", blackGlyph: "♛\uFE0E" },
+    { id: "n", label: "Cavalier", whiteGlyph: "♘\uFE0E", blackGlyph: "♞\uFE0E" },
+    { id: "r", label: "Tour", whiteGlyph: "♖\uFE0E", blackGlyph: "♜\uFE0E" },
+    { id: "b", label: "Fou", whiteGlyph: "♗\uFE0E", blackGlyph: "♝\uFE0E" },
   ];
 
 export function PromotionModal({ color, onSelect, onCancel }: PromotionModalProps) {

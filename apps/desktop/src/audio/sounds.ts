@@ -1,6 +1,8 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
   public muted = false;
+  public volume = 1;
+  private master: GainNode | null = null;
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === "undefined") return null;
@@ -10,8 +12,11 @@ class SoundEngine {
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.master = this.ctx.createGain();
+        this.master.connect(this.ctx.destination);
       }
     }
+    if (this.master) this.master.gain.value = this.volume;
     if (this.ctx && this.ctx.state === "suspended") {
       void this.ctx.resume();
     }
@@ -34,7 +39,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.master ?? ctx.destination);
     osc.start(t0);
     osc.stop(t0 + 0.08);
   }
@@ -68,7 +73,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.master ?? ctx.destination);
     osc.start(t0);
     osc.stop(t0 + 0.24);
   }
@@ -87,7 +92,7 @@ class SoundEngine {
       gain.gain.linearRampToValueAtTime(0.16, t0 + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.32);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.master ?? ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.34);
     });

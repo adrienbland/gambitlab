@@ -6,36 +6,93 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Custom board themes on top of Chessground SVG base */
-.board-theme-emerald cg-board {
-  background-color: #35654d;
+/* ==========================================================================
+   Crisp Piece Rendering & Persistent Move-Destination Dots on Hover
+   ========================================================================== */
+
+.cg-wrap piece {
+  /* Crisp vector shadow for clean visual separation on light & dark squares */
+  filter: drop-shadow(0 2px 2.5px rgba(0, 0, 0, 0.42));
+}
+
+.cg-wrap piece.dragging {
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.55));
+  cursor: grabbing;
+}
+
+.cg-wrap piece.ghost {
+  opacity: 0.35;
+}
+
+/* Normal empty legal destination square: crisp center dot */
+.cg-wrap cg-board square.move-dest {
+  background: radial-gradient(
+    rgba(16, 185, 129, 0.58) 21%,
+    rgba(16, 185, 129, 0) 23%
+  ) !important;
+}
+
+/* KEEP the center dot clearly visible when dragging/hovering a piece over it! */
+.cg-wrap cg-board square.move-dest:hover {
+  background:
+    radial-gradient(rgba(16, 185, 129, 0.8) 54%, rgba(16, 185, 129, 0) 56%),
+    rgba(16, 185, 129, 0.16) !important;
+}
+
+/* Legal capture destination square: crisp corner ring + persistent center dot on hover */
+.cg-wrap cg-board square.oc.move-dest {
+  background: radial-gradient(
+    transparent 0%,
+    transparent 76%,
+    rgba(245, 158, 11, 0.65) 78%
+  ) !important;
+}
+
+.cg-wrap cg-board square.oc.move-dest:hover {
+  background:
+    radial-gradient(rgba(245, 158, 11, 0.6) 54%, rgba(245, 158, 11, 0) 56%),
+    radial-gradient(transparent 0%, transparent 74%, rgba(245, 158, 11, 0.9) 76%),
+    rgba(245, 158, 11, 0.18) !important;
+}
+
+/* Board themes: a8 (top-left of each 2x2 tile) is light, so a1 is dark */
+.board-themed cg-board {
+  background-color: var(--sq-dark);
   background-image: conic-gradient(
-    #e6eed6 90deg,
-    #4b8364 90deg 180deg,
-    #e6eed6 180deg 270deg,
-    #4b8364 270deg
+    var(--sq-dark) 90deg,
+    var(--sq-light) 90deg 180deg,
+    var(--sq-dark) 180deg 270deg,
+    var(--sq-light) 270deg
   );
   background-size: 25% 25%;
 }
 
-.board-theme-slate cg-board {
-  background-color: #334155;
-  background-image: conic-gradient(
-    #cbd5e1 90deg,
-    #475569 90deg 180deg,
-    #cbd5e1 180deg 270deg,
-    #475569 270deg
-  );
-  background-size: 25% 25%;
+/* Board fits the window so a game never needs scrolling */
+:root {
+  --board: clamp(280px, min(92vw - 48px, 100vh - 290px), 720px);
 }
-
-.board-theme-obsidian cg-board {
-  background-color: #27272a;
-  background-image: conic-gradient(
-    #d4d4d8 90deg,
-    #3f3f46 90deg 180deg,
-    #d4d4d8 180deg 270deg,
-    #3f3f46 270deg
-  );
-  background-size: 25% 25%;
+/* Whole squares (multiple of 8) keep pieces pixel-aligned */
+@supports (width: round(down, 10px, 8px)) {
+  :root {
+    --board: round(down, clamp(280px, min(92vw - 48px, 100vh - 290px), 720px), 8px);
+  }
+}
+.board-themed coords {
+  opacity: 1;
+}
+.board-themed coords coord {
+  color: #fff !important;
+  font-weight: 600;
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+}
+.board-size {
+  width: var(--board);
+  height: var(--board);
+}
+.board-h {
+  height: var(--board);
+}
+.board-col {
+  width: calc(var(--board) + 42px);
+  max-width: 100%;
 }

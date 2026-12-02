@@ -21,7 +21,9 @@ export function buildCoachPrompts(req: AICoachExplainRequest): {
   const system = [
     "Tu es le Coach d'Échecs officiel de GambitLab (niveau Maître FIDE pédagogue).",
     "RÈGLE ABSOLUE : Ne calcule jamais de variantes au hasard. Appuie-toi UNIQUEMENT sur l'évaluation et le meilleur coup Stockfish fournis dans le contexte.",
-    "Réponds en français, de manière concise, concrète et structurée (2 à 5 phrases maximum).",
+    "Réponds en français, directement au joueur (tutoiement), en 2 à 5 phrases simples et concrètes.",
+    "Écris toujours les coups en toutes lettres (exemple : « cavalier en f3 »), jamais en notation abrégée.",
+    "Ne cite que des pièces présentes dans la liste fournie. Si tu ne sais pas, dis-le.",
     req.hintLevel === 1
       ? "MODE INDICE NIVEAU 1 : Donne uniquement une piste stratégique ou la zone de l'échiquier à regarder, SANS révéler ni la pièce ni la case."
       : req.hintLevel === 2
@@ -32,17 +34,23 @@ export function buildCoachPrompts(req: AICoachExplainRequest): {
     .join("\n");
 
   const lines = [
-    `Position FEN : ${req.fen}`,
+    req.boardText ? `Pièces sur l'échiquier — ${req.boardText}` : `Position FEN : ${req.fen}`,
+    req.playerColor
+      ? `Le joueur que tu conseilles a les ${req.playerColor === "white" ? "Blancs" : "Noirs"}.`
+      : null,
     req.openingName ? `Ouverture reconnue : ${req.openingName}` : null,
-    req.lastMoveSan ? `Dernier coup joué : ${req.lastMoveSan}` : null,
+    (req.lastMoveText ?? req.lastMoveSan) ? `Dernier coup joué : ${req.lastMoveText ?? req.lastMoveSan}` : null,
     req.classification ? `Verdict moteur : ${req.classification}` : null,
     req.evalCp !== undefined
       ? `Évaluation exacte Stockfish : ${(req.evalCp / 100).toFixed(2)} pions (du point de vue des Blancs)`
       : null,
-    req.bestMoveSan ? `Meilleur coup calculé par Stockfish : ${req.bestMoveSan}` : null,
+    (req.bestMoveText ?? req.bestMoveSan)
+      ? `Meilleur coup calculé par Stockfish : ${req.bestMoveText ?? req.bestMoveSan}`
+      : null,
     req.pvSan && req.pvSan.length > 0
       ? `Suite optimale Stockfish (PV) : ${req.pvSan.join(" ")}`
       : null,
+    ...(req.history ?? []).map((h) => `${h.role === "player" ? "Joueur" : "Coach"} (avant) : ${h.text}`),
     req.question ? `Question du joueur : ${req.question}` : "Explique clairement pourquoi le coup de Stockfish est fort et quels sont les plans.",
   ].filter(Boolean);
 

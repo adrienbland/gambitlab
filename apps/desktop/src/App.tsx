@@ -1,75 +1,94 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft,
   Bot,
   Check,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   Copy,
-  Cpu,
-  Download,
-  Eye,
+  FileUp,
   Flag,
   FlaskConical,
   FlipVertical2,
+  History,
   Lightbulb,
+  MessageCircle,
   Play,
+  Radar,
   RotateCcw,
-  Settings,
-  Sparkles,
+  Settings as SettingsIcon,
   Swords,
   Undo2,
   Users,
   Volume2,
   VolumeX,
-  Wifi,
   WifiOff,
 } from "lucide-react";
 import {
+  describeMove,
+  describePosition,
   detectOpening,
+  evalInWords,
+  frenchSan,
   GameTree,
   getMaterialSummary,
   INITIAL_FEN,
+  parsePgnHeaders,
 } from "@gambitlab/chess-core";
 import { askCoach } from "@gambitlab/ai-coach";
 import {
   BOT_PLAYSTYLE_CATALOG,
-  type AIProviderMode,
   type BotPlaystyle,
+  type CriticalBlunderPuzzle,
   type EngineAnalyzeResponse,
+  type GameReviewResponse,
+  type PlayerProfile,
   type RoomStatePayload,
   type ServerHealthStatus,
   type ServerWsEvent,
 } from "@gambitlab/protocol";
-import { Board2D, type BoardArrowShape, type BoardTheme } from "./components/Board2D";
+import { Board2D, type BoardArrowShape } from "./components/Board2D";
+import { ChessComScannerView } from "./components/ChessComScannerView";
+import { CoachPanel, type CoachMessage } from "./components/CoachPanel";
 import { EvalBar } from "./components/EvalBar";
+import { GameRow, GamesScreen } from "./components/GamesScreen";
 import { PlayerBar } from "./components/PlayerBar";
+import { ProfileModal } from "./components/ProfileModal";
+import { ProfileScreen } from "./components/ProfileScreen";
+import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
+import { SettingsScreen } from "./components/SettingsScreen";
+import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
-import { detectRuntime, resolveDefaultServerUrl, resolveWsUrl } from "./bridge/platform";
+import { copyTextUniversal } from "./bridge/clipboard";
+import { resolveDefaultServerUrl, resolveWsUrl } from "./bridge/platform";
 import {
   fetchBotMove,
+  fetchChessComProfile,
   fetchEngineAnalysis,
-  fetchRecentChessComGames,
-  type ChessComImportedGame,
+  fetchFullGameReview,
 } from "./bridge/engine";
 import {
+  deleteGameRecord,
   getTabSessionId,
   loadSavedGames,
-  saveGameRecord,
+  loadSettings,
+  saveGameRecords,
+  saveSettings,
+  toPublicProfile,
+  type AppSettings,
+  type PlayerResult,
   type SavedGameRecord,
 } from "./bridge/storage";
 
-type ScreenMode = "home" | "bot_match" | "multiplayer_match" | "analysis" | "settings";
+type Side = "white" | "black";
+type ScreenMode =
+  | "home"
+  | "games"
+  | "bot_match"
+  | "multiplayer_match"
+  | "analysis"
+  | "chesscom_scanner"
+  | "profile"
+  | "settings";
 
-interface TimeControlPreset {
-  label: string;
-  initialSeconds: number;
-  incrementSeconds: number;
-}
-
-const TIME_PRESETS: TimeControlPreset[] = [
+const TIME_PRESETS = [
   { label: "Sans pendule", initialSeconds: 0, incrementSeconds: 0 },
   { label: "Bullet 1+0", initialSeconds: 60, incrementSeconds: 0 },
   { label: "Blitz 3+2", initialSeconds: 180, incrementSeconds: 2 },
@@ -77,102 +96,124 @@ const TIME_PRESETS: TimeControlPreset[] = [
   { label: "Rapide 10+0", initialSeconds: 600, incrementSeconds: 0 },
 ];
 
+const END_REASON: Record<string, string> = {
+  checkmate: "échec et mat",
+  stalemate: "pat",
+  timeout: "temps écoulé",
+  resign: "abandon",
+  insufficient: "matériel insuffisant",
+};
+
+interface BotMatch {
+  id: string;
+  startedAt: number;
+  humanColor: Side;
+  elo: number;
+  playstyle: BotPlaystyle;
+  timeIdx: number;
+}
+
+interface BarEval {
+  evalCpWhite: number;
+  mateWhite: number | null;
+  winPercentWhite: number;
+}
+
+const EVEN: BarEval = { evalCpWhite: 0, mateWhite: null, winPercentWhite: 50 };
+const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
+const sideLabel = (c: Side) => (c === "white" ? "Blancs" : "Noirs");
+const sansOf = (nodes: Array<{ san: string | null }>) =>
+  nodes.map((n) => n.san).filter((s): s is string => Boolean(s));
+
 export function App() {
-  const runtime = useMemo(() => detectRuntime(), []);
   const sessionId = useMemo(() => getTabSessionId(), []);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [screen, setScreen] = useState<ScreenMode>("home");
-  const [muted, setMuted] = useState(false);
-  const [boardTheme, setBoardTheme] = useState<BoardTheme>("emerald");
-  const [orientation, setOrientation] = useState<"white" | "black">("white");
-
-  // Server & AI Coach settings
-  const [serverUrl, setServerUrl] = useState<string>(() => resolveDefaultServerUrl());
-  const [aiMode, setAiMode] = useState<AIProviderMode>("server_asus");
-  const [localOllamaUrl, setLocalOllamaUrl] = useState("http://127.0.0.1:11434");
-  const [localModel, setLocalModel] = useState("qwen2.5:7b");
-  const [byokBaseUrl, setByokBaseUrl] = useState("https://api.openai.com/v1");
-  const [byokModel, setByokModel] = useState("gpt-4o-mini");
+  const [orientation, setOrientation] = useState<Side>("white");
+  const [settings, setSettings] = useState<AppSettings>(loadSettings);
+  const update = useCallback((patch: Partial<AppSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
+  const serverUrl = settings.serverUrl ?? resolveDefaultServerUrl();
   const [byokApiKey, setByokApiKey] = useState("");
   const [health, setHealth] = useState<ServerHealthStatus | null>(null);
+  const [games, setGames] = useState<SavedGameRecord[]>(loadSavedGames);
+  const upsertGame = useCallback((r: SavedGameRecord) => setGames(saveGameRecords([r])), []);
+  const [shownProfile, setShownProfile] = useState<{ name: string; profile: PlayerProfile } | null>(
+    null,
+  );
+  const myName = settings.name.trim() || "Joueur";
+  const myProfile = useMemo(() => toPublicProfile(settings, games), [settings, games]);
 
-  // Saved games history
-  const [savedGames, setSavedGames] = useState<SavedGameRecord[]>(() => loadSavedGames());
-
-  // Shared GameTree for Bot Match & Analysis Studio
-  const treeRef = useRef<GameTree>(new GameTree());
+  // Match and analysis keep separate trees: opening one never alters the other.
+  const matchTree = useRef(new GameTree());
+  const analysisTree = useRef(new GameTree());
   const [treeVersion, setTreeVersion] = useState(0);
   const bumpTree = useCallback(() => setTreeVersion((v) => v + 1), []);
 
-  // Bot Match setup & state
-  const [playerName, setPlayerName] = useState("Adrien");
-  const [humanColor, setHumanColor] = useState<"white" | "black">("white");
-  const [botEngine, setBotEngine] = useState<"maia2" | "stockfish17">("maia2");
-  const [botElo, setBotElo] = useState<number>(1400);
-  const [botAdaptive, setBotAdaptive] = useState<boolean>(false);
-  const [botPlaystyle, setBotPlaystyle] = useState<BotPlaystyle>("aggressive");
-  const [selectedTimeIdx, setSelectedTimeIdx] = useState<number>(4); // 10+0 default
+  // Bot match
+  const [match, setMatch] = useState<BotMatch | null>(null);
   const [botThinking, setBotThinking] = useState(false);
+  const [botError, setBotError] = useState<string | null>(null);
   const [botBubble, setBotBubble] = useState<string | null>(null);
-  const [botMatchFinishedReason, setBotMatchFinishedReason] = useState<string | null>(null);
-  const [showEvalInMatch, setShowEvalInMatch] = useState(true);
+  const [matchEnd, setMatchEnd] = useState<string | null>(null);
+  const [botClocks, setBotClocks] = useState<{
+    whiteMs: number | null;
+    blackMs: number | null;
+    syncedAt: number;
+  }>({ whiteMs: null, blackMs: null, syncedAt: 0 });
+  const turnStartedAt = useRef<number | null>(null);
+  const [hintStage, setHintStage] = useState<0 | 1 | 2>(0);
+  const [hintText, setHintText] = useState<string | null>(null);
 
-  // Local clocks for Bot Match
-  const [botClockWhiteMs, setBotClockWhiteMs] = useState<number | null>(null);
-  const [botClockBlackMs, setBotClockBlackMs] = useState<number | null>(null);
-
-  // Stockfish Live Analysis, Arrows & Hints
-  const [analysis, setAnalysis] = useState<EngineAnalyzeResponse | null>(null);
-  const [showEngineArrows, setShowEngineArrows] = useState(true);
-  const [visualHintStage, setVisualHintStage] = useState<0 | 1 | 2>(0);
-  const [hintBanner, setHintBanner] = useState<string | null>(null);
-
-  // Coach LLM state
-  const [coachQuestion, setCoachQuestion] = useState("");
-  const [coachReply, setCoachReply] = useState<string | null>(null);
-  const [coachLoading, setCoachLoading] = useState(false);
-
-  // PGN & Chess.com quick import in Analysis Studio
+  // Analysis
+  const [review, setReview] = useState<GameReviewResponse | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [live, setLive] = useState<EngineAnalyzeResponse | null>(null);
   const [pgnInput, setPgnInput] = useState("");
-  const [chessComUser, setChessComUser] = useState("");
-  const [importedGames, setImportedGames] = useState<ChessComImportedGame[]>([]);
-  const [importingChessCom, setImportingChessCom] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
+  const lastEval = useRef<BarEval>(EVEN);
 
-  // Multiplayer WebSocket state
-  const wsRef = useRef<WebSocket | null>(null);
-  const [mpTimeIdx, setMpTimeIdx] = useState<number>(2); // Blitz 3+2 default
-  const [roomCodeInput, setRoomCodeInput] = useState("");
-  const [liveRoom, setLiveRoom] = useState<RoomStatePayload | null>(null);
-  const [wsError, setWsError] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [displayMpClocks, setDisplayMpClocks] = useState<{ whiteMs: number; blackMs: number }>({
-    whiteMs: 180_000,
-    blackMs: 180_000,
-  });
-
-  // Sound helper based on move metadata
-  const triggerMoveAudio = useCallback((isCheckmate: boolean, isCheck: boolean, isCapture?: boolean, isCastle?: boolean) => {
-    if (isCheckmate) {
-      soundEngine.playGameEnd(true);
-    } else if (isCheck) {
-      soundEngine.playCheck();
-    } else if (isCastle) {
-      soundEngine.playCastle();
-    } else if (isCapture) {
-      soundEngine.playCapture();
-    } else {
-      soundEngine.playMove();
-    }
+  // Coach
+  const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
+  const [coachLoading, setCoachLoading] = useState(false);
+  const coachEpoch = useRef(0);
+  const resetCoach = useCallback(() => {
+    coachEpoch.current++;
+    setCoachMessages([]);
+    setCoachLoading(false);
   }, []);
 
-  const toggleMute = () => {
-    const next = !muted;
-    soundEngine.muted = next;
-    setMuted(next);
-  };
+  // Multiplayer
+  const wsRef = useRef<WebSocket | null>(null);
+  const [roomCodeInput, setRoomCodeInput] = useState("");
+  const [room, setRoom] = useState<(RoomStatePayload & { receivedAt: number }) | null>(null);
+  const [wsError, setWsError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<"code" | "link" | null>(null);
 
-  // Poll server health
+  useEffect(() => {
+    soundEngine.muted = settings.muted;
+    soundEngine.volume = settings.volume;
+  }, [settings.muted, settings.volume]);
+
+  const playMoveSound = useCallback(
+    (mate: boolean, check: boolean, capture?: boolean, castle?: boolean) => {
+      if (mate) soundEngine.playGameEnd(true);
+      else if (check) soundEngine.playCheck();
+      else if (castle) soundEngine.playCastle();
+      else if (capture) soundEngine.playCapture();
+      else soundEngine.playMove();
+    },
+    [],
+  );
+
   useEffect(() => {
     let cancelled = false;
     const poll = async () => {
@@ -186,15 +227,51 @@ export function App() {
       }
     };
     void poll();
-    const id = setInterval(() => void poll(), 7000);
+    const id = setInterval(() => void poll(), 8000);
     return () => {
       cancelled = true;
       clearInterval(id);
     };
   }, [serverUrl]);
 
-  // Multiplayer WebSocket connector
-  const ensureWsConnected = useCallback((): Promise<WebSocket> => {
+  // ---------------------------------------------------------------- Chess.com
+  const syncChessCom = useCallback(
+    async (username: string): Promise<number> => {
+      const p = await fetchChessComProfile(serverUrl, username, 50);
+      const known = new Set(loadSavedGames().map((g) => g.id));
+      const fresh = p.recentGames
+        .map(
+          (g): SavedGameRecord => ({
+            id: `cc_${g.id}`,
+            timestamp: g.endTime * 1000,
+            playedAt: new Date(g.endTime * 1000).toLocaleString("fr-FR"),
+            mode: "chesscom",
+            whiteName: `${g.white} (${g.whiteRating})`,
+            blackName: `${g.black} (${g.blackRating})`,
+            resultLabel: g.timeClass,
+            playerResult: g.playerWon === null ? "draw" : g.playerWon ? "win" : "loss",
+            playerColor: g.playerColor,
+            pgn: g.pgn,
+          }),
+        )
+        .filter((g) => !known.has(g.id));
+      if (fresh.length > 0) setGames(saveGameRecords(fresh));
+      const { recentGames: _unused, ...profile } = p;
+      update({ chesscom: { ...profile, syncedAt: Date.now() } });
+      return fresh.length;
+    },
+    [serverUrl, update],
+  );
+
+  // Keep a linked account up to date on launch
+  useEffect(() => {
+    const cc = settings.chesscom;
+    if (cc && Date.now() - cc.syncedAt > 10 * 60_000) void syncChessCom(cc.username).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // -------------------------------------------------------------- Multiplayer
+  const ensureWs = useCallback((): Promise<WebSocket> => {
     return new Promise((resolve, reject) => {
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
         resolve(wsRef.current);
@@ -203,1769 +280,1285 @@ export function App() {
       const ws = new WebSocket(resolveWsUrl(serverUrl));
       wsRef.current = ws;
       ws.onmessage = (msg) => {
+        let evt: ServerWsEvent;
         try {
-          const evt = JSON.parse(String(msg.data)) as ServerWsEvent;
-          if (evt.type === "room_state") {
-            setLiveRoom((prev) => {
-              if (prev && evt.movesUci.length > prev.movesUci.length) {
-                const lastSan = evt.movesSan[evt.movesSan.length - 1] ?? "";
-                triggerMoveAudio(
-                  evt.reason === "checkmate",
-                  lastSan.includes("+"),
-                  lastSan.includes("x"),
-                  lastSan.startsWith("O-O"),
-                );
-              }
-              return evt;
-            });
-            setDisplayMpClocks({
-              whiteMs: evt.clocks.whiteMs,
-              blackMs: evt.clocks.blackMs,
-            });
-            if (evt.yourColor === "black") {
-              setOrientation("black");
-            } else if (evt.yourColor === "white") {
-              setOrientation("white");
-            }
-            setWsError(null);
-          } else if (evt.type === "error") {
-            setWsError(evt.message);
-          }
+          evt = JSON.parse(String(msg.data)) as ServerWsEvent;
         } catch {
-          // ignore
+          return;
+        }
+        if (evt.type === "error") setWsError(evt.message);
+        if (evt.type !== "room_state") return;
+        const state = evt;
+        setRoom((prev) => {
+          if (prev && state.movesUci.length > prev.movesUci.length) {
+            const san = state.movesSan[state.movesSan.length - 1] ?? "";
+            playMoveSound(
+              state.reason === "checkmate",
+              san.includes("+"),
+              san.includes("x"),
+              san.startsWith("O-O"),
+            );
+          }
+          return { ...state, receivedAt: Date.now() };
+        });
+        setWsError(null);
+        if (state.yourColor === "spectator") return;
+        setOrientation(state.yourColor);
+
+        // Saved after every move, so even an interrupted game is kept
+        if (state.movesSan.length > 0) {
+          const tree = new GameTree();
+          for (const uci of state.movesUci) tree.playUci(uci);
+          const finished = state.status === "finished";
+          const result: PlayerResult | undefined = !finished
+            ? undefined
+            : state.winner === "draw"
+              ? "draw"
+              : state.winner === state.yourColor
+                ? "win"
+                : "loss";
+          const known = loadSavedGames().find((g) => g.id === `mp_${state.gameId}`);
+          const now = Date.now();
+          upsertGame({
+            id: `mp_${state.gameId}`,
+            timestamp: known?.timestamp ?? now,
+            playedAt: known?.playedAt ?? new Date(now).toLocaleString("fr-FR"),
+            mode: "multiplayer",
+            whiteName: state.players.white ?? "Blancs",
+            blackName: state.players.black ?? "Noirs",
+            resultLabel: finished ? (END_REASON[state.reason ?? ""] ?? "Terminée") : "Non terminée",
+            playerResult: result,
+            playerColor: state.yourColor,
+            inProgress: !finished,
+            openingName: detectOpening(state.movesSan)?.name,
+            accuracy: known?.accuracy,
+            pgn: tree.toPgn(),
+          });
         }
       };
       ws.onopen = () => resolve(ws);
-      ws.onerror = () => reject(new Error("Connexion WebSocket au serveur impossible."));
+      ws.onerror = () => reject(new Error("Connexion au serveur impossible."));
     });
-  }, [serverUrl, triggerMoveAudio]);
+  }, [serverUrl, playMoveSound, upsertGame]);
 
-  // Auto-join Multiplayer room if URL contains ?room=GL-XXXX
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get("room");
-    if (roomParam) {
-      const code = roomParam.trim().toUpperCase();
-      setRoomCodeInput(code);
-      setScreen("multiplayer_match");
-      void ensureWsConnected()
-        .then((ws) => {
-          ws.send(
-            JSON.stringify({
-              type: "join_room",
-              sessionId,
-              roomCode: code,
-              playerName: playerName.trim() || "Invité",
-            }),
-          );
-        })
-        .catch((err) => setWsError(err instanceof Error ? err.message : "Erreur connexion"));
+  const sendWs = (payload: Record<string, unknown>) =>
+    wsRef.current?.send(JSON.stringify({ sessionId, ...payload }));
+
+  const openRoom = async (payload: Record<string, unknown>) => {
+    setWsError(null);
+    setRoom(null);
+    setScreen("multiplayer_match");
+    try {
+      const ws = await ensureWs();
+      ws.send(JSON.stringify({ sessionId, playerName: myName, profile: myProfile, ...payload }));
+    } catch (err) {
+      setWsError(err instanceof Error ? err.message : "Connexion impossible.");
     }
-    // Run once on initial load
+  };
+
+  const createRoom = () => {
+    const preset = TIME_PRESETS[settings.mpTimeIdx]!;
+    void openRoom({
+      type: "create_room",
+      initialSeconds: preset.initialSeconds || 600,
+      incrementSeconds: preset.incrementSeconds,
+      preferredColor: "random",
+    });
+  };
+  const joinRoom = (raw: string) => {
+    const code = raw.trim().toUpperCase();
+    if (code) void openRoom({ type: "join_room", roomCode: code });
+  };
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("room");
+    if (code) joinRoom(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Smooth 100ms client clock interpolation for Multiplayer
-  useEffect(() => {
-    if (screen !== "multiplayer_match" || !liveRoom) return;
-    setDisplayMpClocks({
-      whiteMs: liveRoom.clocks.whiteMs,
-      blackMs: liveRoom.clocks.blackMs,
-    });
-    if (liveRoom.status !== "active" || !liveRoom.clocks.activeColor) return;
-
-    let last = performance.now();
-    const timer = setInterval(() => {
-      const now = performance.now();
-      const dt = now - last;
-      last = now;
-      setDisplayMpClocks((prev) =>
-        liveRoom.clocks.activeColor === "white"
-          ? { ...prev, whiteMs: Math.max(0, prev.whiteMs - dt) }
-          : { ...prev, blackMs: Math.max(0, prev.blackMs - dt) },
-      );
-    }, 100);
-    return () => clearInterval(timer);
-  }, [screen, liveRoom]);
-
-  // Local countdown clocks for Bot Match
-  useEffect(() => {
-    if (screen !== "bot_match" || botMatchFinishedReason) return;
-    if (botClockWhiteMs === null || botClockBlackMs === null) return;
-    const pathLen = treeRef.current.getPathToCurrent().length;
-    if (pathLen === 0) return;
-
-    const turn = treeRef.current.getStatus().turn;
-    let last = performance.now();
-    const timer = setInterval(() => {
-      const now = performance.now();
-      const dt = now - last;
-      last = now;
-      if (turn === "white") {
-        setBotClockWhiteMs((prev) => {
-          if (prev === null) return null;
-          const next = Math.max(0, prev - dt);
-          if (next === 0) {
-            setBotMatchFinishedReason("Temps écoulé — Victoire des Noirs !");
-            soundEngine.playGameEnd(humanColor === "black");
-          }
-          return next;
-        });
-      } else {
-        setBotClockBlackMs((prev) => {
-          if (prev === null) return null;
-          const next = Math.max(0, prev - dt);
-          if (next === 0) {
-            setBotMatchFinishedReason("Temps écoulé — Victoire des Blancs !");
-            soundEngine.playGameEnd(humanColor === "white");
-          }
-          return next;
-        });
-      }
-    }, 100);
-    return () => clearInterval(timer);
-  }, [screen, treeVersion, botMatchFinishedReason, botClockWhiteMs, botClockBlackMs, humanColor]);
-
-  // Active board tree & position
-  const activeTree = useMemo(() => {
-    if (screen === "multiplayer_match" && liveRoom) {
-      const mpTree = new GameTree();
-      for (const uci of liveRoom.movesUci) {
-        mpTree.playUci(uci);
-      }
-      return mpTree;
+  const copy = async (kind: "code" | "link") => {
+    if (!room) return;
+    const text =
+      kind === "code"
+        ? room.roomCode
+        : `${window.location.origin}${window.location.pathname}?room=${room.roomCode}`;
+    if (await copyTextUniversal(text)) {
+      setCopied(kind);
+      setTimeout(() => setCopied(null), 2200);
+    } else {
+      setWsError("Copie bloquée par le navigateur : sélectionne le code à la main.");
     }
-    return treeRef.current;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, liveRoom, treeVersion]);
-
-  const currentNode = activeTree.current;
-  const status = activeTree.getStatus();
-  const dests = activeTree.getLegalDests();
-  const material = useMemo(() => getMaterialSummary(currentNode.fen), [currentNode.fen]);
-  const movesSanList = useMemo(
-    () =>
-      activeTree
-        .getPathToCurrent()
-        .map((n) => n.san)
-        .filter((s): s is string => Boolean(s)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeTree, currentNode.id],
-  );
-  const currentOpening = useMemo(() => detectOpening(movesSanList), [movesSanList]);
-
-  // Live Stockfish Evaluation whenever board position changes (in Analysis or Bot Match)
-  useEffect(() => {
-    if (screen !== "analysis" && screen !== "bot_match") return;
-    setVisualHintStage(0);
-    setHintBanner(null);
-
-    const controller = new AbortController();
-    const depth = screen === "analysis" ? 14 : 11;
-    void fetchEngineAnalysis(serverUrl, currentNode.fen, movesSanList, depth, 3, controller.signal)
-      .then((res) => setAnalysis(res))
-      .catch(() => {
-        // ignore aborted or offline
-      });
-    return () => controller.abort();
-  }, [screen, serverUrl, currentNode.fen, movesSanList]);
-
-  // Trigger Bot reply automatically when it's Bot's turn in Bot Match
-  useEffect(() => {
-    if (screen !== "bot_match" || botMatchFinishedReason) return;
-    const st = treeRef.current.getStatus();
-    if (st.isGameOver) return;
-    const botColor = humanColor === "white" ? "black" : "white";
-    if (st.turn !== botColor) return;
-
-    let cancelled = false;
-    setBotThinking(true);
-    const timer = setTimeout(async () => {
-      try {
-        const currentSanHistory = treeRef.current
-          .getPathToCurrent()
-          .map((n) => n.san)
-          .filter((s): s is string => Boolean(s));
-
-        const res = await fetchBotMove(serverUrl, treeRef.current.current.fen, currentSanHistory, {
-          engine: botEngine,
-          elo: botElo,
-          adaptive: botAdaptive,
-          playstyle: botPlaystyle,
-        });
-        if (cancelled || !res.uci) return;
-
-        const node = treeRef.current.playUci(res.uci);
-        if (node) {
-          const after = treeRef.current.getStatus();
-          triggerMoveAudio(after.isCheckmate, after.isCheck, node.isCapture, node.isCastle);
-          setBotBubble(res.flavorLine);
-
-          const preset = TIME_PRESETS[selectedTimeIdx]!;
-          if (preset.initialSeconds > 0 && preset.incrementSeconds > 0) {
-            if (botColor === "white") {
-              setBotClockWhiteMs((m) => (m !== null ? m + preset.incrementSeconds * 1000 : null));
-            } else {
-              setBotClockBlackMs((m) => (m !== null ? m + preset.incrementSeconds * 1000 : null));
-            }
-          }
-
-          if (after.isGameOver) {
-            finalizeBotGame(after);
-          }
-          bumpTree();
-        }
-      } catch {
-        setBotBubble("Moteur Stockfish momentanément indisponible.");
-      } finally {
-        if (!cancelled) setBotThinking(false);
-      }
-    }, 320);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    screen,
-    treeVersion,
-    humanColor,
-    botEngine,
-    botElo,
-    botAdaptive,
-    botPlaystyle,
-    botMatchFinishedReason,
-  ]);
-
-  const finalizeBotGame = (st: ReturnType<GameTree["getStatus"]>) => {
-    const botMeta = BOT_PLAYSTYLE_CATALOG[botPlaystyle];
-    const botTitle = `Bot ${botMeta.label} (${botElo})`;
-    let resultLabel = "1/2 - 1/2 (Nulle)";
-    if (st.isCheckmate) {
-      const winnerColor = st.turn === "white" ? "black" : "white";
-      resultLabel =
-        winnerColor === "white" ? "1-0 (Échec et Mat)" : "0-1 (Échec et Mat)";
-    } else if (st.isStalemate) {
-      resultLabel = "1/2-1/2 (Pat)";
-    }
-    setBotMatchFinishedReason(resultLabel);
-
-    const saved = saveGameRecord({
-      id: `game_${Date.now()}`,
-      playedAt: new Date().toLocaleString("fr-FR"),
-      mode: "bot",
-      whiteName: humanColor === "white" ? playerName : botTitle,
-      blackName: humanColor === "black" ? playerName : botTitle,
-      resultLabel,
-      openingName: currentOpening?.name,
-      pgn: treeRef.current.toPgn(),
-    });
-    setSavedGames(saved);
   };
 
-  // Keyboard navigation in Analysis Studio
+  // ----------------------------------------------------------- Active position
+  const mpTree = useMemo(() => {
+    if (!room) return null;
+    const tree = new GameTree();
+    for (const uci of room.movesUci) tree.playUci(uci);
+    return tree;
+  }, [room]);
+  const tree =
+    screen === "multiplayer_match"
+      ? (mpTree ?? new GameTree())
+      : screen === "bot_match"
+        ? matchTree.current
+        : analysisTree.current;
+  const node = tree.current;
+  const fen = node.fen;
+  const status = useMemo(() => tree.getStatus(), [tree, fen]);
+  const dests = useMemo(() => tree.getLegalDests(), [tree, fen]);
+  const path = tree.getPathToCurrent();
+  const sans = useMemo(
+    () => sansOf(path),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tree, node.id, treeVersion],
+  );
+  const opening = useMemo(() => detectOpening(sans), [sans]);
+  const showSan = useCallback(
+    (san: string) => (settings.notation === "fr" ? frenchSan(san) : san),
+    [settings.notation],
+  );
+
+  const matched = useMemo(() => {
+    if (screen !== "analysis" || !review || node.ply === 0) return null;
+    const c = review.plies[node.ply - 1];
+    return c && c.fenAfter === fen ? c : null;
+  }, [screen, review, node.ply, fen]);
+
+  useEffect(() => setPreviewing(false), [fen, screen]);
+
+  // During a bot match, only evaluate when it is the human's turn: the bar then moves once per
+  // full exchange instead of bouncing between the two half-moves.
+  const shouldEvaluate =
+    screen === "analysis" ||
+    (screen === "bot_match" && match !== null && !matchEnd && status.turn === match.humanColor);
+
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        screen !== "analysis"
-      ) {
-        return;
+    setHintStage(0);
+    setHintText(null);
+    if (!shouldEvaluate) return;
+    const controller = new AbortController();
+    fetchEngineAnalysis(serverUrl, fen, sans, screen === "analysis" ? 13 : 10, 3, controller.signal)
+      .then(setLive)
+      .catch(() => {});
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldEvaluate, screen, serverUrl, fen]);
+
+  const liveHere = live && live.fen === fen ? live : null;
+
+  const barEval = useMemo((): BarEval => {
+    let next: BarEval | null = null;
+    if (status.isCheckmate) {
+      const whiteWon = status.turn === "black";
+      next = { evalCpWhite: whiteWon ? 10000 : -10000, mateWhite: 0, winPercentWhite: whiteWon ? 100 : 0 };
+    } else if (status.isGameOver) next = EVEN;
+    else if (matched) next = matched;
+    else if (liveHere) next = liveHere;
+    // No fresh number yet: keep the previous one instead of jumping back to 0
+    if (next) lastEval.current = next;
+    return next ?? lastEval.current;
+  }, [status, matched, liveHere]);
+
+  // ---------------------------------------------------------------- Bot match
+  const saveMatch = useCallback(
+    (m: BotMatch, end?: { label: string; result: PlayerResult }) => {
+      const t = matchTree.current;
+      if (t.root.children.length === 0) return;
+      const bot = `Bot ${BOT_PLAYSTYLE_CATALOG[m.playstyle].label} (${m.elo})`;
+      upsertGame({
+        id: m.id,
+        timestamp: m.startedAt,
+        playedAt: new Date(m.startedAt).toLocaleString("fr-FR"),
+        mode: "bot",
+        whiteName: m.humanColor === "white" ? myName : bot,
+        blackName: m.humanColor === "black" ? myName : bot,
+        resultLabel: end?.label ?? "En cours",
+        playerResult: end?.result,
+        playerColor: m.humanColor,
+        inProgress: !end,
+        bot: { elo: m.elo, playstyle: m.playstyle },
+        openingName: detectOpening(sansOf(t.getMainlineNodes()))?.name,
+        pgn: t.toPgn(),
+      });
+    },
+    [myName, upsertGame],
+  );
+
+  const endMatch = useCallback(
+    (m: BotMatch, label: string, result: PlayerResult) => {
+      setMatchEnd(label);
+      turnStartedAt.current = null;
+      saveMatch(m, { label, result });
+    },
+    [saveMatch],
+  );
+
+  /** Shared by human and bot moves: clocks, sound, end of game, save. */
+  const afterMatchMove = useCallback(
+    (m: BotMatch, mover: Side, played: { isCapture?: boolean; isCastle?: boolean }) => {
+      const preset = TIME_PRESETS[m.timeIdx]!;
+      if (preset.initialSeconds > 0) {
+        const now = performance.now();
+        const elapsed = turnStartedAt.current !== null ? now - turnStartedAt.current : 0;
+        turnStartedAt.current = now;
+        const key = mover === "white" ? "whiteMs" : "blackMs";
+        setBotClocks((prev) =>
+          prev[key] === null
+            ? prev
+            : {
+                ...prev,
+                [key]: Math.max(0, prev[key] - elapsed + preset.incrementSeconds * 1000),
+                syncedAt: Date.now(),
+              },
+        );
       }
-      if (e.key === "ArrowLeft") {
-        treeRef.current.goBack();
-        bumpTree();
-      } else if (e.key === "ArrowRight") {
-        treeRef.current.goForward();
-        bumpTree();
+      const st = matchTree.current.getStatus();
+      playMoveSound(st.isCheckmate, st.isCheck, played.isCapture, played.isCastle);
+      if (st.isCheckmate) {
+        endMatch(m, `Échec et mat, victoire des ${sideLabel(mover)}`, mover === m.humanColor ? "win" : "loss");
+      } else if (st.isGameOver) {
+        endMatch(m, st.isStalemate ? "Pat" : "Matériel insuffisant", "draw");
+      } else {
+        saveMatch(m);
       }
+      bumpTree();
+    },
+    [bumpTree, endMatch, playMoveSound, saveMatch],
+  );
+
+  const startMatch = (
+    color: Side | "random",
+    opts: { fen?: string; resume?: SavedGameRecord } = {},
+  ) => {
+    const saved = opts.resume;
+    const humanColor: Side =
+      saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
+    const now = Date.now();
+    const m: BotMatch = {
+      id: saved?.id ?? `bot_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      startedAt: saved?.timestamp ?? now,
+      humanColor,
+      elo: saved?.bot?.elo ?? settings.botElo,
+      playstyle: saved?.bot?.playstyle ?? settings.botPlaystyle,
+      timeIdx: saved ? 0 : settings.botTimeIdx, // clocks are not kept across sessions
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [screen, bumpTree]);
-
-  // Compute Stockfish visual shapes (Top 3 MultiPV arrows in Analysis OR Hint Stage 1/2 in Match)
-  const autoShapes = useMemo((): BoardArrowShape[] => {
-    if (!analysis || analysis.fen !== currentNode.fen || analysis.lines.length === 0) {
-      return [];
-    }
-
-    if (screen === "analysis" && showEngineArrows) {
-      const brushes: Array<BoardArrowShape["brush"]> = ["paleGreen", "paleBlue", "yellow"];
-      return analysis.lines.slice(0, 3).map((line, idx) => ({
-        orig: line.bestUci.slice(0, 2),
-        dest: line.bestUci.slice(2, 4),
-        brush: brushes[idx] ?? "yellow",
-      }));
-    }
-
-    if (visualHintStage === 1) {
-      const best = analysis.lines[0]!;
-      return [{ orig: best.bestUci.slice(0, 2), brush: "yellow" }];
-    }
-
-    if (visualHintStage === 2) {
-      const best = analysis.lines[0]!;
-      return [
-        { orig: best.bestUci.slice(0, 2), brush: "yellow" },
-        { orig: best.bestUci.slice(0, 2), dest: best.bestUci.slice(2, 4), brush: "paleGreen" },
-      ];
-    }
-
-    return [];
-  }, [analysis, currentNode.fen, screen, showEngineArrows, visualHintStage]);
-
-  const lastMove = useMemo((): [string, string] | undefined => {
-    if (!currentNode.uci || currentNode.uci.length < 4) return undefined;
-    return [currentNode.uci.slice(0, 2), currentNode.uci.slice(2, 4)];
-  }, [currentNode.uci]);
-
-  // Start a fresh Bot Match
-  const startBotMatch = (chosenSide: "white" | "black" | "random", startFen = INITIAL_FEN) => {
-    const side =
-      chosenSide === "random" ? (Math.random() < 0.5 ? "white" : "black") : chosenSide;
-    treeRef.current = new GameTree(startFen);
-    setHumanColor(side);
-    setOrientation(side);
-    setBotMatchFinishedReason(null);
-    setBotBubble(`Prêt ! Style ${BOT_PLAYSTYLE_CATALOG[botPlaystyle].label} (${botElo} Elo).`);
-    setCoachReply(null);
-
-    const preset = TIME_PRESETS[selectedTimeIdx]!;
-    if (preset.initialSeconds > 0) {
-      setBotClockWhiteMs(preset.initialSeconds * 1000);
-      setBotClockBlackMs(preset.initialSeconds * 1000);
-    } else {
-      setBotClockWhiteMs(null);
-      setBotClockBlackMs(null);
-    }
-
+    matchTree.current = new GameTree(opts.fen ?? INITIAL_FEN);
+    if (saved) matchTree.current.loadPgnMoves(saved.pgn);
+    const ms = TIME_PRESETS[m.timeIdx]!.initialSeconds * 1000 || null;
+    turnStartedAt.current = null; // clocks start after the first move
+    setBotClocks({ whiteMs: ms, blackMs: ms, syncedAt: now });
+    setMatch(m);
+    setOrientation(humanColor);
+    setMatchEnd(null);
+    setBotError(null);
+    setBotBubble(null);
+    lastEval.current = EVEN;
+    resetCoach();
     setScreen("bot_match");
     bumpTree();
   };
 
-  // Board move handler across modes
-  const handleBoardMove = useCallback(
-    (uci: string) => {
-      if (screen === "multiplayer_match" && liveRoom) {
-        wsRef.current?.send(
-          JSON.stringify({
-            type: "make_move",
-            sessionId,
-            roomCode: liveRoom.roomCode,
-            uci,
-          }),
-        );
-        return;
-      }
+  const resumeGame = (g: SavedGameRecord) => {
+    if (match?.id === g.id && !matchEnd) {
+      setOrientation(match.humanColor);
+      setScreen("bot_match"); // still in memory: clocks intact
+    } else {
+      startMatch("white", { resume: g });
+    }
+  };
 
-      if (screen === "bot_match" && botMatchFinishedReason) return;
+  useEffect(() => {
+    if (screen !== "bot_match" || !match || matchEnd) return;
+    const t = matchTree.current;
+    const botColor = opposite(match.humanColor);
+    const st = t.getStatus();
+    if (st.isGameOver || st.turn !== botColor) return;
 
-      const node = treeRef.current.playUci(uci);
-      if (!node) return;
-      const after = treeRef.current.getStatus();
-      triggerMoveAudio(after.isCheckmate, after.isCheck, node.isCapture, node.isCastle);
-
-      if (screen === "bot_match") {
-        const preset = TIME_PRESETS[selectedTimeIdx]!;
-        if (preset.initialSeconds > 0 && preset.incrementSeconds > 0) {
-          if (humanColor === "white") {
-            setBotClockWhiteMs((m) => (m !== null ? m + preset.incrementSeconds * 1000 : null));
-          } else {
-            setBotClockBlackMs((m) => (m !== null ? m + preset.incrementSeconds * 1000 : null));
-          }
-        }
-        if (after.isGameOver) {
-          finalizeBotGame(after);
-        }
-      }
-      bumpTree();
-    },
+    let cancelled = false;
+    setBotThinking(true);
+    setBotError(null);
+    void Promise.all([
+      fetchBotMove(serverUrl, t.current.fen, sansOf(t.getPathToCurrent()), {
+        engine: "maia2",
+        elo: match.elo,
+        adaptive: false,
+        playstyle: match.playstyle,
+      }),
+      new Promise((r) => setTimeout(r, settings.botDelayMs)),
+    ])
+      .then(([res]) => {
+        if (cancelled || !res.uci) return;
+        const played = t.playUci(res.uci);
+        if (!played) return;
+        setBotBubble(res.flavorLine);
+        afterMatchMove(match, botColor, played);
+      })
+      .catch(() => {
+        if (!cancelled) setBotError("Le moteur ne répond pas. Vérifie la connexion au serveur.");
+      })
+      .finally(() => {
+        if (!cancelled) setBotThinking(false);
+      });
+    return () => {
+      cancelled = true;
+      setBotThinking(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [screen, liveRoom, sessionId, botMatchFinishedReason, selectedTimeIdx, humanColor, bumpTree],
+  }, [screen, treeVersion, match, matchEnd, serverUrl]);
+
+  const takeBack = () => {
+    if (!match) return;
+    const t = matchTree.current;
+    // Back to the human's previous turn, whoever is to move now
+    t.goBack();
+    if (t.getStatus().turn !== match.humanColor) t.goBack();
+    t.current.children = []; // drop the undone line, else it stays the saved mainline
+    saveMatch(match);
+    bumpTree();
+  };
+
+  // ----------------------------------------------------------------- Analysis
+  const openReview = useCallback(
+    async (pgn: string, record?: SavedGameRecord) => {
+      const fresh = new GameTree();
+      const loaded = fresh.loadPgnMoves(pgn);
+      fresh.goToStart();
+      analysisTree.current = fresh;
+      lastEval.current = EVEN;
+      setOrientation(record?.playerColor ?? "white");
+      resetCoach();
+      setReview(null);
+      setNotice(null);
+      setReviewError(loaded === 0 ? "Fichier illisible : aucun coup valide trouvé." : null);
+      setScreen("analysis");
+      bumpTree();
+      if (loaded === 0) return;
+
+      setReviewLoading(true);
+      try {
+        const res = await fetchFullGameReview(serverUrl, pgn);
+        if (analysisTree.current !== fresh) return; // another game was opened meanwhile
+        setReview(res);
+        if (record) {
+          upsertGame({
+            ...record,
+            accuracy: { white: res.whiteSummary.accuracy, black: res.blackSummary.accuracy },
+            openingName: record.openingName ?? res.opening?.name,
+          });
+        }
+        fresh.goForward();
+        bumpTree();
+      } catch (err) {
+        if (analysisTree.current === fresh) {
+          setReviewError(`Bilan impossible : ${err instanceof Error ? err.message : "erreur serveur"}`);
+        }
+      } finally {
+        if (analysisTree.current === fresh) setReviewLoading(false);
+      }
+    },
+    [serverUrl, bumpTree, resetCoach, upsertGame],
   );
 
-  // Instant Stockfish-powered visual hints (0 LLM wait!)
-  const handleStockfishHint = async (stage: 1 | 2) => {
-    let currentAnalysis = analysis;
-    if (!currentAnalysis || currentAnalysis.fen !== currentNode.fen) {
-      try {
-        currentAnalysis = await fetchEngineAnalysis(
-          serverUrl,
-          currentNode.fen,
-          movesSanList,
-          13,
-          3,
-        );
-        setAnalysis(currentAnalysis);
-      } catch {
-        setHintBanner("Stockfish serveur injoignable.");
-        return;
-      }
-    }
-    const top = currentAnalysis.lines[0];
-    if (!top) return;
-
-    setVisualHintStage(stage);
-    if (stage === 1) {
-      const sq = top.bestUci.slice(0, 2).toUpperCase();
-      setHintBanner(
-        `💡 Indice Stockfish 1 : Regarde ta pièce sur la case ${sq} (éval potentielle ${
-          top.evalCpWhite >= 0 ? "+" : ""
-        }${(top.evalCpWhite / 100).toFixed(2)}).`,
-      );
-    } else {
-      setHintBanner(
-        `🎯 Indice Stockfish 2 : Meilleur coup ${top.bestSan} — Suite : ${top.pvSan.join(" ")}`,
-      );
-    }
+  const importPgnFile = async (file: File) => {
+    const text = await file.text();
+    const known = loadSavedGames().find((g) => g.pgn === text);
+    const h = parsePgnHeaders(text);
+    const now = Date.now();
+    const record: SavedGameRecord = known ?? {
+      id: `import_${now}`,
+      timestamp: now,
+      playedAt: new Date(now).toLocaleString("fr-FR"),
+      mode: "imported",
+      whiteName: h.white,
+      blackName: h.black,
+      resultLabel: h.result ?? "Importée",
+      pgn: text,
+    };
+    const check = new GameTree();
+    if (check.loadPgnMoves(text) > 0) upsertGame(record);
+    void openReview(text, record);
   };
 
-  // Optional LLM natural-language explanation enriched with Stockfish's exact calculation
-  const handleAskCoachLlm = async () => {
-    setCoachLoading(true);
-    try {
-      const top = analysis?.fen === currentNode.fen ? analysis.lines[0] : undefined;
-      const response = await askCoach(
-        {
-          fen: currentNode.fen,
-          openingName: currentOpening ? `${currentOpening.eco} ${currentOpening.name}` : undefined,
-          lastMoveSan: currentNode.san ?? undefined,
-          bestMoveSan: top?.bestSan,
-          pvSan: top?.pvSan,
-          evalCp: top?.evalCpWhite,
-          question:
-            coachQuestion.trim() ||
-            "Explique concrètement pourquoi le coup recommandé par Stockfish est le meilleur plan ici.",
-        },
-        {
-          mode: aiMode,
-          serverBaseUrl: serverUrl,
-          localOllamaUrl,
-          localModel,
-          byokBaseUrl,
-          byokModel,
-          byokApiKey,
-        },
-      );
-      setCoachReply(response.explanation);
-    } catch (err) {
-      setCoachReply(
-        err instanceof Error ? `Erreur Coach : ${err.message}` : "Erreur Coach IA.",
-      );
-    } finally {
-      setCoachLoading(false);
-    }
-  };
-
-  // Multiplayer Room Actions
-  const handleCreateMpRoom = async () => {
-    setWsError(null);
-    setScreen("multiplayer_match");
-    try {
-      const preset = TIME_PRESETS[mpTimeIdx]!;
-      const ws = await ensureWsConnected();
-      ws.send(
-        JSON.stringify({
-          type: "create_room",
-          sessionId,
-          playerName: playerName.trim() || "Joueur 1",
-          initialSeconds: preset.initialSeconds > 0 ? preset.initialSeconds : 600,
-          incrementSeconds: preset.incrementSeconds,
-          preferredColor: "random",
-        }),
-      );
-    } catch (err) {
-      setWsError(err instanceof Error ? err.message : "Erreur WebSocket");
-    }
-  };
-
-  const handleJoinMpRoom = async (explicitCode?: string) => {
-    const code = (explicitCode ?? roomCodeInput).trim().toUpperCase();
-    if (!code) return;
-    setWsError(null);
-    setScreen("multiplayer_match");
-    try {
-      const ws = await ensureWsConnected();
-      ws.send(
-        JSON.stringify({
-          type: "join_room",
-          sessionId,
-          roomCode: code,
-          playerName: playerName.trim() || "Joueur 2",
-        }),
-      );
-    } catch (err) {
-      setWsError(err instanceof Error ? err.message : "Erreur WebSocket");
-    }
-  };
-
-  const copyInviteUrl = () => {
-    if (!liveRoom || typeof window === "undefined") return;
-    const url = `${window.location.origin}${window.location.pathname}?room=${liveRoom.roomCode}`;
-    void navigator.clipboard.writeText(url);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
-  };
-
-  // Chess.com import handler
-  const handleImportChessCom = async () => {
-    setImportingChessCom(true);
-    setImportError(null);
-    try {
-      const games = await fetchRecentChessComGames(chessComUser, 8);
-      setImportedGames(games);
-      if (games.length === 0) {
-        setImportError("Aucune partie trouvée sur ce profil Chess.com.");
-      }
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Erreur import Chess.com");
-    } finally {
-      setImportingChessCom(false);
-    }
-  };
-
-  const openPgnInAnalysis = (pgn: string) => {
-    const fresh = new GameTree();
-    fresh.loadPgnMoves(pgn);
-    treeRef.current = fresh;
-    setOrientation("white");
-    setCoachReply(null);
+  const practiceBlunder = (p: CriticalBlunderPuzzle) => {
+    analysisTree.current = new GameTree(p.fenBefore);
+    lastEval.current = EVEN;
+    setOrientation(p.playerColor);
+    setReview(null);
+    setReviewError(null);
+    resetCoach();
+    setNotice(`${p.gameLabel}, coup ${p.moveNumber}. À toi de trouver mieux que ${showSan(p.playedSan)}.`);
     setScreen("analysis");
     bumpTree();
   };
 
-  // Render recursive variation tree in Analysis Studio
-  const renderSequenceFromParent = (parentId: string, forceMoveNo = false): JSX.Element | null => {
-    const parent = treeRef.current.getNode(parentId);
-    if (!parent || parent.children.length === 0) return null;
-    const [mainId, ...siblingVariations] = parent.children;
-    const mainNode = treeRef.current.getNode(mainId!);
-    if (!mainNode || !mainNode.san) return null;
+  const nav = useCallback(
+    (where: "start" | "back" | "forward" | "end") => {
+      const t = analysisTree.current;
+      if (where === "start") t.goToStart();
+      else if (where === "back") t.goBack();
+      else if (where === "forward") t.goForward();
+      else t.goToEnd();
+      bumpTree();
+    },
+    [bumpTree],
+  );
 
-    const isSelected = mainNode.id === currentNode.id;
-    const moveNumber = Math.ceil(mainNode.ply / 2);
-    const label =
-      mainNode.ply % 2 === 1
-        ? `${moveNumber}. ${mainNode.san}`
-        : forceMoveNo
-          ? `${moveNumber}... ${mainNode.san}`
-          : mainNode.san;
+  const goToPly = (ply: number) => {
+    analysisTree.current.goToStart();
+    for (let i = 0; i < ply; i++) analysisTree.current.goForward(0);
+    bumpTree();
+  };
 
-    return (
-      <span key={mainNode.id} className="inline">
-        <button
-          type="button"
-          onClick={() => {
-            treeRef.current.selectNode(mainNode.id);
-            bumpTree();
+  const nextMistake = () => {
+    if (!review) return;
+    const bad = review.plies.filter((p) =>
+      ["inaccuracy", "mistake", "blunder", "missed_win"].includes(p.classification),
+    );
+    const target = bad.find((p) => p.ply > node.ply) ?? bad[0];
+    if (target) goToPly(target.ply);
+  };
+
+  const playBest = () => {
+    if (!matched) return;
+    analysisTree.current.goBack();
+    analysisTree.current.playUci(matched.bestUci);
+    bumpTree();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        screen !== "analysis" ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
+      if (e.key === "ArrowLeft") nav("back");
+      else if (e.key === "ArrowRight") nav("forward");
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen, nav]);
+
+  // -------------------------------------------------------------- Board wiring
+  const onBoardMove = useCallback(
+    (uci: string) => {
+      if (screen === "multiplayer_match") {
+        if (room) sendWs({ type: "make_move", roomCode: room.roomCode, uci });
+        return;
+      }
+      if (screen === "bot_match") {
+        if (!match || matchEnd) return;
+        const mover = matchTree.current.getStatus().turn;
+        const played = matchTree.current.playUci(uci);
+        if (played) afterMatchMove(match, mover, played);
+        return;
+      }
+      const played = analysisTree.current.playUci(uci);
+      if (!played) return;
+      const st = analysisTree.current.getStatus();
+      playMoveSound(st.isCheckmate, st.isCheck, played.isCapture, played.isCastle);
+      bumpTree();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [screen, room, match, matchEnd, afterMatchMove, playMoveSound, bumpTree],
+  );
+
+  const movableColor: Side | "both" | "none" =
+    screen === "bot_match"
+      ? !match || matchEnd || status.turn !== match.humanColor
+        ? "none"
+        : match.humanColor
+      : screen === "multiplayer_match"
+        ? room?.status === "active" && room.yourColor === status.turn
+          ? status.turn
+          : "none"
+        : previewing
+          ? "none"
+          : "both";
+
+  const shapes = useMemo((): BoardArrowShape[] => {
+    const arrow = (uci: string, brush: "green" | "red"): BoardArrowShape => ({
+      orig: uci.slice(0, 2),
+      dest: uci.slice(2, 4),
+      brush,
+    });
+    if (screen === "analysis") {
+      if (previewing && matched) return [arrow(matched.uci, "red"), arrow(matched.bestUci, "green")];
+      const best = liveHere?.lines[0];
+      return !review && settings.showEngineArrows && best && node.ply > 0
+        ? [arrow(best.bestUci, "green")]
+        : [];
+    }
+    const best = liveHere?.lines[0];
+    if (screen === "bot_match" && best && hintStage > 0) {
+      return hintStage === 1
+        ? [{ orig: best.bestUci.slice(0, 2), brush: "yellow" }]
+        : [arrow(best.bestUci, "green")];
+    }
+    return [];
+  }, [screen, previewing, matched, liveHere, review, settings.showEngineArrows, node.ply, hintStage]);
+
+  const lastMove = useMemo(
+    (): [string, string] | undefined =>
+      node.uci && !previewing ? [node.uci.slice(0, 2), node.uci.slice(2, 4)] : undefined,
+    [node.uci, previewing],
+  );
+  const boardFen = previewing && matched ? matched.fenBefore : fen;
+
+  // -------------------------------------------------------------- Coach & hints
+  const analysisHere = async (): Promise<EngineAnalyzeResponse | null> => {
+    if (liveHere) return liveHere;
+    try {
+      const res = await fetchEngineAnalysis(serverUrl, fen, sans, 12, 3);
+      setLive(res);
+      return res;
+    } catch {
+      return null;
+    }
+  };
+
+  const showHint = async (stage: 1 | 2) => {
+    const top = (await analysisHere())?.lines[0];
+    if (!top) {
+      setHintText("Le moteur ne répond pas.");
+      return;
+    }
+    setHintStage(stage);
+    setHintText(
+      stage === 1
+        ? `Regarde ta pièce entourée, en ${top.bestUci.slice(0, 2)}.`
+        : `${describeMove(fen, top.bestUci)}.`,
+    );
+  };
+
+  const ask = async (question: string) => {
+    const epoch = coachEpoch.current;
+    const history = coachMessages.slice(-4);
+    setCoachMessages((m) => [...m, { role: "player", text: question }]);
+    setCoachLoading(true);
+    const reply = (text: string) => {
+      if (epoch === coachEpoch.current) setCoachMessages((m) => [...m, { role: "coach", text }]);
+    };
+    try {
+      // On a reviewed move, talk about the decision (position before it); otherwise about the board
+      const top = matched ? undefined : (await analysisHere())?.lines[0];
+      const before = path[path.length - 2]?.fen ?? tree.root.fen;
+      const bestMoveText = matched?.bestText ?? (top ? describeMove(fen, top.bestUci) : undefined);
+      const res = await askCoach(
+        {
+          fen: matched?.fenBefore ?? fen,
+          boardText: describePosition(matched?.fenBefore ?? fen),
+          openingName: opening?.name,
+          lastMoveText: matched?.playedText ?? (node.uci ? describeMove(before, node.uci) : undefined),
+          bestMoveSan: matched?.bestSan ?? top?.bestSan,
+          bestMoveText,
+          pvSan: top?.pvSan.map(frenchSan),
+          evalCp: matched?.evalCpWhite ?? top?.evalCpWhite,
+          classification: matched?.classification,
+          playerColor: screen === "bot_match" ? match?.humanColor : orientation,
+          history: history.map((h) => ({ ...h, text: h.text.slice(0, 1500) })),
+          question,
+        },
+        {
+          mode: settings.aiMode,
+          serverBaseUrl: serverUrl,
+          localOllamaUrl: settings.localOllamaUrl,
+          localModel: settings.localModel,
+          byokBaseUrl: settings.byokBaseUrl,
+          byokModel: settings.byokModel,
+          byokApiKey,
+        },
+      );
+      // Small LLMs can misquote squares: the exact engine move always closes the answer
+      reply(bestMoveText ? `${res.explanation}\n\nStockfish conseille : ${bestMoveText}.` : res.explanation);
+    } catch (err) {
+      reply(err instanceof Error ? err.message : "Le coach ne répond pas.");
+    } finally {
+      if (epoch === coachEpoch.current) setCoachLoading(false);
+    }
+  };
+
+  // ------------------------------------------------------------------- Players
+  const material = useMemo(() => getMaterialSummary(boardFen), [boardFen]);
+  const myAvatar = <Avatar avatar={settings.avatar} color={settings.avatarColor} />;
+
+  const renderPlayer = (side: Side) => {
+    const common = {
+      color: side,
+      isTurn: status.turn === side && !status.isGameOver,
+      captured: side === "white" ? material.capturedByWhite : material.capturedByBlack,
+      materialAdvantage: Math.max(0, side === "white" ? material.netWhite : -material.netWhite),
+    };
+    if (screen === "multiplayer_match" && room) {
+      const name = room.players[side];
+      const profile = room.profiles[side];
+      return (
+        <PlayerBar
+          {...common}
+          name={name ?? "En attente d'un joueur..."}
+          subtitle={room.yourColor === side ? "Toi" : undefined}
+          avatar={
+            <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} />
+          }
+          onShowProfile={name && profile ? () => setShownProfile({ name, profile }) : undefined}
+          baseClockMs={side === "white" ? room.clocks.whiteMs : room.clocks.blackMs}
+          clockSyncedAt={room.receivedAt}
+          clockActive={room.status === "active" && room.clocks.activeColor === side}
+        />
+      );
+    }
+    if (screen === "bot_match" && match) {
+      const isBot = side !== match.humanColor;
+      const meta = BOT_PLAYSTYLE_CATALOG[match.playstyle];
+      return (
+        <PlayerBar
+          {...common}
+          name={isBot ? `Bot ${meta.label}` : myName}
+          subtitle={isBot ? `${match.elo} Elo` : undefined}
+          avatar={
+            isBot ? (
+              <div className="w-9 h-9 rounded-xl bg-zinc-700 text-zinc-100 flex items-center justify-center">
+                <Bot className="w-5 h-5" />
+              </div>
+            ) : (
+              myAvatar
+            )
+          }
+          onShowProfile={isBot ? undefined : () => setShownProfile({ name: myName, profile: myProfile })}
+          baseClockMs={side === "white" ? botClocks.whiteMs : botClocks.blackMs}
+          clockSyncedAt={botClocks.syncedAt}
+          clockActive={matchTree.current.root.children.length > 0 && !matchEnd && status.turn === side}
+          onTimeout={() => {
+            if (matchEnd) return;
+            endMatch(
+              match,
+              `Temps écoulé, victoire des ${sideLabel(opposite(side))}`,
+              isBot ? "win" : "loss",
+            );
+            soundEngine.playGameEnd(isBot);
           }}
-          className={`px-1.5 py-0.5 rounded text-xs font-medium transition ${
-            isSelected
-              ? "bg-amber-500 text-zinc-950 font-bold"
-              : "text-zinc-200 hover:bg-zinc-800"
-          }`}
-        >
-          {label}
-        </button>{" "}
-        {siblingVariations.map((varId) => {
-          const vNode = treeRef.current.getNode(varId);
-          if (!vNode || !vNode.san) return null;
-          const vSelected = vNode.id === currentNode.id;
-          const vMoveNo = Math.ceil(vNode.ply / 2);
-          const vLabel =
-            vNode.ply % 2 === 1 ? `${vMoveNo}. ${vNode.san}` : `${vMoveNo}... ${vNode.san}`;
-          return (
-            <span
-              key={varId}
-              className="inline-block my-1 ml-1 mr-1.5 pl-2 border-l-2 border-amber-500/40 text-zinc-400 text-xs"
-            >
-              (
-              <button
-                type="button"
-                onClick={() => {
-                  treeRef.current.selectNode(vNode.id);
-                  bumpTree();
-                }}
-                className={`px-1 py-0.5 rounded ${
-                  vSelected ? "bg-amber-500 text-zinc-950 font-semibold" : "hover:text-zinc-100"
-                }`}
-              >
-                {vLabel}
-              </button>{" "}
-              {renderSequenceFromParent(vNode.id, false)})
+          speechBubble={
+            isBot && settings.showBotChat ? (botThinking ? "Je réfléchis..." : botBubble) : null
+          }
+        />
+      );
+    }
+    const headers = review?.headers;
+    const summary = side === "white" ? review?.whiteSummary : review?.blackSummary;
+    return (
+      <PlayerBar
+        {...common}
+        name={(side === "white" ? headers?.white : headers?.black) ?? sideLabel(side)}
+        subtitle={summary ? `${summary.accuracy}%` : undefined}
+        avatar={<Avatar avatar="knight" color={side === "white" ? "amber" : "slate"} />}
+        baseClockMs={null}
+      />
+    );
+  };
+
+  // ---------------------------------------------------------------- Move lists
+  const moveList = (empty: string): ReactNode => (
+    <div className="max-h-52 overflow-y-auto rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-sm">
+      {sans.length === 0 ? (
+        <p className="text-zinc-500 text-center py-3">{empty}</p>
+      ) : (
+        Array.from({ length: Math.ceil(sans.length / 2) }, (_, i) => (
+          <div key={i} className="grid grid-cols-[2.5rem_1fr_1fr] px-2 py-0.5">
+            <span className="text-zinc-500">{i + 1}.</span>
+            <span className="text-zinc-100">{showSan(sans[i * 2]!)}</span>
+            <span className="text-zinc-300">{sans[i * 2 + 1] ? showSan(sans[i * 2 + 1]!) : ""}</span>
+          </div>
+        ))
+      )}
+    </div>
+  );
+
+  const renderVariations = (parentId: string, forceNo = false): JSX.Element | null => {
+    const t = analysisTree.current;
+    const [mainId, ...others] = t.getNode(parentId)?.children ?? [];
+    const main = mainId ? t.getNode(mainId) : undefined;
+    if (!main?.san) return null;
+    const no = Math.ceil(main.ply / 2);
+    const rev = review?.plies[main.ply - 1];
+    const onMain = rev && rev.fenAfter === main.fen;
+    const bad = onMain && !["best", "great", "brilliant", "good"].includes(rev.classification);
+    const btn = (id: string, label: string, dot?: string) => (
+      <button
+        type="button"
+        onClick={() => {
+          t.selectNode(id);
+          bumpTree();
+        }}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-sm ${
+          id === node.id ? "bg-amber-500 text-zinc-950 font-bold" : "text-zinc-200 hover:bg-zinc-800"
+        }`}
+      >
+        {dot && <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />}
+        {label}
+      </button>
+    );
+    return (
+      <span key={main.id}>
+        {(main.ply % 2 === 1 || forceNo) && (
+          <span className="text-zinc-500 text-sm">
+            {no}
+            {main.ply % 2 === 1 ? "." : "..."}{" "}
+          </span>
+        )}
+        {btn(main.id, showSan(main.san), bad ? verdictOf(rev.classification).dot : undefined)}{" "}
+        {others.map((id) => {
+          const v = t.getNode(id);
+          return v?.san ? (
+            <span key={id} className="inline-block my-1 pl-2 border-l-2 border-sky-500/50">
+              {btn(id, showSan(v.san))} {renderVariations(id)}
             </span>
-          );
+          ) : null;
         })}
-        {renderSequenceFromParent(mainNode.id, siblingVariations.length > 0)}
+        {renderVariations(main.id, others.length > 0)}
       </span>
     );
   };
 
-  // Determine movable color for current screen
-  const movableColor = useMemo((): "white" | "black" | "both" | "none" => {
-    if (screen === "bot_match") {
-      if (botMatchFinishedReason || status.isGameOver) return "none";
-      return status.turn === humanColor ? humanColor : "none";
-    }
-    if (screen === "multiplayer_match") {
-      if (!liveRoom || liveRoom.status !== "active") return "none";
-      if (liveRoom.yourColor === "spectator") return "none";
-      return status.turn === liveRoom.yourColor ? liveRoom.yourColor : "none";
-    }
-    return "both";
-  }, [screen, botMatchFinishedReason, status, humanColor, liveRoom]);
+  const coachPanel = (suggestions: string[]) => (
+    <CoachPanel
+      messages={coachMessages}
+      loading={coachLoading}
+      suggestions={suggestions}
+      onAsk={(q) => void ask(q)}
+    />
+  );
 
-  const botMeta = BOT_PLAYSTYLE_CATALOG[botPlaystyle];
+  const resumable = games.filter((g) => g.inProgress && g.mode === "bot" && g.bot).slice(0, 1);
+  const boardScreen =
+    screen === "bot_match" || screen === "multiplayer_match" || screen === "analysis";
 
-  // PlayerBar info for Top (opponent) and Bottom (player)
-  const topColor: "white" | "black" = orientation === "white" ? "black" : "white";
-  const bottomColor: "white" | "black" = orientation;
-
-  const getPlayerInfo = (side: "white" | "black") => {
-    const captured = side === "white" ? material.capturedByWhite : material.capturedByBlack;
-    const adv = side === "white" ? Math.max(0, material.netWhite) : Math.max(0, -material.netWhite);
-
-    if (screen === "multiplayer_match" && liveRoom) {
-      const name =
-        (side === "white" ? liveRoom.players.white : liveRoom.players.black) ??
-        "En attente d'un joueur...";
-      const clockMs = side === "white" ? displayMpClocks.whiteMs : displayMpClocks.blackMs;
-      return {
-        name,
-        subtitle: liveRoom.yourColor === side ? "Toi" : "Adversaire",
-        avatarEmoji: side === "white" ? "♔" : "♚",
-        captured,
-        materialAdvantage: adv,
-        clockMs,
-        clockActive: liveRoom.status === "active" && liveRoom.clocks.activeColor === side,
-        speechBubble: null,
-      };
-    }
-
-    if (screen === "bot_match") {
-      const isBot = side !== humanColor;
-      const clockMs = side === "white" ? botClockWhiteMs : botClockBlackMs;
-      return {
-        name: isBot ? `Bot ${botMeta.label}` : playerName || "Toi",
-        subtitle: isBot
-          ? `${botEngine === "maia2" ? "Maia" : "Stockfish"} • ${botElo} Elo`
-          : "Joueur",
-        avatarEmoji: isBot ? botMeta.emoji : "👤",
-        captured,
-        materialAdvantage: adv,
-        clockMs,
-        clockActive: !botMatchFinishedReason && !status.isGameOver && status.turn === side,
-        speechBubble: isBot ? (botThinking ? "Réflexion en cours..." : botBubble) : null,
-      };
-    }
-
-    return {
-      name: side === "white" ? "Blancs" : "Noirs",
-      subtitle: "Analyse Libre",
-      avatarEmoji: side === "white" ? "♔" : "♚",
-      captured,
-      materialAdvantage: adv,
-      clockMs: null,
-      clockActive: false,
-      speechBubble: null,
-    };
+  const goTo = (s: ScreenMode) => {
+    if (window.location.search) window.history.replaceState({}, "", window.location.pathname);
+    if (s === "analysis" && !review) resetCoach();
+    setScreen(s);
   };
 
-  const topInfo = getPlayerInfo(topColor);
-  const bottomInfo = getPlayerInfo(bottomColor);
+  const NAV: Array<{ id: ScreenMode; label: string; icon: typeof Play }> = [
+    { id: "home", label: "Jouer", icon: Swords },
+    { id: "analysis", label: "Analyser", icon: FlaskConical },
+    { id: "games", label: "Mes parties", icon: History },
+    { id: "chesscom_scanner", label: "Diagnostic", icon: Radar },
+  ];
 
-  // Pair moves into rows (1. e4  e5) for sleek match move sheet
-  const moveRows = useMemo(() => {
-    const rows: Array<{ moveNo: number; white?: string; black?: string }> = [];
-    for (let i = 0; i < movesSanList.length; i += 2) {
-      rows.push({
-        moveNo: Math.floor(i / 2) + 1,
-        white: movesSanList[i],
-        black: movesSanList[i + 1],
-      });
-    }
-    return rows;
-  }, [movesSanList]);
+  const rematch = room && room.yourColor !== "spectator"
+    ? { mine: room.rematchVotes[room.yourColor], theirs: room.rematchVotes[opposite(room.yourColor)] }
+    : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0c0d10] text-zinc-100">
-      {/* Studio Top Bar */}
-      <header className="h-14 border-b border-white/10 bg-zinc-950/85 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between sticky top-0 z-20">
-        <div className="flex items-center gap-3">
-          {screen !== "home" && (
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.location.search) {
-                  window.history.replaceState({}, "", window.location.pathname);
-                }
-                setScreen("home");
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-200 transition"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" /> Accueil
-            </button>
-          )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pgn,.txt"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void importPgnFile(file);
+          e.target.value = "";
+        }}
+      />
+      {shownProfile && <ProfileModal {...shownProfile} onClose={() => setShownProfile(null)} />}
 
-          <button
-            type="button"
-            onClick={() => setScreen("home")}
-            className="flex items-center gap-2.5 group"
-          >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 text-zinc-950 font-black flex items-center justify-center shadow-lg shadow-amber-500/20 text-lg">
-              ♞
-            </div>
-            <span className="font-extrabold tracking-tight text-base text-white">GambitLab</span>
-          </button>
-
-          <span className="hidden md:inline-flex text-[11px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
-            {runtime === "tauri_desktop" ? "Desktop Natif" : "Live Studio v0.2"}
+      <header className="h-14 border-b border-white/10 bg-zinc-950/90 backdrop-blur px-3 lg:px-6 flex items-center gap-2 sticky top-0 z-20">
+        <button type="button" onClick={() => goTo("home")} className="flex items-center gap-2 mr-2">
+          <span className="w-8 h-8 rounded-lg bg-amber-500 text-zinc-950 flex items-center justify-center">
+            <ChessKnight className="w-5 h-5" />
           </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs">
-          {health?.stockfishAvailable && (
-            <span className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-300">
-              ⚡ Stockfish NNUE Actif
+          <span className="hidden lg:inline font-extrabold text-white">GambitLab</span>
+        </button>
+        <nav className="flex gap-1">
+          {NAV.map(({ id, label, icon: Icon }) => {
+            const active =
+              screen === id || (id === "home" && (screen === "bot_match" || screen === "multiplayer_match"));
+            return (
+              <button
+                key={id}
+                type="button"
+                title={label}
+                onClick={() => goTo(id)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition ${
+                  active ? "bg-zinc-800 text-white font-semibold" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Icon className="w-4 h-4" /> <span className="hidden md:inline">{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          {!health && (
+            <span className="flex items-center gap-1.5 text-xs text-red-300">
+              <WifiOff className="w-4 h-4" /> <span className="hidden sm:inline">Hors-ligne</span>
             </span>
           )}
-
-          {health && (
-            <span
-              className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
-                health.ollamaAvailable
-                  ? "bg-zinc-900 border-zinc-800 text-amber-300"
-                  : "bg-zinc-900 border-zinc-800 text-zinc-500"
-              }`}
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              {health.ollamaAvailable ? `RTX 2070 (${health.ollamaModel})` : "Ollama off"}
-            </span>
-          )}
-
-          <span
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
-              health
-                ? "bg-emerald-950/50 border-emerald-800/60 text-emerald-300"
-                : "bg-red-950/50 border-red-800/60 text-red-300"
-            }`}
+          <Btn
+            kind="ghost"
+            className="!p-2"
+            title={settings.muted ? "Activer les sons" : "Couper les sons"}
+            onClick={() => update({ muted: !settings.muted })}
           >
-            {health ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{health ? "En ligne" : "Hors-ligne"}</span>
-          </span>
-
-          <button
-            type="button"
-            onClick={toggleMute}
-            title={muted ? "Réactiver les sons" : "Couper les sons"}
-            className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300"
-          >
-            {muted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setScreen("settings")}
-            title="Paramètres & IA"
-            className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300"
-          >
-            <Settings className="w-4 h-4" />
+            {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </Btn>
+          <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => goTo("settings")}>
+            <SettingsIcon className="w-4 h-4" />
+          </Btn>
+          <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
+            <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-8 h-8" />
           </button>
         </div>
       </header>
 
-      {/* =====================================================================
-          1. HOME LOBBY ("VRAI JEU" HUB)
-         ===================================================================== */}
       {screen === "home" && (
-        <div className="flex-1 max-w-6xl w-full mx-auto px-4 lg:px-8 py-8 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium">
-                ♟️ Studio d'Échecs, Bots Adaptatifs & Laboratoire IA
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                Bienvenue sur GambitLab, {playerName || "Joueur"}
-              </h1>
-              <p className="text-sm text-zinc-400 max-w-2xl">
-                Affronte des bots calibrés par Elo et style de jeu, défie tes amis via un simple
-                lien ou dissèque tes parties Chess.com avec Stockfish NNUE et ton Coach IA.
-              </p>
+        <main className="max-w-5xl w-full mx-auto px-4 py-8 space-y-6">
+          <h1 className="text-2xl font-bold text-white">Bonjour {myName}, on joue ?</h1>
+
+          {resumable.map((g) => (
+            <div key={g.id} className="space-y-2">
+              <h2 className="text-sm text-amber-300 font-semibold">Partie en cours</h2>
+              <GameRow game={g} onReview={(x) => void openReview(x.pgn, x)} onResume={resumeGame} />
             </div>
+          ))}
 
-            <div className="flex items-center gap-2 bg-zinc-900/90 border border-zinc-800 rounded-xl px-3 py-2">
-              <span className="text-xs text-zinc-400">Pseudo :</span>
-              <input
-                type="text"
-                value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
-                className="bg-transparent text-sm font-semibold text-white focus:outline-none w-32"
-              />
-            </div>
-          </div>
-
-          {/* 3 Main Game Mode Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Card 1: Play vs Styled Bot */}
-            <div className="rounded-2xl bg-gradient-to-b from-zinc-900 to-zinc-950 border border-white/10 p-5 flex flex-col justify-between gap-5 shadow-xl">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
-                      <Bot className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="font-bold text-base text-white">Affronter un Bot</h2>
-                      <p className="text-xs text-zinc-400">Matrice Elo × Playstyle</p>
-                    </div>
-                  </div>
-                  <span className="text-2xl">{botMeta.emoji}</span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-zinc-400">Niveau du Bot</span>
-                    <span className="font-bold text-amber-400">{botElo} Elo</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={400}
-                    max={3000}
-                    step={100}
-                    value={botElo}
-                    onChange={(e) => setBotElo(Number(e.target.value))}
-                    className="w-full accent-amber-500"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs text-zinc-400">Playstyle de l'adversaire</label>
-                  <select
-                    value={botPlaystyle}
-                    onChange={(e) => setBotPlaystyle(e.target.value as BotPlaystyle)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-100 focus:outline-none focus:border-amber-500"
-                  >
-                    {(Object.keys(BOT_PLAYSTYLE_CATALOG) as BotPlaystyle[]).map((id) => {
-                      const m = BOT_PLAYSTYLE_CATALOG[id];
-                      return (
-                        <option key={id} value={id}>
-                          {m.emoji} {m.label}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <p className="text-[11px] text-zinc-400 leading-snug">{botMeta.tagline}</p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs text-zinc-400">Cadence</label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {TIME_PRESETS.slice(0, 3).map((tp, idx) => (
-                      <button
-                        key={tp.label}
-                        type="button"
-                        onClick={() => setSelectedTimeIdx(idx)}
-                        className={`py-1.5 px-2 rounded-lg text-[11px] font-medium border ${
-                          selectedTimeIdx === idx
-                            ? "bg-amber-500/20 border-amber-500 text-amber-300"
-                            : "bg-zinc-950 border-zinc-800 text-zinc-400"
-                        }`}
-                      >
-                        {tp.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+          <div className="grid md:grid-cols-2 gap-5">
+            <Card className="space-y-4">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                <Bot className="w-5 h-5 text-amber-400" /> Contre un bot
+              </h2>
+              <label className="block">
+                <span className="flex justify-between text-sm text-zinc-300 mb-1">
+                  Force <strong className="text-amber-400">{settings.botElo} Elo</strong>
+                </span>
+                <input
+                  type="range"
+                  min={400}
+                  max={3000}
+                  step={100}
+                  value={settings.botElo}
+                  onChange={(e) => update({ botElo: Number(e.target.value) })}
+                  className="w-full accent-amber-500"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-sm text-zinc-300">Style de jeu</span>
+                <select
+                  className={INPUT}
+                  value={settings.botPlaystyle}
+                  onChange={(e) => update({ botPlaystyle: e.target.value as BotPlaystyle })}
+                >
+                  {Object.values(BOT_PLAYSTYLE_CATALOG).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="block text-xs text-zinc-500">
+                  {BOT_PLAYSTYLE_CATALOG[settings.botPlaystyle].tagline}
+                </span>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-sm text-zinc-300">Cadence</span>
+                <select
+                  className={INPUT}
+                  value={settings.botTimeIdx}
+                  onChange={(e) => update({ botTimeIdx: Number(e.target.value) })}
+                >
+                  {TIME_PRESETS.map((t, i) => (
+                    <option key={t.label} value={i}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <Btn onClick={() => startMatch("white")}>
+                  <SideDot side="white" /> Blancs
+                </Btn>
+                <Btn kind="primary" onClick={() => startMatch("random")}>
+                  <Play className="w-4 h-4" /> Jouer
+                </Btn>
+                <Btn onClick={() => startMatch("black")}>
+                  <SideDot side="black" /> Noirs
+                </Btn>
               </div>
+            </Card>
 
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/5">
-                <button
-                  type="button"
-                  onClick={() => startBotMatch("white")}
-                  className="py-2.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs transition"
-                >
-                  ♔ Blancs
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startBotMatch("random")}
-                  className="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs transition flex items-center justify-center gap-1"
-                >
-                  <Play className="w-3.5 h-3.5" /> Aléatoire
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startBotMatch("black")}
-                  className="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs border border-zinc-700 transition"
-                >
-                  ♚ Noirs
-                </button>
-              </div>
-            </div>
-
-            {/* Card 2: Online Multiplayer */}
-            <div className="rounded-2xl bg-gradient-to-b from-zinc-900 to-zinc-950 border border-white/10 p-5 flex flex-col justify-between gap-5 shadow-xl">
-              <div className="space-y-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="font-bold text-base text-white">Défier un Ami en Ligne</h2>
-                    <p className="text-xs text-zinc-400">Lien d'invitation 1-clic & Pendules</p>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs text-zinc-400">Cadence de la salle</label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {TIME_PRESETS.slice(1).map((tp, idx) => {
-                      const realIdx = idx + 1;
-                      return (
-                        <button
-                          key={tp.label}
-                          type="button"
-                          onClick={() => setMpTimeIdx(realIdx)}
-                          className={`py-2 px-2.5 rounded-lg text-xs font-medium border ${
-                            mpTimeIdx === realIdx
-                              ? "bg-emerald-500/20 border-emerald-500 text-emerald-300"
-                              : "bg-zinc-950 border-zinc-800 text-zinc-400"
-                          }`}
-                        >
-                          {tp.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => void handleCreateMpRoom()}
-                  className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition flex items-center justify-center gap-1.5"
-                >
-                  <Swords className="w-4 h-4" /> Créer une salle & Copier le lien
-                </button>
-              </div>
-
-              <div className="space-y-2 pt-3 border-t border-white/5">
-                <label className="text-xs text-zinc-400">Ou rejoindre avec un code :</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={roomCodeInput}
-                    onChange={(e) => setRoomCodeInput(e.target.value)}
-                    placeholder="Ex: GL-4821"
-                    className="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs uppercase font-mono focus:outline-none focus:border-emerald-500"
-                  />
+            <Card className="space-y-4">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+                <Users className="w-5 h-5 text-emerald-400" /> Avec un ami
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                {TIME_PRESETS.slice(1).map((t, i) => (
                   <button
+                    key={t.label}
                     type="button"
-                    onClick={() => void handleJoinMpRoom()}
-                    className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold"
+                    onClick={() => update({ mpTimeIdx: i + 1 })}
+                    className={`py-2.5 rounded-xl text-sm border ${
+                      settings.mpTimeIdx === i + 1
+                        ? "bg-emerald-500/15 border-emerald-500 text-emerald-300 font-semibold"
+                        : "bg-zinc-950 border-zinc-800 text-zinc-400"
+                    }`}
                   >
-                    Rejoindre
+                    {t.label}
                   </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 3: Analysis Lab & Chess.com Import */}
-            <div className="rounded-2xl bg-gradient-to-b from-zinc-900 to-zinc-950 border border-white/10 p-5 flex flex-col justify-between gap-5 shadow-xl">
-              <div className="space-y-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/40 flex items-center justify-center text-sky-400">
-                    <FlaskConical className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="font-bold text-base text-white">Laboratoire & Analyse</h2>
-                    <p className="text-xs text-zinc-400">
-                      Stockfish MultiPV, Variantes & Import Chess.com
-                    </p>
-                  </div>
-                </div>
-
-                <ul className="space-y-2 text-xs text-zinc-300">
-                  <li className="flex items-center gap-2">
-                    <span className="text-sky-400">✓</span> Barre d'évaluation + Top 3 flèches
-                    Stockfish en direct
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="text-sky-400">✓</span> Modifie n'importe quel coup passé
-                    (Arbre de Variantes)
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="text-sky-400">✓</span> Import 1-clic de tes parties Chess.com
-                    par pseudo
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="text-sky-400">✓</span> Explications pédagogiques Coach IA +
-                    Reprise vs Bot
-                  </li>
-                </ul>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setCoachReply(null);
-                  setScreen("analysis");
-                }}
-                className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold text-xs transition"
-              >
-                Ouvrir le Studio d'Analyse
-              </button>
-            </div>
-          </div>
-
-          {/* Saved Recent Games */}
-          <div className="rounded-2xl bg-zinc-900/60 border border-white/10 p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">
-                Historique Local des Parties ({savedGames.length})
-              </h3>
-              <span className="text-xs text-zinc-400">
-                Clique sur une partie pour l'ouvrir dans le Laboratoire & tester d'autres coups
-              </span>
-            </div>
-
-            {savedGames.length === 0 ? (
-              <p className="text-xs text-zinc-500 py-4 text-center">
-                Tes parties jouées contre les Bots, en Multijoueur ou importées apparaîtront
-                automatiquement ici.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {savedGames.slice(0, 6).map((g) => (
-                  <div
-                    key={g.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-zinc-950/90 border border-zinc-800/80 hover:border-amber-500/40 transition"
-                  >
-                    <div className="min-w-0 pr-3">
-                      <div className="text-xs font-semibold text-zinc-100 truncate">
-                        ♔ {g.whiteName} <span className="text-zinc-500">vs</span> ♚ {g.blackName}
-                      </div>
-                      <div className="text-[11px] text-zinc-400 truncate">
-                        {g.resultLabel} {g.openingName ? `• ${g.openingName}` : ""} • {g.playedAt}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openPgnInAnalysis(g.pgn)}
-                      className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-zinc-950 text-amber-300 text-xs font-semibold shrink-0 transition"
-                    >
-                      Analyser
-                    </button>
-                  </div>
                 ))}
               </div>
-            )}
+              <Btn kind="primary" className="w-full" onClick={createRoom}>
+                Créer une salle
+              </Btn>
+              <div className="flex gap-2">
+                <input
+                  className={`${INPUT} uppercase`}
+                  placeholder="Code reçu (GL-4821)"
+                  value={roomCodeInput}
+                  onChange={(e) => setRoomCodeInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") joinRoom(roomCodeInput);
+                  }}
+                />
+                <Btn onClick={() => joinRoom(roomCodeInput)}>Rejoindre</Btn>
+              </div>
+            </Card>
           </div>
-        </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-white">Dernières parties</h2>
+            <div className="flex gap-2">
+              <Btn onClick={() => fileInputRef.current?.click()}>
+                <FileUp className="w-4 h-4" /> Ouvrir un .pgn
+              </Btn>
+              {games.length > 0 && <Btn onClick={() => goTo("games")}>Tout voir ({games.length})</Btn>}
+            </div>
+          </div>
+          {games.length === 0 ? (
+            <p className="text-sm text-zinc-400">
+              Tes parties apparaîtront ici. Tu peux aussi lier ton compte Chess.com depuis ton profil.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {games
+                .filter((g) => !resumable.includes(g))
+                .slice(0, 4)
+                .map((g) => (
+                  <GameRow
+                    key={g.id}
+                    game={g}
+                    onReview={(x) => void openReview(x.pgn, x)}
+                    onResume={resumeGame}
+                  />
+                ))}
+            </div>
+          )}
+        </main>
       )}
 
-      {/* =====================================================================
-          2. MATCH ARENA (BOT MATCH / MULTIPLAYER) & ANALYSIS STUDIO
-         ===================================================================== */}
-      {(screen === "bot_match" || screen === "multiplayer_match" || screen === "analysis") && (
-        <div className="flex-1 max-w-[1380px] w-full mx-auto p-3 sm:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
-          {/* Left + Center: EvalBar + PlayerBars + Chessboard */}
-          <div className="flex flex-col gap-2.5 items-center">
-            <div className="w-full max-w-[584px]">
-              <PlayerBar
-                name={topInfo.name}
-                subtitle={topInfo.subtitle}
-                avatarEmoji={topInfo.avatarEmoji}
-                color={topColor}
-                isTurn={status.turn === topColor && !status.isGameOver}
-                captured={topInfo.captured}
-                materialAdvantage={topInfo.materialAdvantage}
-                clockMs={topInfo.clockMs}
-                clockActive={topInfo.clockActive}
-                speechBubble={topInfo.speechBubble}
-              />
-            </div>
+      {screen === "games" && (
+        <GamesScreen
+          games={games}
+          onReview={(g) => void openReview(g.pgn, g)}
+          onResume={resumeGame}
+          onDelete={(g) => {
+            if (window.confirm("Supprimer cette partie ?")) setGames(deleteGameRecord(g.id));
+          }}
+        />
+      )}
 
+      {screen === "chesscom_scanner" && (
+        <ChessComScannerView
+          serverUrl={serverUrl}
+          initialUsername={settings.chesscom?.username}
+          onOpenGameReview={(pgn) => void openReview(pgn, games.find((g) => g.pgn === pgn))}
+          onPracticeBlunder={practiceBlunder}
+        />
+      )}
+
+      {screen === "profile" && (
+        <ProfileScreen settings={settings} update={update} games={games} onSync={syncChessCom} />
+      )}
+
+      {screen === "settings" && (
+        <SettingsScreen
+          settings={settings}
+          update={update}
+          timePresets={TIME_PRESETS.map((t) => t.label)}
+          serverUrl={serverUrl}
+          byokApiKey={byokApiKey}
+          setByokApiKey={setByokApiKey}
+          onGamesChanged={setGames}
+        />
+      )}
+
+      {boardScreen && (
+        <main className="flex-1 w-full max-w-[1400px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
+          <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
+            <div className="board-col">{renderPlayer(opposite(orientation))}</div>
             <div className="flex items-center gap-2.5">
-              {(screen === "analysis" || (screen === "bot_match" && showEvalInMatch)) && (
-                <EvalBar
-                  evalCpWhite={analysis?.evalCpWhite ?? 0}
-                  mateWhite={analysis?.mateWhite ?? null}
-                  winPercentWhite={analysis?.winPercentWhite ?? 50}
-                  orientation={orientation}
-                />
+              {(screen === "analysis" || (screen === "bot_match" && settings.showEvalInMatch)) && (
+                <EvalBar {...barEval} orientation={orientation} />
               )}
-
               <Board2D
-                fen={currentNode.fen}
-                turnColor={status.turn}
+                key={String(settings.coordinates)}
+                fen={boardFen}
+                turnColor={previewing && matched ? matched.mover : status.turn}
                 movableColor={movableColor}
                 orientation={orientation}
                 dests={dests}
                 lastMove={lastMove}
-                isCheck={status.isCheck}
-                theme={boardTheme}
-                autoShapes={autoShapes}
-                onMove={handleBoardMove}
+                isCheck={status.isCheck && !previewing}
+                theme={settings.boardTheme}
+                coordinates={settings.coordinates}
+                showDests={settings.showDests}
+                highlightLastMove={settings.highlightLastMove}
+                animationMs={settings.animationMs}
+                autoQueen={settings.autoQueen}
+                autoShapes={shapes}
+                onMove={onBoardMove}
               />
             </div>
-
-            <div className="w-full max-w-[584px]">
-              <PlayerBar
-                name={bottomInfo.name}
-                subtitle={bottomInfo.subtitle}
-                avatarEmoji={bottomInfo.avatarEmoji}
-                color={bottomColor}
-                isTurn={status.turn === bottomColor && !status.isGameOver}
-                captured={bottomInfo.captured}
-                materialAdvantage={bottomInfo.materialAdvantage}
-                clockMs={bottomInfo.clockMs}
-                clockActive={bottomInfo.clockActive}
-                speechBubble={bottomInfo.speechBubble}
-              />
-            </div>
-
-            {/* Quick Board Theme & Flip Toolbar */}
-            <div className="w-full max-w-[584px] flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-900/70 border border-zinc-800/80 text-xs">
-              <div className="flex items-center gap-1.5">
-                {(["emerald", "classic_wood", "slate", "obsidian"] as BoardTheme[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setBoardTheme(t)}
-                    className={`px-2 py-1 rounded-md border text-[11px] capitalize ${
-                      boardTheme === t
-                        ? "bg-zinc-800 border-amber-500/60 text-amber-300"
-                        : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {t.replace("_", " ")}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {screen === "bot_match" && (
-                  <button
-                    type="button"
-                    onClick={() => setShowEvalInMatch((v) => !v)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                  >
-                    <Eye className="w-3.5 h-3.5" /> {showEvalInMatch ? "Masquer Éval" : "Voir Éval"}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                >
-                  <FlipVertical2 className="w-3.5 h-3.5" /> Retourner
-                </button>
-              </div>
-            </div>
+            <div className="board-col">{renderPlayer(orientation)}</div>
           </div>
 
-          {/* Right Side Contextual Panel */}
-          <aside className="w-full lg:w-[430px] flex flex-col gap-3.5">
-            {/* Opening Badge */}
-            <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 px-3.5 py-2.5 flex items-center justify-between">
-              <div className="text-xs truncate">
-                <span className="text-zinc-400">Ouverture : </span>
-                <span className="font-semibold text-amber-300">
-                  {currentOpening
-                    ? `${currentOpening.eco} — ${currentOpening.name}`
-                    : "Position initiale"}
-                </span>
-              </div>
+          <aside className="w-full lg:w-[420px] space-y-3">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="truncate text-zinc-400">
+                {opening ? opening.name : "Position de départ"}
+              </span>
+              <Btn
+                kind="ghost"
+                title="Retourner l'échiquier"
+                onClick={() => setOrientation(opposite)}
+              >
+                <FlipVertical2 className="w-4 h-4" />
+              </Btn>
             </div>
 
-            {/* ---------------- MULTIPLAYER MATCH SIDEBAR ---------------- */}
+            {screen === "bot_match" && match && (
+              <>
+                {matchEnd ? (
+                  <Card className="space-y-3 !border-amber-500/40">
+                    <p className="font-bold text-amber-300">{matchEnd}</p>
+                    <p className="text-sm text-zinc-400">Partie enregistrée dans « Mes parties ».</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Btn
+                        kind="primary"
+                        onClick={() =>
+                          void openReview(
+                            matchTree.current.toPgn(),
+                            games.find((g) => g.id === match.id),
+                          )
+                        }
+                      >
+                        Voir le bilan
+                      </Btn>
+                      <Btn onClick={() => startMatch(opposite(match.humanColor))}>
+                        <RotateCcw className="w-4 h-4" /> Revanche
+                      </Btn>
+                    </div>
+                  </Card>
+                ) : (
+                  <Card className="!p-4 space-y-3">
+                    {botError && <p className="text-sm text-red-300">{botError}</p>}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Btn
+                        disabled={status.turn !== match.humanColor}
+                        onClick={() => void showHint(hintStage === 0 ? 1 : 2)}
+                      >
+                        <Lightbulb className="w-4 h-4 text-amber-400" />
+                        {hintStage === 0 ? "Un indice" : "La solution"}
+                      </Btn>
+                      <Btn disabled={matchTree.current.current.ply === 0} onClick={takeBack}>
+                        <Undo2 className="w-4 h-4" /> Reprendre
+                      </Btn>
+                    </div>
+                    {hintText && <p className="text-sm text-amber-200">{hintText}</p>}
+                    <Btn
+                      kind="danger"
+                      className="w-full"
+                      onClick={() => {
+                        if (settings.confirmResign && !window.confirm("Abandonner la partie ?")) return;
+                        endMatch(match, "Abandon", "loss");
+                        soundEngine.playGameEnd(false);
+                      }}
+                    >
+                      <Flag className="w-4 h-4" /> Abandonner
+                    </Btn>
+                  </Card>
+                )}
+                <Card className="!p-4 space-y-3">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <MessageCircle className="w-4 h-4 text-amber-400" /> Demander au coach
+                  </h3>
+                  {coachPanel(["Quel est mon plan ?", "Pourquoi ce coup du bot ?", "Suis-je en danger ?"])}
+                </Card>
+                {moveList("Joue ton premier coup !")}
+              </>
+            )}
+
             {screen === "multiplayer_match" && (
-              <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-4 space-y-3.5">
-                {!liveRoom ? (
-                  <div className="space-y-2 text-xs">
-                    <p className="text-zinc-400">Connexion à la salle multijoueur...</p>
-                    {wsError && <p className="text-red-400">{wsError}</p>}
-                  </div>
+              <Card className="!p-4 space-y-3">
+                {wsError && <p className="text-sm text-red-300">{wsError}</p>}
+                {!room ? (
+                  <p className="text-sm text-zinc-400">{wsError ? "" : "Connexion à la salle..."}</p>
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-xs text-zinc-400">Salle : </span>
-                        <span className="font-mono font-bold text-sm text-emerald-400">
-                          {liveRoom.roomCode}
-                        </span>
-                      </div>
-                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300">
-                        Tu joues :{" "}
-                        {liveRoom.yourColor === "white"
-                          ? "♔ Blancs"
-                          : liveRoom.yourColor === "black"
-                            ? "♚ Noirs"
-                            : "👁️ Spectateur"}
-                      </span>
+                      <span className="text-sm text-zinc-400">Code de la salle</span>
+                      <strong className="font-mono text-emerald-400 select-all">{room.roomCode}</strong>
                     </div>
-
-                    {liveRoom.status === "waiting" && (
-                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
-                        <p className="text-xs text-emerald-200 font-medium">
-                          Envoie ce lien à ton ami (ou ouvre-le dans un 2e onglet) pour démarrer :
-                        </p>
-                        <button
-                          type="button"
-                          onClick={copyInviteUrl}
-                          className="w-full py-2 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                        >
-                          {copiedLink ? (
-                            <>
-                              <Check className="w-4 h-4" /> Lien copié dans le presse-papier !
-                            </>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["code", "link"] as const).map((k) => (
+                        <Btn key={k} onClick={() => void copy(k)}>
+                          {copied === k ? (
+                            <Check className="w-4 h-4 text-emerald-400" />
                           ) : (
-                            <>
-                              <Copy className="w-4 h-4" /> Copier le lien d'invitation (
-                              {liveRoom.roomCode})
-                            </>
+                            <Copy className="w-4 h-4" />
                           )}
-                        </button>
-                      </div>
-                    )}
-
-                    {wsError && (
-                      <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-800 text-xs text-red-200">
-                        {wsError}
-                      </div>
-                    )}
-
-                    {/* Move Sheet */}
-                    <div className="max-h-56 overflow-y-auto rounded-lg bg-zinc-950 border border-zinc-800 p-2 text-xs font-mono space-y-1">
-                      {moveRows.length === 0 ? (
-                        <div className="text-zinc-500 text-center py-4 font-sans">
-                          Les Blancs commencent dès que les 2 joueurs sont présents.
-                        </div>
-                      ) : (
-                        moveRows.map((r) => (
-                          <div
-                            key={r.moveNo}
-                            className="grid grid-cols-7 px-2 py-0.5 rounded hover:bg-zinc-900"
-                          >
-                            <span className="col-span-1 text-zinc-500">{r.moveNo}.</span>
-                            <span className="col-span-3 text-zinc-100">{r.white}</span>
-                            <span className="col-span-3 text-zinc-300">{r.black ?? ""}</span>
-                          </div>
-                        ))
-                      )}
+                          {copied === k ? "Copié !" : k === "code" ? "Copier le code" : "Copier le lien"}
+                        </Btn>
+                      ))}
                     </div>
-
-                    {liveRoom.status === "active" && liveRoom.yourColor !== "spectator" && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          wsRef.current?.send(
-                            JSON.stringify({
-                              type: "resign",
-                              sessionId,
-                              roomCode: liveRoom.roomCode,
-                            }),
-                          )
-                        }
-                        className="w-full py-2 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-800/70 text-red-200 text-xs font-semibold flex items-center justify-center gap-1.5"
+                    <p className="text-xs text-zinc-500">
+                      Clique sur l'avatar d'un joueur pour voir son profil.
+                    </p>
+                    {moveList(room.status === "waiting" ? "En attente de ton ami..." : "Les Blancs commencent !")}
+                    {room.status === "active" && rematch && (
+                      <Btn
+                        kind="danger"
+                        className="w-full"
+                        onClick={() => {
+                          if (settings.confirmResign && !window.confirm("Abandonner la partie ?")) return;
+                          sendWs({ type: "resign", roomCode: room.roomCode });
+                        }}
                       >
-                        <Flag className="w-3.5 h-3.5" /> Abandonner la partie
-                      </button>
+                        <Flag className="w-4 h-4" /> Abandonner
+                      </Btn>
                     )}
-
-                    {liveRoom.status === "finished" && (
-                      <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 space-y-2.5">
-                        <div className="text-sm font-bold text-amber-300">
-                          Partie terminée —{" "}
-                          {liveRoom.winner === "draw"
-                            ? "Match Nul"
-                            : `Victoire des ${liveRoom.winner === "white" ? "Blancs" : "Noirs"}`}{" "}
-                          ({liveRoom.reason})
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              wsRef.current?.send(
-                                JSON.stringify({
-                                  type: "rematch",
-                                  sessionId,
-                                  roomCode: liveRoom.roomCode,
-                                }),
-                              )
-                            }
-                            className="py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs"
+                    {room.status === "finished" && (
+                      <div className="space-y-3 pt-2 border-t border-white/10">
+                        <p className="font-bold text-amber-300">
+                          {room.winner === "draw" || !room.winner
+                            ? "Match nul"
+                            : `Victoire des ${sideLabel(room.winner)}`}{" "}
+                          ({END_REASON[room.reason ?? ""] ?? "fin"})
+                        </p>
+                        {rematch && (
+                          <Btn
+                            kind="primary"
+                            className="w-full"
+                            disabled={rematch.mine}
+                            onClick={() => sendWs({ type: "rematch", roomCode: room.roomCode })}
                           >
-                            Revanche (Couleurs inversées)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openPgnInAnalysis(liveRoom.movesSan.join(" "))}
-                            className="py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs"
-                          >
-                            Analyser au Labo
-                          </button>
-                        </div>
+                            {rematch.mine
+                              ? "En attente de l'adversaire (1/2)"
+                              : rematch.theirs
+                                ? "Accepter la revanche"
+                                : "Proposer une revanche"}
+                          </Btn>
+                        )}
+                        <Btn
+                          className="w-full"
+                          onClick={() => {
+                            const g = games.find((x) => x.id === `mp_${room.gameId}`);
+                            void openReview(g?.pgn ?? room.movesSan.join(" "), g);
+                          }}
+                        >
+                          Voir le bilan
+                        </Btn>
                       </div>
                     )}
                   </>
                 )}
-              </div>
+              </Card>
             )}
 
-            {/* ---------------- BOT MATCH SIDEBAR ---------------- */}
-            {screen === "bot_match" && (
-              <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-4 space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-200">Feuille de Partie</span>
-                  <span className="text-[11px] text-zinc-400">
-                    {botMeta.emoji} {botMeta.label} • {botElo} Elo
-                  </span>
-                </div>
-
-                <div className="max-h-52 overflow-y-auto rounded-lg bg-zinc-950 border border-zinc-800 p-2 text-xs font-mono space-y-1">
-                  {moveRows.length === 0 ? (
-                    <div className="text-zinc-500 text-center py-4 font-sans">
-                      Joue ton premier coup sur l'échiquier !
-                    </div>
-                  ) : (
-                    moveRows.map((r) => (
-                      <div
-                        key={r.moveNo}
-                        className="grid grid-cols-7 px-2 py-0.5 rounded hover:bg-zinc-900"
-                      >
-                        <span className="col-span-1 text-zinc-500">{r.moveNo}.</span>
-                        <span className="col-span-3 text-zinc-100">{r.white}</span>
-                        <span className="col-span-3 text-zinc-300">{r.black ?? ""}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Instant Stockfish Visual Hints */}
-                {!botMatchFinishedReason && !status.isGameOver && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleStockfishHint(1)}
-                        className="py-2 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5"
-                      >
-                        <Lightbulb className="w-3.5 h-3.5" /> Indice 1 (Pièce)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleStockfishHint(2)}
-                        className="py-2 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" /> Indice 2 (Flèche Stockfish)
-                      </button>
-                    </div>
-
-                    {hintBanner && (
-                      <div className="p-2.5 rounded-lg bg-zinc-950 border border-amber-500/40 text-xs text-amber-200 leading-relaxed">
-                        {hintBanner}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          // Undo Bot move + Human move
-                          treeRef.current.goBack();
-                          treeRef.current.goBack();
-                          bumpTree();
-                        }}
-                        className="py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium flex items-center justify-center gap-1.5"
-                      >
-                        <Undo2 className="w-3.5 h-3.5" /> Reprendre coup
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBotMatchFinishedReason("Abandon");
-                          soundEngine.playGameEnd(false);
-                        }}
-                        className="py-2 rounded-lg bg-red-950/50 hover:bg-red-900/60 border border-red-800/60 text-red-200 text-xs font-medium flex items-center justify-center gap-1.5"
-                      >
-                        <Flag className="w-3.5 h-3.5" /> Abandonner
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {(botMatchFinishedReason || status.isGameOver) && (
-                  <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 space-y-2.5">
-                    <div className="text-sm font-bold text-amber-300">
-                      Fin de partie : {botMatchFinishedReason ?? "Terminée"}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => startBotMatch(humanColor === "white" ? "black" : "white")}
-                        className="py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs"
-                      >
-                        Revanche
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setScreen("analysis")}
-                        className="py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold text-xs"
-                      >
-                        Analyser (Game Review)
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ---------------- ANALYSIS STUDIO SIDEBAR ---------------- */}
             {screen === "analysis" && (
-              <>
-                {/* Stockfish Top 3 MultiPV Lines */}
-                <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-emerald-400">
-                      ⚡ Lignes Stockfish NNUE (MultiPV 3)
-                    </span>
-                    <label className="flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer">
+              <ReviewPanel
+                review={review}
+                loading={reviewLoading}
+                error={reviewError}
+                hasMoves={analysisTree.current.root.children.length > 0 || notice !== null}
+                currentPly={node.ply}
+                matched={matched}
+                freeText={
+                  notice && node.ply === 0
+                    ? notice
+                    : node.uci
+                      ? `${describeMove(path[path.length - 2]?.fen ?? tree.root.fen, node.uci)}. Évaluation : ${evalInWords(barEval.evalCpWhite, barEval.mateWhite)}.`
+                      : "Avance avec les flèches pour découvrir les coups."
+                }
+                previewing={previewing}
+                onTogglePreview={() => setPreviewing((v) => !v)}
+                onPlayBest={playBest}
+                onImport={() => fileInputRef.current?.click()}
+                onRunReview={() => void openReview(analysisTree.current.toPgn())}
+                onNav={nav}
+                onSelectPly={goToPly}
+                onNextMistake={nextMistake}
+                movesView={
+                  <div className="space-y-3">
+                    <div className="max-h-56 overflow-y-auto rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 leading-relaxed">
+                      {renderVariations(analysisTree.current.root.id)}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Btn onClick={() => startMatch(status.turn, { fen })}>
+                        <Swords className="w-4 h-4" /> Jouer d'ici
+                      </Btn>
+                      <Btn
+                        onClick={() => {
+                          analysisTree.current = new GameTree();
+                          lastEval.current = EVEN;
+                          setReview(null);
+                          setNotice(null);
+                          setReviewError(null);
+                          setReviewLoading(false);
+                          bumpTree();
+                        }}
+                      >
+                        <RotateCcw className="w-4 h-4" /> Recommencer
+                      </Btn>
+                    </div>
+                  </div>
+                }
+                coachView={coachPanel(
+                  matched
+                    ? ["Pourquoi ce verdict ?", "Quel était le bon plan ?", "Que retenir de ce coup ?"]
+                    : ["Quel est le plan ici ?", "Qui est mieux et pourquoi ?"],
+                )}
+                engineView={
+                  <div className="space-y-2">
+                    {(liveHere?.lines ?? []).map((l) => (
+                      <div key={l.multipv} className="rounded-xl bg-zinc-950 border border-zinc-800 p-2.5">
+                        <div className="text-sm text-zinc-100">{describeMove(fen, l.bestUci)}</div>
+                        <div className="text-xs text-zinc-500 truncate">
+                          {evalInWords(l.evalCpWhite, l.mateWhite)} · {l.pvSan.map(showSan).join(" ")}
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex gap-2">
                       <input
-                        type="checkbox"
-                        checked={showEngineArrows}
-                        onChange={(e) => setShowEngineArrows(e.target.checked)}
-                        className="accent-emerald-500"
+                        className={INPUT}
+                        placeholder="Coller un PGN"
+                        value={pgnInput}
+                        onChange={(e) => setPgnInput(e.target.value)}
                       />
-                      Flèches sur plateau
-                    </label>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    {!analysis || analysis.lines.length === 0 ? (
-                      <div className="text-xs text-zinc-500 py-2">Calcul Stockfish...</div>
-                    ) : (
-                      analysis.lines.map((line, idx) => {
-                        const scoreTxt =
-                          line.mateWhite !== null
-                            ? `M${line.mateWhite}`
-                            : `${line.evalCpWhite >= 0 ? "+" : ""}${(
-                                line.evalCpWhite / 100
-                              ).toFixed(2)}`;
-                        const badgeColors = [
-                          "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
-                          "bg-sky-500/20 text-sky-300 border-sky-500/40",
-                          "bg-amber-500/20 text-amber-300 border-amber-500/40",
-                        ];
-                        return (
-                          <button
-                            key={line.multipv}
-                            type="button"
-                            onClick={() => handleBoardMove(line.bestUci)}
-                            title="Cliquer pour jouer ce coup dans l'arbre de variantes"
-                            className="w-full flex items-center gap-2 p-2 rounded-lg bg-zinc-950 hover:bg-zinc-800/80 border border-zinc-800 text-left transition"
-                          >
-                            <span
-                              className={`px-1.5 py-0.5 rounded border font-mono font-bold text-[11px] shrink-0 ${
-                                badgeColors[idx] ?? badgeColors[2]
-                              }`}
-                            >
-                              {scoreTxt}
-                            </span>
-                            <span className="text-xs font-mono text-zinc-200 truncate">
-                              {line.pvSan.join(" ")}
-                            </span>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                {/* Move Navigation & Interactive Variation Tree */}
-                <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-100">
-                      Arbre de Coups & Variantes
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <NavIconBtn
-                        onClick={() => {
-                          treeRef.current.goToStart();
-                          bumpTree();
-                        }}
-                      >
-                        <ChevronsLeft className="w-3.5 h-3.5" />
-                      </NavIconBtn>
-                      <NavIconBtn
-                        onClick={() => {
-                          treeRef.current.goBack();
-                          bumpTree();
-                        }}
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                      </NavIconBtn>
-                      <NavIconBtn
-                        onClick={() => {
-                          treeRef.current.goForward();
-                          bumpTree();
-                        }}
-                      >
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </NavIconBtn>
-                      <NavIconBtn
-                        onClick={() => {
-                          treeRef.current.goToEnd();
-                          bumpTree();
-                        }}
-                      >
-                        <ChevronsRight className="w-3.5 h-3.5" />
-                      </NavIconBtn>
-                      <NavIconBtn
-                        onClick={() => {
-                          treeRef.current = new GameTree();
-                          bumpTree();
-                        }}
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </NavIconBtn>
+                      <Btn onClick={() => pgnInput.trim() && void openReview(pgnInput)}>Analyser</Btn>
                     </div>
                   </div>
-
-                  <div className="min-h-[84px] max-h-40 overflow-y-auto rounded-lg bg-zinc-950 border border-zinc-800 p-2.5 leading-relaxed">
-                    {treeRef.current.root.children.length === 0 ? (
-                      <p className="text-xs text-zinc-500">
-                        Joue librement sur le plateau ou importe une partie Chess.com ci-dessous.
-                        Reviens sur n'importe quel coup et joue une autre idée pour créer une
-                        variante !
-                      </p>
-                    ) : (
-                      renderSequenceFromParent(treeRef.current.root.id)
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => startBotMatch(status.turn, currentNode.fen)}
-                    className="w-full py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-zinc-950 border border-amber-500/40 text-amber-300 font-semibold text-xs transition"
-                  >
-                    ⚔️ Jouer cette position exacte contre le Bot ({botElo} Elo)
-                  </button>
-                </div>
-
-                {/* 1-Click Chess.com Import + Raw PGN */}
-                <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3.5 space-y-2.5">
-                  <div className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
-                    <Download className="w-3.5 h-3.5 text-emerald-400" /> Importer depuis Chess.com
-                    (Sans clé API)
-                  </div>
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      value={chessComUser}
-                      onChange={(e) => setChessComUser(e.target.value)}
-                      placeholder="Pseudo Chess.com (ex: Hikaru)"
-                      className="flex-1 rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs focus:outline-none focus:border-emerald-500"
-                    />
-                    <button
-                      type="button"
-                      disabled={importingChessCom}
-                      onClick={() => void handleImportChessCom()}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs"
-                    >
-                      {importingChessCom ? "..." : "Chercher"}
-                    </button>
-                  </div>
-
-                  {importError && <p className="text-[11px] text-red-400">{importError}</p>}
-
-                  {importedGames.length > 0 && (
-                    <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-                      {importedGames.map((g, i) => (
-                        <button
-                          key={`${g.url}-${i}`}
-                          type="button"
-                          onClick={() => openPgnInAnalysis(g.pgn)}
-                          className="w-full flex items-center justify-between p-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-left text-[11px]"
-                        >
-                          <span className="truncate pr-2 text-zinc-200">
-                            {g.white} ({g.whiteRating}) vs {g.black} ({g.blackRating})
-                          </span>
-                          <span className="text-emerald-400 font-semibold shrink-0 uppercase">
-                            {g.timeClass}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex gap-1.5 pt-1">
-                    <input
-                      type="text"
-                      value={pgnInput}
-                      onChange={(e) => setPgnInput(e.target.value)}
-                      placeholder="Ou colle un PGN brut ici..."
-                      className="flex-1 rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (pgnInput.trim()) openPgnInAnalysis(pgnInput);
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium"
-                    >
-                      Charger PGN
-                    </button>
-                  </div>
-                </div>
-
-                {/* Coach IA Enriched by Stockfish */}
-                <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3.5 space-y-2.5">
-                  <div className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" /> Explication Pédagogique (Stockfish + LLM)
-                  </div>
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      value={coachQuestion}
-                      onChange={(e) => setCoachQuestion(e.target.value)}
-                      placeholder="Pourquoi ce coup est-il meilleur ?"
-                      className="flex-1 rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs"
-                    />
-                    <button
-                      type="button"
-                      disabled={coachLoading}
-                      onClick={() => void handleAskCoachLlm()}
-                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-bold text-xs shrink-0"
-                    >
-                      {coachLoading ? "Calcul..." : "Expliquer"}
-                    </button>
-                  </div>
-                  {coachReply && (
-                    <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                      {coachReply}
-                    </div>
-                  )}
-                </div>
-              </>
+                }
+              />
             )}
           </aside>
-        </div>
-      )}
-
-      {/* =====================================================================
-          3. SETTINGS SCREEN
-         ===================================================================== */}
-      {screen === "settings" && (
-        <div className="flex-1 max-w-xl w-full mx-auto px-4 py-8">
-          <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-6 space-y-5 text-xs">
-            <div>
-              <h2 className="text-lg font-bold text-white">Paramètres GambitLab & Providers IA</h2>
-              <p className="text-zinc-400 mt-0.5">
-                Stockfish NNUE tourne nativement pour l'évaluation, les flèches et les indices. Le
-                LLM ci-dessous sert uniquement aux explications rédigées.
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-zinc-300 font-medium">URL Serveur GambitLab (ASUS)</label>
-              <input
-                type="text"
-                value={serverUrl}
-                onChange={(e) => setServerUrl(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 font-mono"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-zinc-300 font-medium">Mode du Coach Rédactionnel (LLM)</label>
-              <select
-                value={aiMode}
-                onChange={(e) => setAiMode(e.target.value as AIProviderMode)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5"
-              >
-                <option value="server_asus">
-                  1. Serveur GambitLab ASUS (Ollama Qwen2.5:7b sur RTX 2070)
-                </option>
-                <option value="local_ollama">2. Ollama Local sur mon PC (localhost:11434)</option>
-                <option value="byok_cloud">
-                  3. Clé API Personnelle (OpenAI / Groq / OpenRouter / OmniRoute)
-                </option>
-                <option value="disabled">4. Pur Stockfish (Aucun LLM)</option>
-              </select>
-            </div>
-
-            {aiMode === "local_ollama" && (
-              <div className="space-y-2">
-                <input
-                  type="text"
-                  value={localOllamaUrl}
-                  onChange={(e) => setLocalOllamaUrl(e.target.value)}
-                  placeholder="http://127.0.0.1:11434"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 font-mono"
-                />
-                <input
-                  type="text"
-                  value={localModel}
-                  onChange={(e) => setLocalModel(e.target.value)}
-                  placeholder="qwen2.5:7b"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 font-mono"
-                />
-              </div>
-            )}
-
-            {aiMode === "byok_cloud" && (
-              <div className="space-y-2">
-                <input
-                  type="text"
-                  value={byokBaseUrl}
-                  onChange={(e) => setByokBaseUrl(e.target.value)}
-                  placeholder="https://api.openai.com/v1"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 font-mono"
-                />
-                <input
-                  type="text"
-                  value={byokModel}
-                  onChange={(e) => setByokModel(e.target.value)}
-                  placeholder="gpt-4o-mini"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 font-mono"
-                />
-                <input
-                  type="password"
-                  value={byokApiKey}
-                  onChange={(e) => setByokApiKey(e.target.value)}
-                  placeholder="sk-..."
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 font-mono"
-                />
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setScreen("home")}
-              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold"
-            >
-              Enregistrer et retourner à l'accueil
-            </button>
-          </div>
-        </div>
+        </main>
       )}
     </div>
-  );
-}
-
-function NavIconBtn({ children, onClick }: { children: JSX.Element; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition"
-    >
-      {children}
-    </button>
   );
 }
