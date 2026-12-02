@@ -1,6 +1,7 @@
 {
   "name": "gambitlab",
   "version": "0.5.1",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "description": "GambitLab — Offline-first Desktop Chess Studio (Tauri v2), Human/Pro Bots (Maia 2 & Stockfish 17), AI Coach & Multiplayer",
   "packageManager": "pnpm@9.15.4",

@@ -4,6 +4,7 @@ version = "0.5.1"
 description = "GambitLab — Offline-first Chess Studio & AI Lab"
 authors = ["Adrien Blandeau"]
 edition = "2021"
+license = "GPL-3.0-or-later"
 
 [lib]
 name = "gambitlab_desktop_lib"

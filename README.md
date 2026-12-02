@@ -59,7 +59,7 @@ Les données (salles, mises à jour publiées) sont dans `apps/server/data`, hor
 3. Sur le serveur, signer et publier :
 
    ```bash
-   node scripts/publish-release.mjs X.Y.Z
+   node scripts/publish-release.mjs X.Y.Z --with-source
    ```
 
 La note de version affichée dans l'app vient du CHANGELOG. La clé de signature (`~/.tauri/gambitlab.key`) ne va jamais sur GitHub : **la perdre empêche toute mise à jour automatique**.
@@ -68,7 +68,11 @@ La note de version affichée dans l'app vient du CHANGELOG. La clé de signature
 
 `dev` pour le travail courant, `main` pour les versions publiées. Commits au format [Conventional Commits](https://www.conventionalcommits.org/fr/).
 
-## Licences tierces
+## Licence
+
+GambitLab est distribué sous [GPL-3.0-or-later](LICENSE). Chaque version publiée est accompagnée de son code source (`--with-source`).
+
+### Composants tiers
 
 - [Stockfish](https://github.com/official-stockfish/Stockfish) : GPL-3.0, livré comme programme séparé.
 - [chessground](https://github.com/lichess-org/chessground) et [chessops](https://github.com/niklasf/chessops) : GPL-3.0-or-later, intégrés à l'app.

@@ -1,6 +1,7 @@
 {
   "name": "@gambitlab/server",
   "version": "0.5.1",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "private": true,
   "scripts": {
