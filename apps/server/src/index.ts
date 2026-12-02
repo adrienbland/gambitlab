@@ -6,32 +6,65 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import type { WebSocket } from "ws";
-import { GameTree } from "@gambitlab/chess-core";
+import {
+  cpToWinPercent,
+  detectOpening,
+  GameTree,
+  pickStyleBookSan,
+  selectStyledMove,
+} from "@gambitlab/chess-core";
 import { buildCoachPrompts } from "@gambitlab/ai-coach";
 import {
   AICoachExplainRequestSchema,
+  BotMoveRequestSchema,
   ClientWsEventSchema,
+  EngineAnalyzeRequestSchema,
   type AICoachExplainResponse,
+  type BotMoveResponse,
+  type EngineAnalyzeResponse,
+  type GameOverReason,
+  type RoomStatePayload,
   type ServerHealthStatus,
   type ServerWsEvent,
 } from "@gambitlab/protocol";
+import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+const REPO_ROOT = path.resolve(__dirname, "../../..");
+dotenv.config({ path: path.resolve(REPO_ROOT, ".env") });
 
 const HOST = process.env.SERVER_HOST ?? "0.0.0.0";
 const PORT = Number(process.env.SERVER_PORT ?? 4100);
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434").replace(/\/$/, "");
 const OLLAMA_MODEL = process.env.OLLAMA_DEFAULT_MODEL ?? "qwen2.5:7b";
-const AI_RATE_LIMIT = Number(process.env.AI_RATE_LIMIT_PER_MIN ?? 20);
+const AI_RATE_LIMIT = Number(process.env.AI_RATE_LIMIT_PER_MIN ?? 30);
+
+const stockfish = new StockfishPool(
+  process.env.STOCKFISH_BIN_PATH ?? resolveDefaultStockfishPath(REPO_ROOT),
+);
+
+interface RoomClient {
+  socket: WebSocket;
+  sessionId: string;
+}
 
 interface LiveRoom {
   code: string;
   tree: GameTree;
   movesUci: string[];
-  players: { white?: string; black?: string };
-  clients: Set<WebSocket>;
+  movesSan: string[];
+  whiteSessionId: string | null;
+  blackSessionId: string | null;
+  players: { white: string | null; black: string | null };
+  initialSeconds: number;
+  incrementSeconds: number;
+  whiteMs: number;
+  blackMs: number;
+  lastTickAt: number | null;
+  clients: Map<WebSocket, RoomClient>;
   status: "waiting" | "active" | "finished";
+  winner: "white" | "black" | "draw" | null;
+  reason: GameOverReason | null;
 }
 
 const rooms = new Map<string, LiveRoom>();
@@ -41,22 +74,88 @@ function generateRoomCode(): string {
   return `GL-${digits}`;
 }
 
-function broadcastRoom(room: LiveRoom): void {
-  const payload: ServerWsEvent = {
-    type: "room_state",
-    roomCode: room.code,
-    fen: room.tree.current.fen,
-    movesUci: room.movesUci,
-    players: room.players,
-    status: room.status,
-  };
-  const raw = JSON.stringify(payload);
-  for (const client of room.clients) {
-    if (client.readyState === 1) {
-      client.send(raw);
+function updateRoomClocks(room: LiveRoom): void {
+  if (room.status !== "active" || room.lastTickAt === null) return;
+  // Clocks start running once at least 1 move has been played
+  if (room.movesUci.length === 0) {
+    room.lastTickAt = Date.now();
+    return;
+  }
+  const now = Date.now();
+  const elapsed = Math.max(0, now - room.lastTickAt);
+  room.lastTickAt = now;
+
+  const turn = room.tree.getStatus().turn;
+  if (turn === "white") {
+    room.whiteMs = Math.max(0, room.whiteMs - elapsed);
+    if (room.whiteMs === 0) {
+      room.status = "finished";
+      room.winner = "black";
+      room.reason = "timeout";
+      room.lastTickAt = null;
+    }
+  } else {
+    room.blackMs = Math.max(0, room.blackMs - elapsed);
+    if (room.blackMs === 0) {
+      room.status = "finished";
+      room.winner = "white";
+      room.reason = "timeout";
+      room.lastTickAt = null;
     }
   }
 }
+
+function broadcastRoom(room: LiveRoom): void {
+  updateRoomClocks(room);
+  const turn = room.tree.getStatus().turn;
+  const activeColor =
+    room.status === "active" && room.movesUci.length > 0 ? turn : null;
+
+  for (const { socket, sessionId } of room.clients.values()) {
+    if (socket.readyState !== 1) continue;
+    const yourColor: "white" | "black" | "spectator" =
+      sessionId === room.whiteSessionId
+        ? "white"
+        : sessionId === room.blackSessionId
+          ? "black"
+          : "spectator";
+
+    const payload: RoomStatePayload = {
+      type: "room_state",
+      roomCode: room.code,
+      fen: room.tree.current.fen,
+      movesUci: room.movesUci,
+      movesSan: room.movesSan,
+      players: room.players,
+      yourColor,
+      clocks: {
+        whiteMs: room.whiteMs,
+        blackMs: room.blackMs,
+        initialSeconds: room.initialSeconds,
+        incrementSeconds: room.incrementSeconds,
+        activeColor,
+        serverNow: Date.now(),
+      },
+      status: room.status,
+      winner: room.winner,
+      reason: room.reason,
+    };
+    socket.send(JSON.stringify(payload));
+  }
+}
+
+// Tick active room clocks every second to detect timeouts promptly
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (room.status === "active" && room.movesUci.length > 0) {
+      const before = room.status;
+      updateRoomClocks(room);
+      if (room.status !== before) {
+        broadcastRoom(room);
+      }
+    }
+  }
+}, 1000);
 
 async function checkOllamaStatus(): Promise<boolean> {
   try {
@@ -81,11 +180,116 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.1.0",
+    version: "0.2.0",
     activeRooms: rooms.size,
+    stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
     ollamaModel: OLLAMA_MODEL,
     uptimeSeconds: Math.floor(process.uptime()),
+  };
+});
+
+app.post("/api/engine/analyze", async (request, reply): Promise<EngineAnalyzeResponse> => {
+  const parsed = EngineAnalyzeRequestSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return reply.status(400).send({
+      fen: "",
+      turn: "white",
+      evalCpWhite: 0,
+      mateWhite: null,
+      winPercentWhite: 50,
+      opening: null,
+      lines: [],
+    });
+  }
+
+  const { fen, depth, multipv, movesSan } = parsed.data;
+  const opening = movesSan ? detectOpening(movesSan) : null;
+  const result = await stockfish.analyze(fen, depth, multipv);
+  const top = result.lines[0];
+  const evalCpWhite = top?.evalCpWhite ?? 0;
+  const mateWhite = top?.mateWhite ?? null;
+
+  return {
+    fen,
+    turn: result.turn,
+    evalCpWhite,
+    mateWhite,
+    winPercentWhite: cpToWinPercent(evalCpWhite),
+    opening,
+    lines: result.lines,
+  };
+});
+
+app.post("/api/engine/bot-move", async (request, reply): Promise<BotMoveResponse> => {
+  const parsed = BotMoveRequestSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return reply.status(400).send({
+      uci: "",
+      san: "",
+      evalCpWhite: 0,
+      source: "style_engine",
+      flavorLine: "Configuration de bot invalide.",
+    });
+  }
+
+  const { fen, movesSan, bot } = parsed.data;
+  const tree = new GameTree(fen);
+  if (tree.getStatus().isGameOver) {
+    return reply.status(400).send({
+      uci: "",
+      san: "",
+      evalCpWhite: 0,
+      source: "style_engine",
+      flavorLine: "La partie est déjà terminée.",
+    });
+  }
+
+  // 1. Check Playstyle Opening Book for early opening variety
+  const bookSan = pickStyleBookSan(movesSan, bot.playstyle);
+  if (bookSan) {
+    const testNode = tree.playSan(bookSan);
+    if (testNode && testNode.uci && testNode.san) {
+      const quick = await stockfish.analyze(testNode.fen, 8, 1);
+      return {
+        uci: testNode.uci,
+        san: testNode.san,
+        evalCpWhite: quick.lines[0]?.evalCpWhite ?? 0,
+        source: "opening_book",
+        flavorLine: `Répertoire ${bot.playstyle} : ${testNode.san} !`,
+      };
+    }
+  }
+
+  // 2. Calibrate search depth by Elo & run MultiPV=6 for Playstyle scoring
+  const searchDepth = bot.elo < 1000 ? 6 : bot.elo < 1700 ? 9 : bot.elo < 2300 ? 12 : 15;
+  const analysis = await stockfish.analyze(fen, searchDepth, 6);
+  const sign = analysis.turn === "white" ? 1 : -1;
+
+  const candidates = analysis.lines.map((l) => ({
+    uci: l.bestUci,
+    evalCpMover: l.evalCpWhite * sign,
+  }));
+
+  const styled = selectStyledMove(fen, candidates, bot);
+  if (!styled) {
+    const fallback = analysis.lines[0]!;
+    return {
+      uci: fallback.bestUci,
+      san: fallback.bestSan,
+      evalCpWhite: fallback.evalCpWhite,
+      source: "style_engine",
+      flavorLine: "À toi de jouer !",
+    };
+  }
+
+  const matchingLine = analysis.lines.find((l) => l.bestUci === styled.uci) ?? analysis.lines[0];
+  return {
+    uci: styled.uci,
+    san: styled.san,
+    evalCpWhite: matchingLine?.evalCpWhite ?? 0,
+    source: "style_engine",
+    flavorLine: styled.flavorLine,
   };
 });
 
@@ -109,7 +313,23 @@ app.post(
       });
     }
 
-    const { system, user } = buildCoachPrompts(parsed.data);
+    // Automatically enrich with Stockfish if client didn't attach bestMoveSan yet
+    const enriched = { ...parsed.data };
+    if (!enriched.bestMoveSan && stockfish.isBinaryPresent()) {
+      try {
+        const sf = await stockfish.analyze(enriched.fen, 12, 1);
+        const top = sf.lines[0];
+        if (top) {
+          enriched.bestMoveSan = top.bestSan;
+          enriched.pvSan = top.pvSan;
+          enriched.evalCp = top.evalCpWhite;
+        }
+      } catch {
+        // continue with provided data
+      }
+    }
+
+    const { system, user } = buildCoachPrompts(enriched);
     try {
       const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
         method: "POST",
@@ -172,13 +392,34 @@ app.get("/ws", { websocket: true }, (socket) => {
         let code = generateRoomCode();
         while (rooms.has(code)) code = generateRoomCode();
 
+        const creatorIsWhite =
+          evt.preferredColor === "white"
+            ? true
+            : evt.preferredColor === "black"
+              ? false
+              : Math.random() < 0.5;
+
+        const initMs = evt.initialSeconds * 1000;
         const room: LiveRoom = {
           code,
           tree: new GameTree(),
           movesUci: [],
-          players: { white: evt.playerName },
-          clients: new Set([socket]),
+          movesSan: [],
+          whiteSessionId: creatorIsWhite ? evt.sessionId : null,
+          blackSessionId: creatorIsWhite ? null : evt.sessionId,
+          players: {
+            white: creatorIsWhite ? evt.playerName : null,
+            black: creatorIsWhite ? null : evt.playerName,
+          },
+          initialSeconds: evt.initialSeconds,
+          incrementSeconds: evt.incrementSeconds,
+          whiteMs: initMs,
+          blackMs: initMs,
+          lastTickAt: null,
+          clients: new Map([[socket, { socket, sessionId: evt.sessionId }]]),
           status: "waiting",
+          winner: null,
+          reason: null,
         };
         rooms.set(code, room);
         broadcastRoom(room);
@@ -189,13 +430,27 @@ app.get("/ws", { websocket: true }, (socket) => {
         const code = evt.roomCode.toUpperCase();
         const room = rooms.get(code);
         if (!room) {
-          send({ type: "error", message: `Salle ${code} introuvable.` });
+          send({ type: "error", message: `Salle ${code} introuvable ou expirée.` });
           return;
         }
-        room.clients.add(socket);
-        if (!room.players.black && room.players.white !== evt.playerName) {
+        room.clients.set(socket, { socket, sessionId: evt.sessionId });
+
+        // Reconnect existing seat or fill empty seat using unique sessionId
+        if (room.whiteSessionId === evt.sessionId) {
+          room.players.white = evt.playerName;
+        } else if (room.blackSessionId === evt.sessionId) {
           room.players.black = evt.playerName;
+        } else if (!room.whiteSessionId) {
+          room.whiteSessionId = evt.sessionId;
+          room.players.white = evt.playerName;
+        } else if (!room.blackSessionId) {
+          room.blackSessionId = evt.sessionId;
+          room.players.black = evt.playerName;
+        }
+
+        if (room.whiteSessionId && room.blackSessionId && room.status === "waiting") {
           room.status = "active";
+          room.lastTickAt = Date.now();
         }
         broadcastRoom(room);
         return;
@@ -208,15 +463,109 @@ app.get("/ws", { websocket: true }, (socket) => {
           send({ type: "error", message: `Salle ${code} introuvable.` });
           return;
         }
-        const node = room.tree.playUci(evt.uci);
-        if (!node) {
-          send({ type: "error", message: `Coup illégal refusé par le serveur : ${evt.uci}` });
+        if (room.status !== "active") {
+          send({ type: "error", message: "En attente du second joueur pour démarrer la partie." });
           return;
         }
-        room.movesUci.push(evt.uci);
-        if (room.tree.getStatus().isGameOver) {
-          room.status = "finished";
+
+        updateRoomClocks(room);
+        if (room.status !== "active") {
+          broadcastRoom(room);
+          return;
         }
+
+        const statusBefore = room.tree.getStatus();
+        const expectedSession =
+          statusBefore.turn === "white" ? room.whiteSessionId : room.blackSessionId;
+        if (evt.sessionId !== expectedSession) {
+          send({ type: "error", message: "Ce n'est pas ton tour de jouer !" });
+          return;
+        }
+
+        const node = room.tree.playUci(evt.uci);
+        if (!node || !node.san) {
+          send({ type: "error", message: `Coup illégal refusé : ${evt.uci}` });
+          return;
+        }
+
+        // Apply Fischer increment after first move
+        if (room.movesUci.length > 0 && room.incrementSeconds > 0) {
+          if (statusBefore.turn === "white") {
+            room.whiteMs += room.incrementSeconds * 1000;
+          } else {
+            room.blackMs += room.incrementSeconds * 1000;
+          }
+        }
+        room.lastTickAt = Date.now();
+
+        room.movesUci.push(node.uci!);
+        room.movesSan.push(node.san);
+
+        const afterStatus = room.tree.getStatus();
+        if (afterStatus.isCheckmate) {
+          room.status = "finished";
+          room.winner = statusBefore.turn;
+          room.reason = "checkmate";
+          room.lastTickAt = null;
+        } else if (afterStatus.isStalemate) {
+          room.status = "finished";
+          room.winner = "draw";
+          room.reason = "stalemate";
+          room.lastTickAt = null;
+        } else if (afterStatus.isInsufficientMaterial) {
+          room.status = "finished";
+          room.winner = "draw";
+          room.reason = "insufficient";
+          room.lastTickAt = null;
+        }
+
+        broadcastRoom(room);
+        return;
+      }
+
+      if (evt.type === "resign") {
+        const code = evt.roomCode.toUpperCase();
+        const room = rooms.get(code);
+        if (!room || room.status !== "active") return;
+        if (evt.sessionId === room.whiteSessionId) {
+          room.status = "finished";
+          room.winner = "black";
+          room.reason = "resign";
+          room.lastTickAt = null;
+          broadcastRoom(room);
+        } else if (evt.sessionId === room.blackSessionId) {
+          room.status = "finished";
+          room.winner = "white";
+          room.reason = "resign";
+          room.lastTickAt = null;
+          broadcastRoom(room);
+        }
+        return;
+      }
+
+      if (evt.type === "rematch") {
+        const code = evt.roomCode.toUpperCase();
+        const room = rooms.get(code);
+        if (!room || room.status !== "finished") return;
+        if (evt.sessionId !== room.whiteSessionId && evt.sessionId !== room.blackSessionId) return;
+
+        // Swap colors for fairness
+        const prevWhiteSess = room.whiteSessionId;
+        const prevWhiteName = room.players.white;
+        room.whiteSessionId = room.blackSessionId;
+        room.players.white = room.players.black;
+        room.blackSessionId = prevWhiteSess;
+        room.players.black = prevWhiteName;
+
+        room.tree = new GameTree();
+        room.movesUci = [];
+        room.movesSan = [];
+        room.whiteMs = room.initialSeconds * 1000;
+        room.blackMs = room.initialSeconds * 1000;
+        room.lastTickAt = Date.now();
+        room.status = room.whiteSessionId && room.blackSessionId ? "active" : "waiting";
+        room.winner = null;
+        room.reason = null;
         broadcastRoom(room);
       }
     } catch {
@@ -235,4 +584,4 @@ app.get("/ws", { websocket: true }, (socket) => {
 });
 
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.2.0 listening on http://${HOST}:${PORT}`);
