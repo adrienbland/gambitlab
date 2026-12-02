@@ -1,0 +1,41 @@
+@import "chessground/assets/chessground.base.css";
+@import "chessground/assets/chessground.brown.css";
+@import "chessground/assets/chessground.cburnett.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom board themes on top of Chessground SVG base */
+.board-theme-emerald cg-board {
+  background-color: #35654d;
+  background-image: conic-gradient(
+    #e6eed6 90deg,
+    #4b8364 90deg 180deg,
+    #e6eed6 180deg 270deg,
+    #4b8364 270deg
+  );
+  background-size: 25% 25%;
+}
+
+.board-theme-slate cg-board {
+  background-color: #334155;
+  background-image: conic-gradient(
+    #cbd5e1 90deg,
+    #475569 90deg 180deg,
+    #cbd5e1 180deg 270deg,
+    #475569 270deg
+  );
+  background-size: 25% 25%;
+}
+
+.board-theme-obsidian cg-board {
+  background-color: #27272a;
+  background-image: conic-gradient(
+    #d4d4d8 90deg,
+    #3f3f46 90deg 180deg,
+    #d4d4d8 180deg 270deg,
+    #3f3f46 270deg
+  );
+  background-size: 25% 25%;
+}

@@ -48,7 +48,7 @@ jobs:
       - name: Install workspace dependencies & build shared packages
         run: |
           pnpm install --frozen-lockfile
-          pnpm -r --filter ./packages/* build
+          pnpm build:packages
 
       - name: Build Tauri Desktop Installers
         uses: tauri-apps/tauri-action@v0
