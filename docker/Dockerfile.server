@@ -1,0 +1,23 @@
+FROM node:20-alpine AS builder
+RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/protocol/package.json ./packages/protocol/
+COPY packages/chess-core/package.json ./packages/chess-core/
+COPY packages/ai-coach/package.json ./packages/ai-coach/
+COPY apps/server/package.json ./apps/server/
+
+RUN pnpm install
+
+COPY packages ./packages
+COPY apps/server ./apps/server
+
+RUN pnpm build:packages && pnpm --filter @gambitlab/server build
+
+FROM node:20-alpine
+RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+WORKDIR /app
+COPY --from=builder /app /app
+EXPOSE 4100
+CMD ["node", "apps/server/dist/index.js"]
