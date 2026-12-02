@@ -6,6 +6,7 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 
 ### Nouveau
 - Site de téléchargement avec notes de version, aide et pages légales.
+- Formulaire de contact, code source publié sous licence GPL.
 - Le serveur identifie chaque installation par un numéro aléatoire, pour repérer les abus.
 
 ## [0.5.0] - 2026-12-02

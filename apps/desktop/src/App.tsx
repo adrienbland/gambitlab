@@ -198,6 +198,7 @@ export function App() {
   // Multiplayer
   const wsRef = useRef<WebSocket | null>(null);
   const roomCodeRef = useRef<string | null>(null);
+  const reconnects = useRef(0);
   const ensureWsRef = useRef<() => Promise<WebSocket>>(() => Promise.reject(new Error("init")));
   const joinMessage = useRef<(code: string) => string>(() => "");
   const [roomCodeInput, setRoomCodeInput] = useState("");
@@ -296,6 +297,7 @@ export function App() {
         if (evt.type === "error") setWsError(evt.message);
         if (evt.type !== "room_state") return;
         const state = evt;
+        reconnects.current = 0;
         roomCodeRef.current = state.status === "finished" ? null : state.roomCode;
         setRoom((prev) => {
           if (prev && state.movesUci.length > prev.movesUci.length) {
@@ -344,11 +346,16 @@ export function App() {
           });
         }
       };
-      ws.onclose = () => {
+      ws.onclose = (e) => {
         if (wsRef.current !== ws) return;
         wsRef.current = null;
+        if (e.code === 4403) roomCodeRef.current = null; // blocked by the server: keep its message
         const code = roomCodeRef.current;
         if (!code) return;
+        if (++reconnects.current > 15) {
+          setWsError("Connexion au serveur impossible.");
+          return;
+        }
         setWsError("Connexion perdue, reconnexion...");
         setTimeout(() => {
           if (roomCodeRef.current !== code || wsRef.current) return;

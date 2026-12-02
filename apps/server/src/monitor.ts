@@ -17,6 +17,8 @@ export interface MonitorEvent {
     | "game_end"
     | "rejected"
     | "disconnect"
+    | "blocked"
+    | "unblocked"
     | "admin_login"
     | "admin_login_failed";
   client?: string;
@@ -38,6 +40,8 @@ export interface PlayerStat {
   requests: number;
   errors: number;
   games: number;
+  /** Last public addresses, when the proxy chain reveals them */
+  ips?: string[];
 }
 
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -116,7 +120,7 @@ export class Monitor {
   }
 
   /** Marks an installation as present without journaling anything. */
-  touch(client?: string, info: { name?: string; version?: string } = {}): PlayerStat | null {
+  touch(client?: string, info: { name?: string; version?: string; ip?: string } = {}): PlayerStat | null {
     if (!client) return null;
     let p = this.players.get(client);
     if (!p) {
@@ -127,6 +131,7 @@ export class Monitor {
     p.lastSeen = Date.now();
     if (info.name) p.name = info.name;
     if (info.version) p.version = info.version;
+    if (info.ip && !p.ips?.includes(info.ip)) p.ips = [info.ip, ...(p.ips ?? [])].slice(0, 5);
     this.playersDirty = true;
     return p;
   }
@@ -154,6 +159,10 @@ export class Monitor {
       out.push(e);
     }
     return out;
+  }
+
+  player(client: string): PlayerStat | undefined {
+    return this.players.get(client);
   }
 
   listPlayers(): PlayerStat[] {

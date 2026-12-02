@@ -3,6 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Block, BlockList } from "./blocks.js";
+import type { Messages } from "./messages.js";
 import type { Monitor } from "./monitor.js";
 
 const SESSION_MS = 8 * 3600_000;
@@ -41,6 +43,10 @@ export interface AdminDeps {
   rooms: () => unknown[];
   engineOk: () => boolean;
   aiOk: () => Promise<boolean>;
+  blocks: BlockList;
+  messages: Messages;
+  /** Cuts the open connections of a player who was just blocked */
+  onBlocked: (block: Block) => void;
 }
 
 export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void {
@@ -124,6 +130,53 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       aiOk: await deps.aiOk(),
     },
   }));
+
+  app.get("/admin/api/blocks", { preHandler: requireAdmin }, async () => deps.blocks.all());
+
+  app.post<{ Body: { client?: unknown; reason?: unknown } }>(
+    "/admin/api/blocks",
+    { preHandler: requireAdmin, bodyLimit: 2048 },
+    async (request, reply) => {
+      const { client, reason } = request.body ?? {};
+      if (typeof client !== "string" || !/^[a-z0-9]{16,40}$/.test(client)) {
+        return reply.status(400).send({ error: "Joueur inconnu." });
+      }
+      const player = monitor.player(client);
+      const block = deps.blocks.add({
+        client,
+        name: player?.name,
+        ips: player?.ips ?? [],
+        reason: typeof reason === "string" ? reason.trim().slice(0, 200) : "",
+      });
+      deps.onBlocked(block);
+      monitor.record({ kind: "blocked", client, name: player?.name, detail: block.reason });
+      return block;
+    },
+  );
+
+  app.post<{ Body: { id?: unknown } }>(
+    "/admin/api/blocks/remove",
+    { preHandler: requireAdmin, bodyLimit: 2048 },
+    async (request, reply) => {
+      const id = request.body?.id;
+      const block = deps.blocks.all().find((b) => b.id === id);
+      if (typeof id !== "string" || !block || !deps.blocks.remove(id)) {
+        return reply.status(404).send({ error: "Blocage introuvable." });
+      }
+      monitor.record({ kind: "unblocked", client: block.client, name: block.name });
+      return { ok: true };
+    },
+  );
+
+  app.get("/admin/api/messages", { preHandler: requireAdmin }, async () => deps.messages.all().reverse());
+  app.post<{ Body: { id?: unknown } }>(
+    "/admin/api/messages/remove",
+    { preHandler: requireAdmin, bodyLimit: 2048 },
+    async (request) => {
+      if (typeof request.body?.id === "string") deps.messages.remove(request.body.id);
+      return { ok: true };
+    },
+  );
 
   app.get("/admin/api/players", { preHandler: requireAdmin }, async () => monitor.listPlayers());
 

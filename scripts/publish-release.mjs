@@ -68,7 +68,9 @@ if (Object.keys(platforms).length === 0) {
 
 // --with-source also publishes the matching source code (GPL components)
 let source;
-if (rest.includes("--with-source")) {
+if (!rest.includes("--with-source")) {
+  console.warn("! sans --with-source : la GPL demande de fournir le code source aux personnes qui téléchargent");
+} else {
   const name = `GambitLab-${version}-source.tar.gz`;
   execFileSync("git", ["archive", "--format=tar.gz", "-o", path.join(out, "files", name), `v${version}`], { cwd: root });
   source = `${base}/updates/files/${name}`;

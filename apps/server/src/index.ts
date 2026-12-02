@@ -36,6 +36,8 @@ import {
   type ServerWsEvent,
 } from "@gambitlab/protocol";
 import { registerAdminRoutes } from "./admin.js";
+import { BlockList, publicIp } from "./blocks.js";
+import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
 import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
@@ -245,8 +247,12 @@ async function checkOllamaStatus(): Promise<boolean> {
   }
 }
 
-// Behind Nginx Proxy Manager: trust X-Forwarded-For only from private networks
-const app = Fastify({ logger: true, trustProxy: ["loopback", "uniquelocal"] });
+// Forwarded addresses are ignored unless TRUST_PROXY=1: today sslh hides the real address and
+// Nginx Proxy Manager accepts a forged X-Real-IP, so any visitor could impersonate another IP.
+const app = Fastify({
+  logger: true,
+  trustProxy: process.env.TRUST_PROXY === "1" ? ["loopback", "uniquelocal"] : false,
+});
 
 await app.register(cors, { origin: true });
 // sslh hides client IPs, so all public players share these limits
@@ -254,12 +260,29 @@ await app.register(rateLimit, { max: 3000, timeWindow: "1 minute" });
 const DATA_DIR = path.join(REPO_ROOT, "apps/server/data");
 const SITE_DIR = path.join(REPO_ROOT, "apps/server/site");
 const monitor = new Monitor(path.join(DATA_DIR, "monitor"));
+const blocks = new BlockList(path.join(DATA_DIR, "blocks.json"));
+const messages = new Messages(path.join(DATA_DIR, "messages.json"));
+/** Open game sockets, so a block takes effect immediately */
+const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
+
+const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
+app.addHook("onRequest", async (request, reply) => {
+  // The site stays readable (legal pages, contact); the game services do not
+  const url = request.url;
+  if (!url.startsWith("/api/") && !url.startsWith("/ws") && !url.startsWith("/updates/")) return;
+  if (url.startsWith("/api/contact")) return;
+  if (blocks.find(readClient(request.headers).client, publicIp(request.ip))) {
+    return reply.status(403).send({ error: BLOCKED_TEXT });
+  }
+});
 
 app.addHook("onResponse", async (request, reply) => {
   const route = request.routeOptions.url;
   const id = readClient(request.headers);
   // Presence only: polled every 8 s by every open app
-  if (route === "/api/health") return void monitor.touch(id.client, id);
+  const ip = publicIp(request.ip);
+  if (route === "/api/health") return void monitor.touch(id.client, { ...id, ip });
+  monitor.touch(id.client, { ...id, ip });
   if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/")) return;
   monitor.record({
     kind: "http",
@@ -300,7 +323,29 @@ registerAdminRoutes(app, {
     })),
   engineOk: () => stockfish.isBinaryPresent(),
   aiOk: checkOllamaStatus,
+  blocks,
+  messages,
+  onBlocked: (block) => {
+    for (const c of connections) {
+      if (c.client === block.client || (c.ip && block.ips.includes(c.ip))) c.socket.terminate();
+    }
+  },
 });
+
+app.post(
+  "/api/contact",
+  { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
+  async (request, reply) => {
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const text = typeof body.text === "string" ? body.text.trim().slice(0, 3000) : "";
+    const from = typeof body.reply === "string" ? body.reply.trim().slice(0, 120) : "";
+    // Hidden field only robots fill: pretend it worked
+    if (typeof body.website === "string" && body.website) return { ok: true };
+    if (text.length < 10) return reply.status(400).send({ error: "Message trop court." });
+    if (!messages.add(from, text)) return reply.status(503).send({ error: "Boîte pleine, réessaie plus tard." });
+    return { ok: true };
+  },
+);
 await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
 
 app.get("/api/health", async (): Promise<ServerHealthStatus> => {
@@ -478,7 +523,12 @@ app.post(
   },
 );
 
-app.get("/ws", { websocket: true }, (socket) => {
+app.get("/ws", { websocket: true }, (socket, request) => {
+  const connection: { socket: WebSocket; ip?: string; client?: string } = {
+    socket,
+    ip: publicIp(request.ip),
+  };
+  connections.add(connection);
   // Who this socket is, for the activity journal (set on create/join)
   let who: { client?: string; name?: string; version?: string } = {};
   const send = (evt: ServerWsEvent) => {
@@ -505,6 +555,13 @@ app.get("/ws", { websocket: true }, (socket) => {
 
       if (evt.type === "create_room" || evt.type === "join_room") {
         who = { client: evt.clientId, name: evt.playerName, version: evt.appVersion };
+        connection.client = evt.clientId;
+        monitor.touch(evt.clientId, { ...who, ip: connection.ip });
+        if (blocks.find(evt.clientId, connection.ip)) {
+          send({ type: "error", message: BLOCKED_TEXT });
+          socket.close(4403, "blocked");
+          return;
+        }
       }
       if (evt.type === "create_room") {
         if (rooms.size >= MAX_ROOMS) {
@@ -714,6 +771,7 @@ app.get("/ws", { websocket: true }, (socket) => {
   });
 
   socket.on("close", () => {
+    connections.delete(connection);
     if (who.client || who.name) monitor.record({ kind: "disconnect", ...who });
     for (const room of rooms.values()) {
       if (room.clients.delete(socket) && room.clients.size === 0) room.emptySince = Date.now();

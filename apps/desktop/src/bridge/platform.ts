@@ -12,7 +12,7 @@ export function detectRuntime(): RuntimeEnvironment {
 
 /**
  * Automatically resolves the GambitLab Backend URL based on how the user opened the app
- * (Tailscale 100.64.0.10, LAN 192.168.1.10, custom domain, or localhost).
+ * (VPN, LAN, custom domain, or localhost).
  */
 export function resolveDefaultServerUrl(): string {
   const envUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;

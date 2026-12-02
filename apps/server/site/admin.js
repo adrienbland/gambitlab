@@ -1,6 +1,6 @@
 // Every value below can come from a stranger: text is only ever set with textContent.
 const $ = (id) => document.getElementById(id);
-const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", admin_login: "Connexion admin", admin_login_failed: "Échec admin" };
+const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", blocked: "Blocage", unblocked: "Déblocage", admin_login: "Connexion admin", admin_login_failed: "Échec admin" };
 const STATUS = { waiting: "En attente", active: "En cours", finished: "Terminée" };
 const when = (t) => new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" });
 const hour = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -60,9 +60,31 @@ function drawBars(hours) {
   );
 }
 
+const post = (path, body) =>
+  api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+/** Adds a cell holding a button; its click never triggers the row's own. */
+const action = (tr, label, run) => {
+  const td = el("td");
+  const b = el("button", label);
+  b.className = "ghost";
+  b.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    try {
+      await run();
+      await refresh();
+    } catch (err) {
+      window.alert(err.message);
+    }
+  });
+  td.append(b);
+  tr.append(td);
+  return tr;
+};
+
 async function refresh() {
   const query = new URLSearchParams({ kind: $("kind").value, client, problems: $("problems").checked ? "1" : "" });
-  const [o, players, events] = await Promise.all([api("overview"), api("players"), api(`events?${query}`)]);
+  const [o, players, events, blocks, messages] = await Promise.all([api("overview"), api("players"), api(`events?${query}`), api("blocks"), api("messages")]);
+  const blocked = new Set(blocks.map((b) => b.client));
   $("login").hidden = true;
   $("app").hidden = false;
   $("updated").textContent = `Actualisé à ${new Date().toLocaleTimeString("fr-FR")}`;
@@ -99,7 +121,7 @@ async function refresh() {
   fill(
     "players",
     players.map((p) => {
-      const tr = row([p.name ?? "Anonyme", p.client.slice(0, 8), p.version, when(p.firstSeen), when(p.lastSeen), p.requests, p.errors, p.games]);
+      const tr = row([p.name ?? "Anonyme", p.client.slice(0, 8), p.version, when(p.firstSeen), when(p.lastSeen), p.requests, p.errors, p.games, (p.ips ?? []).join(", ") || "masquée"]);
       tr.dataset.client = p.client;
       tr.addEventListener("click", () => {
         client = p.client;
@@ -107,10 +129,38 @@ async function refresh() {
         void refresh();
         $("events").closest("table").scrollIntoView({ behavior: "smooth" });
       });
+      if (blocked.has(p.client)) tr.append(el("td", "Bloqué"));
+      else
+        action(tr, "Bloquer", async () => {
+          const reason = window.prompt(`Bloquer ${p.name ?? "ce joueur"} ? Raison (facultative) :`, "");
+          if (reason !== null) await post("blocks", { client: p.client, reason });
+        });
       return tr;
     }),
-    8,
+    10,
     "Aucun joueur pour l'instant.",
+  );
+  fill(
+    "blocks",
+    blocks.map((b) =>
+      action(
+        row([b.name ?? "Anonyme", b.client.slice(0, 8), b.ips.join(", ") || "aucune (masquée)", b.reason, when(b.at)]),
+        "Débloquer",
+        () => post("blocks/remove", { id: b.id }),
+      ),
+    ),
+    6,
+    "Personne n'est bloqué.",
+  );
+  fill(
+    "messages",
+    messages.map((m) =>
+      action(row([when(m.at), m.reply, m.text]), "Supprimer", async () => {
+        if (window.confirm("Supprimer ce message ?")) await post("messages/remove", { id: m.id });
+      }),
+    ),
+    4,
+    "Aucun message.",
   );
   fill("routes", o.routes.map((r) => row([r.route, r.count, r.errors, `${r.avgMs} ms`])), 4, "Aucun appel.");
   fill(

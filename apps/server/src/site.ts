@@ -21,6 +21,9 @@ const legal = () => ({
   host: process.env.SITE_HOST?.trim() || null,
 });
 
+const contactLink = (contact: string | null) =>
+  `<a href="/contact">formulaire de contact</a>${contact ? `, ${esc(contact)}` : ""}`;
+
 const missing = '<em class="todo">À compléter par l\'éditeur avant la mise en ligne publique</em>';
 
 function layout(title: string, body: string): string {
@@ -34,7 +37,7 @@ function layout(title: string, body: string): string {
 <nav><a href="/#telecharger">Télécharger</a><a href="/nouveautes">Nouveautés</a><a href="/aide">Aide</a></nav></header>
 <main>${body}</main>
 <footer><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a>
-<a href="/conditions">Conditions</a><a href="/licences">Licences</a></footer></body></html>`;
+<a href="/conditions">Conditions</a><a href="/contact">Contact</a><a href="/licences">Licences</a></footer></body></html>`;
 }
 
 /** Minimal Markdown for CHANGELOG.md: headings, lists and paragraphs. */
@@ -100,13 +103,14 @@ export function registerSiteRoutes(
 
   const ASSET_TYPES: Record<string, string> = {
     ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
     ".png": "image/png",
     ".webp": "image/webp",
   };
   app.get<{ Params: { "*": string } }>("/site/*", async (request, reply) => {
     const name = request.params["*"];
     const type = ASSET_TYPES[path.extname(name)];
-    if (!type || !/^(img\/)?[a-z0-9-]+\.[a-z]+$/.test(name) || !fs.existsSync(path.join(siteDir, name))) {
+    if (!type || name === "admin.js" || !/^(img\/)?[a-z0-9-]+\.[a-z]+$/.test(name) || !fs.existsSync(path.join(siteDir, name))) {
       return reply.status(404).send({ error: "Introuvable." });
     }
     return reply
@@ -173,9 +177,9 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       "Mentions légales",
       `<h1>Mentions légales</h1>
 <h2>Éditeur</h2><p>${l.publisher ? esc(l.publisher) : missing}</p>
-<h2>Contact</h2><p>${l.contact ? esc(l.contact) : missing}</p>
+<h2>Contact</h2><p>${contactLink(l.contact)}</p>
 <h2>Hébergement</h2><p>${l.host ? esc(l.host) : missing}</p>
-<h2>Nature du site</h2><p>Site personnel, gratuit, sans publicité ni vente.</p>
+<h2>Nature du site</h2><p>Site personnel non professionnel, gratuit, sans publicité ni vente.</p>
 <h2>Marques</h2><p>GambitLab est un projet indépendant. Chess.com, Stockfish, Windows et Linux appartiennent à leurs propriétaires respectifs. GambitLab n'est ni affilié à Chess.com, ni approuvé par Chess.com.</p>`,
     );
   });
@@ -186,7 +190,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       reply,
       "Politique de confidentialité",
       `<h1>Politique de confidentialité</h1>
-<p>Responsable du traitement : ${l.publisher ? esc(l.publisher) : missing}. Contact : ${l.contact ? esc(l.contact) : missing}.</p>
+<p>Responsable du traitement : ${l.publisher ? esc(l.publisher) : missing}. Contact : ${contactLink(l.contact)}.</p>
 <h2>Ce qui reste sur ton ordinateur</h2><p>Tes parties, ton profil, tes réglages et tes sauvegardes. Le serveur ne les reçoit pas, sauf ce qui est indiqué ci-dessous.</p>
 <h2>Ce que le serveur traite</h2>
 <div class="table"><table><thead><tr><th>Donnée</th><th>Pourquoi</th><th>Durée</th></tr></thead><tbody>
@@ -196,7 +200,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Coups joués en multijoueur</td><td>Faire fonctionner la partie</td><td>Durée de la salle</td></tr>
 <tr><td>Questions au coach</td><td>Répondre, avec une IA installée sur le serveur</td><td>Non enregistrées</td></tr>
 <tr><td>Pseudo Chess.com recherché</td><td>Interroger l'API publique de Chess.com</td><td>Non enregistré, sauf dans le profil montré à l'adversaire</td></tr></tbody></table></div>
-<p>L'adresse IP est utilisée le temps de la connexion pour limiter les abus. Les journaux techniques du serveur web peuvent la conserver pour la sécurité.</p>
+<p>L'adresse IP publique, quand le serveur la reçoit, est associée à l'identifiant d'installation pendant ${RETENTION_DAYS} jours pour la sécurité. En cas de blocage pour abus, l'identifiant, le pseudo, l'adresse IP et la raison sont conservés jusqu'au déblocage. Les messages du formulaire de contact sont conservés un an au plus.</p>
 <h2>Base légale</h2><p>Le fonctionnement du service que tu demandes, et l'intérêt légitime à le protéger des abus.</p>
 <h2>Destinataires</h2><p>L'éditeur seul. Aucune donnée n'est vendue, ni transmise à des fins publicitaires. Si tu choisis d'utiliser ta propre clé d'IA, tes questions vont directement à ce fournisseur.</p>
 <h2>Cookies</h2><p>Aucun pour les visiteurs. Un seul cookie, strictement nécessaire, sert à la connexion de l'administrateur.</p>
@@ -211,9 +215,22 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       `<h1>Conditions d'utilisation</h1>
 <p>GambitLab est gratuit et fourni en l'état, sans garantie de disponibilité ni de résultat.</p>
 <h2>Bon usage</h2><ul><li>Pas de propos injurieux, haineux ou trompeurs dans les pseudos et profils.</li><li>Pas de tentative de perturber le service, de contourner ses limites ou d'accéder aux données d'autrui.</li><li>Pas d'aide extérieure pendant une partie contre une personne sans son accord.</li></ul>
-<h2>Surveillance et accès</h2><p>L'activité du serveur est journalisée comme décrit dans la <a href="/confidentialite">politique de confidentialité</a>. L'accès au serveur peut être limité ou coupé en cas d'abus.</p>
+<h2>Surveillance et accès</h2><p>L'activité du serveur est journalisée comme décrit dans la <a href="/confidentialite">politique de confidentialité</a>. L'accès au serveur peut être limité ou bloqué en cas d'abus. Pour contester un blocage, utilise le <a href="/contact">formulaire de contact</a>.</p>
 <h2>Coach IA</h2><p>Ses réponses sont produites par une IA et peuvent être inexactes.</p>
 <h2>Droits</h2><p>Les composants libres restent soumis à leurs <a href="/licences">licences</a>, qui priment sur ces conditions.</p>`,
+    ),
+  );
+
+  app.get("/contact", async (_request, reply) =>
+    html(
+      reply,
+      "Contact",
+      `<h1>Contact</h1><p>Question, problème, demande sur tes données ou contestation d'un blocage.</p>
+<form id="contact" class="contact"><label>Comment te répondre ? (e-mail ou pseudo, facultatif)<br><input name="reply" maxlength="120" autocomplete="email"></label>
+<label>Message<br><textarea name="text" rows="7" minlength="10" maxlength="3000" required></textarea></label>
+<label class="trap" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off"></label>
+<button>Envoyer</button><p id="contactStatus" role="status"></p></form>
+<p class="muted">Ton message est lu par l'éditeur seul et conservé un an au plus.</p><script src="/site/contact.js" defer></script>`,
     ),
   );
 
@@ -224,7 +241,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       reply,
       "Licences",
       `<h1>Licences</h1>
-<p>GambitLab utilise des logiciels libres, remerciés ici.</p>
+<p>GambitLab est un logiciel libre, distribué sous licence <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>, sans aucune garantie. Il utilise les composants suivants.</p>
 <div class="table"><table><thead><tr><th>Composant</th><th>Licence</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/official-stockfish/Stockfish">Stockfish</a> (programme séparé)</td><td>GPL-3.0</td></tr>
 <tr><td><a href="https://github.com/lichess-org/chessground">chessground</a></td><td>GPL-3.0-or-later</td></tr>
@@ -236,7 +253,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <h2>Code source</h2><p>${
         m?.source
           ? `Le code source correspondant à la version ${esc(m.version)} : <a href="${esc(new URL(m.source).pathname)}">télécharger</a>.`
-          : `Pour recevoir le code source correspondant, écris à : ${l.contact ? esc(l.contact) : missing}.`
+          : `Pour recevoir le code source correspondant, écris à : ${contactLink(l.contact)}.`
       }</p>`,
     );
   });
