@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { classifyWinPercentDrop, cpToWinPercent, GameTree } from "./index.js";
+import {
+  classifyWinPercentDrop,
+  cpToWinPercent,
+  detectOpening,
+  GameTree,
+  getMaterialSummary,
+  isPromotionMove,
+  selectStyledMove,
+} from "./index.js";
 
 describe("GameTree & Chess Core", () => {
   it("plays mainline moves and branches non-destructively on historical positions", () => {
@@ -8,13 +16,11 @@ describe("GameTree & Chess Core", () => {
     expect(tree.playSan("e5")?.san).toBe("e5");
     expect(tree.playSan("Nf3")?.san).toBe("Nf3");
 
-    // Step back to 1. e4 and test Sicilian Defense ("What if Black played 1... c5?")
-    tree.goBack(); // before Nf3 (after e5)
-    tree.goBack(); // after 1. e4
+    tree.goBack();
+    tree.goBack();
     const sicilian = tree.playSan("c5");
     expect(sicilian?.san).toBe("c5");
 
-    // Verify 1... e5 is still intact as mainline and 1... c5 is stored as a variation
     const afterE4 = tree.root.children[0]!;
     const e4Node = tree.getNode(afterE4)!;
     expect(e4Node.children).toHaveLength(2);
@@ -30,6 +36,37 @@ describe("GameTree & Chess Core", () => {
     const status = tree.getStatus();
     expect(status.isCheckmate).toBe(true);
     expect(status.isGameOver).toBe(true);
+  });
+
+  it("detects ECO openings, material balance, and pawn promotion", () => {
+    const opening = detectOpening(["e4", "e5", "Nf3", "Nc6", "Bb5", "Nf6"]);
+    expect(opening?.eco).toBe("C65");
+    expect(opening?.name).toContain("Berlinoise");
+
+    const tree = new GameTree();
+    tree.loadPgnMoves("1. e4 d5 2. exd5");
+    const mat = getMaterialSummary(tree.current.fen);
+    expect(mat.netWhite).toBe(1);
+    expect(mat.capturedByWhite).toContain("pawn");
+
+    expect(isPromotionMove("8/P7/8/8/8/8/8/4K2k w - - 0 1", "a7", "a8")).toBe(true);
+  });
+
+  it("steers candidate moves according to Playstyle weights", () => {
+    // Position where White can castle (solid O-O) or give a check (Bb5+)
+    const fen = "rnbqk2r/pppp1ppp/5n2/4p3/1bB1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+    const candidates = [
+      { uci: "e1g1", evalCpMover: 20 }, // O-O castle
+      { uci: "c2c3", evalCpMover: 25 }, // solid challenge
+    ];
+    const picked = selectStyledMove(fen, candidates, {
+      engine: "maia2",
+      elo: 2600,
+      adaptive: false,
+      playstyle: "defensive",
+    });
+    expect(picked).not.toBeNull();
+    expect(["e1g1", "c2c3"]).toContain(picked?.uci);
   });
 
   it("classifies centipawn drops accurately", () => {

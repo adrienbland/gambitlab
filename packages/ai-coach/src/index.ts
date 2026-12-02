@@ -33,13 +33,17 @@ export function buildCoachPrompts(req: AICoachExplainRequest): {
 
   const lines = [
     `Position FEN : ${req.fen}`,
+    req.openingName ? `Ouverture reconnue : ${req.openingName}` : null,
     req.lastMoveSan ? `Dernier coup joué : ${req.lastMoveSan}` : null,
     req.classification ? `Verdict moteur : ${req.classification}` : null,
     req.evalCp !== undefined
-      ? `Évaluation Stockfish : ${(req.evalCp / 100).toFixed(2)} pions (du point de vue des Blancs)`
+      ? `Évaluation exacte Stockfish : ${(req.evalCp / 100).toFixed(2)} pions (du point de vue des Blancs)`
       : null,
-    req.bestMoveSan ? `Meilleur coup recommandé par Stockfish : ${req.bestMoveSan}` : null,
-    req.question ? `Question du joueur : ${req.question}` : "Explique clairement les enjeux de cette position.",
+    req.bestMoveSan ? `Meilleur coup calculé par Stockfish : ${req.bestMoveSan}` : null,
+    req.pvSan && req.pvSan.length > 0
+      ? `Suite optimale Stockfish (PV) : ${req.pvSan.join(" ")}`
+      : null,
+    req.question ? `Question du joueur : ${req.question}` : "Explique clairement pourquoi le coup de Stockfish est fort et quels sont les plans.",
   ].filter(Boolean);
 
   return { system, user: lines.join("\n") };

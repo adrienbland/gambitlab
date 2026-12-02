@@ -2,10 +2,87 @@ import { Chess } from "chessops/chess";
 import { chessgroundDests } from "chessops/compat";
 import { INITIAL_FEN, makeFen, parseFen } from "chessops/fen";
 import { makeSan, parseSan } from "chessops/san";
-import { makeUci, parseUci } from "chessops/util";
+import { makeUci, parseSquare, parseUci } from "chessops/util";
 import type { MoveClassification } from "@gambitlab/protocol";
 
 export { INITIAL_FEN };
+export * from "./openings.js";
+export * from "./style-selector.js";
+
+export type PieceRole = "queen" | "rook" | "bishop" | "knight" | "pawn";
+
+export interface MaterialSummary {
+  capturedByWhite: PieceRole[];
+  capturedByBlack: PieceRole[];
+  /** Net material score from White's perspective (e.g. +3 means White is up 3 points) */
+  netWhite: number;
+}
+
+const STARTING_COUNTS: Record<PieceRole, number> = {
+  queen: 1,
+  rook: 2,
+  bishop: 2,
+  knight: 2,
+  pawn: 8,
+};
+
+const ROLE_VALUE: Record<PieceRole, number> = {
+  queen: 9,
+  rook: 5,
+  bishop: 3,
+  knight: 3,
+  pawn: 1,
+};
+
+export function getMaterialSummary(fen: string): MaterialSummary {
+  const pos = positionFromFen(fen);
+  const roles: PieceRole[] = ["queen", "rook", "bishop", "knight", "pawn"];
+  const capturedByWhite: PieceRole[] = [];
+  const capturedByBlack: PieceRole[] = [];
+  let whiteMat = 0;
+  let blackMat = 0;
+
+  for (const role of roles) {
+    const wCount = pos.board[role].intersect(pos.board.white).size();
+    const bCount = pos.board[role].intersect(pos.board.black).size();
+    whiteMat += wCount * ROLE_VALUE[role];
+    blackMat += bCount * ROLE_VALUE[role];
+
+    const missingBlack = Math.max(0, STARTING_COUNTS[role] - bCount);
+    for (let i = 0; i < missingBlack; i++) capturedByWhite.push(role);
+
+    const missingWhite = Math.max(0, STARTING_COUNTS[role] - wCount);
+    for (let i = 0; i < missingWhite; i++) capturedByBlack.push(role);
+  }
+
+  return {
+    capturedByWhite,
+    capturedByBlack,
+    netWhite: whiteMat - blackMat,
+  };
+}
+
+export function isPromotionMove(fen: string, orig: string, dest: string): boolean {
+  const pos = positionFromFen(fen);
+  const fromSq = parseSquare(orig);
+  const toSq = parseSquare(dest);
+  if (fromSq === undefined || toSq === undefined) return false;
+  const piece = pos.board.get(fromSq);
+  if (!piece || piece.role !== "pawn") return false;
+  return dest.endsWith("8") || dest.endsWith("1");
+}
+
+export function uciSequenceToSan(startFen: string, uciMoves: string[]): string[] {
+  const pos = positionFromFen(startFen);
+  const out: string[] = [];
+  for (const uci of uciMoves) {
+    const m = parseUci(uci);
+    if (!m || !pos.isLegal(m)) break;
+    out.push(makeSan(pos, m));
+    pos.play(m);
+  }
+  return out;
+}
 
 export interface GameNode {
   id: string;
@@ -14,6 +91,9 @@ export interface GameNode {
   san: string | null;
   uci: string | null;
   fen: string;
+  isCapture?: boolean;
+  isCheck?: boolean;
+  isCastle?: boolean;
   comment?: string;
   evalCp?: number;
   classification?: MoveClassification;
@@ -58,10 +138,6 @@ function positionFromFen(fen: string): Chess {
   return pos.value;
 }
 
-/**
- * GameTree manages a complete chess game with unlimited variation branching,
- * enabling non-destructive "What if?" analysis on any historical or imported game.
- */
 export class GameTree {
   private nodes = new Map<string, GameNode>();
   private rootId: string;
@@ -69,7 +145,6 @@ export class GameTree {
   private nextSeq = 1;
 
   constructor(initialFen: string = INITIAL_FEN) {
-    // Validate FEN upfront
     positionFromFen(initialFen);
     const root: GameNode = {
       id: "root",
@@ -95,10 +170,6 @@ export class GameTree {
 
   getNode(id: string): GameNode | undefined {
     return this.nodes.get(id);
-  }
-
-  getAllNodes(): ReadonlyMap<string, GameNode> {
-    return this.nodes;
   }
 
   selectNode(id: string): boolean {
@@ -152,11 +223,16 @@ export class GameTree {
     };
   }
 
-  /**
-   * Plays a UCI move (e.g. "e2e4", "e7e8q") from the current node.
-   * If that move already exists among children, navigates to it;
-   * otherwise creates a new branch (mainline if first child, variation otherwise).
-   */
+  getPathToCurrent(): GameNode[] {
+    const path: GameNode[] = [];
+    let cursor: GameNode | undefined = this.current;
+    while (cursor && cursor.parentId !== null) {
+      path.unshift(cursor);
+      cursor = this.nodes.get(cursor.parentId);
+    }
+    return path;
+  }
+
   playUci(uci: string): GameNode | null {
     const move = parseUci(uci);
     if (!move) return null;
@@ -174,7 +250,10 @@ export class GameTree {
     }
 
     const san = makeSan(pos, move);
+    const isCapture = san.includes("x");
+    const isCastle = san.startsWith("O-O");
     pos.play(move);
+    const isCheck = pos.isCheck();
     const nextFen = makeFen(pos.toSetup());
 
     const nodeId = `n${this.nextSeq++}`;
@@ -185,6 +264,9 @@ export class GameTree {
       san,
       uci: normalizedUci,
       fen: nextFen,
+      isCapture,
+      isCheck,
+      isCastle,
       children: [],
     };
     this.nodes.set(nodeId, nextNode);
@@ -193,34 +275,14 @@ export class GameTree {
     return nextNode;
   }
 
-  /**
-   * Plays a SAN move (e.g. "Nf3", "O-O", "exd5") from the current node.
-   */
   playSan(sanInput: string): GameNode | null {
     const pos = positionFromFen(this.current.fen);
-    const cleaned = sanInput.trim().replace(/[+#?!]+$/g, (m) => (m.includes("+") || m.includes("#") ? m : ""));
+    const cleaned = sanInput
+      .trim()
+      .replace(/[+#?!]+$/g, (m) => (m.includes("+") || m.includes("#") ? m : ""));
     const move = parseSan(pos, cleaned) ?? parseSan(pos, sanInput.trim());
     if (!move || !pos.isLegal(move)) return null;
     return this.playUci(makeUci(move));
-  }
-
-  setComment(nodeId: string, comment: string): void {
-    const node = this.nodes.get(nodeId);
-    if (node) {
-      node.comment = comment.trim() || undefined;
-    }
-  }
-
-  promoteVariation(nodeId: string): boolean {
-    const node = this.nodes.get(nodeId);
-    if (!node?.parentId) return false;
-    const parent = this.nodes.get(node.parentId);
-    if (!parent) return false;
-    const idx = parent.children.indexOf(nodeId);
-    if (idx <= 0) return false;
-    parent.children.splice(idx, 1);
-    parent.children.unshift(nodeId);
-    return true;
   }
 
   getMainlineNodes(): GameNode[] {
@@ -235,11 +297,7 @@ export class GameTree {
     return line;
   }
 
-  /**
-   * Imports a whitespace-separated SAN or PGN movetext sequence into the tree.
-   */
   loadPgnMoves(pgnText: string): number {
-    // Strip PGN headers [...], comments {...}, and result markers
     const stripped = pgnText
       .replace(/\[[^\]]*\]/g, " ")
       .replace(/\{[^}]*\}/g, " ")
@@ -263,9 +321,6 @@ export class GameTree {
     return applied;
   }
 
-  /**
-   * Serializes the full GameTree (including recursive variations & comments) to standard PGN movetext.
-   */
   toPgn(): string {
     const formatMove = (node: GameNode, forceMoveNumber: boolean): string => {
       if (!node.san) return "";
