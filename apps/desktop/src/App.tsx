@@ -59,6 +59,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
+import { APP_VERSION, apiFetch, clientHeaders, clientId } from "./bridge/identity";
 import { copyTextUniversal } from "./bridge/clipboard";
 import { resolveDefaultServerUrl, resolveWsUrl } from "./bridge/platform";
 import {
@@ -224,7 +225,7 @@ export function App() {
     let cancelled = false;
     const poll = async () => {
       try {
-        const res = await fetch(`${serverUrl.replace(/\/$/, "")}/api/health`);
+        const res = await apiFetch(`${serverUrl.replace(/\/$/, "")}/api/health`);
         if (!res.ok) throw new Error("bad status");
         const data = (await res.json()) as ServerHealthStatus;
         if (!cancelled) setHealth(data);
@@ -363,7 +364,7 @@ export function App() {
 
   ensureWsRef.current = ensureWs;
   joinMessage.current = (roomCode) =>
-    JSON.stringify({ type: "join_room", sessionId, roomCode, playerName: myName, profile: myProfile });
+    JSON.stringify({ type: "join_room", sessionId, clientId: clientId(), appVersion: APP_VERSION, roomCode, playerName: myName, profile: myProfile });
 
   const sendWs = (payload: Record<string, unknown>) =>
     wsRef.current?.send(JSON.stringify({ sessionId, ...payload }));
@@ -375,7 +376,7 @@ export function App() {
     setScreen("multiplayer_match");
     try {
       const ws = await ensureWs();
-      ws.send(JSON.stringify({ sessionId, playerName: myName, profile: myProfile, ...payload }));
+      ws.send(JSON.stringify({ sessionId, clientId: clientId(), appVersion: APP_VERSION, playerName: myName, profile: myProfile, ...payload }));
     } catch (err) {
       setWsError(err instanceof Error ? err.message : "Connexion impossible.");
     }
@@ -916,6 +917,7 @@ export function App() {
         {
           mode: settings.aiMode,
           serverBaseUrl: serverUrl,
+          headers: clientHeaders(),
           localOllamaUrl: settings.localOllamaUrl,
           localModel: settings.localModel,
           byokBaseUrl: settings.byokBaseUrl,

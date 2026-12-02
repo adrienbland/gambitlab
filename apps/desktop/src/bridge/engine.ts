@@ -7,6 +7,7 @@ import type {
   GameReviewResponse,
 } from "@gambitlab/protocol";
 import { analyzePosition, chooseBotMove, runFullGameReview } from "@gambitlab/chess-core";
+import { apiFetch } from "./identity";
 import { isDesktop, localAnalyze } from "./native";
 
 /** Desktop: the PC's own Stockfish first (works offline), the server only if it fails. */
@@ -30,7 +31,7 @@ export async function fetchEngineAnalysis(
 ): Promise<EngineAnalyzeResponse> {
   return localFirst(() => analyzePosition(localAnalyze, { fen, depth, multipv, movesSan }), async () => {
     const base = serverUrl.replace(/\/$/, "");
-    const res = await fetch(`${base}/api/engine/analyze`, {
+    const res = await apiFetch(`${base}/api/engine/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fen, depth, multipv, movesSan }),
@@ -49,7 +50,7 @@ export async function fetchFullGameReview(
 ): Promise<GameReviewResponse> {
   return localFirst(() => runFullGameReview(localAnalyze, pgn), async () => {
     const base = serverUrl.replace(/\/$/, "");
-    const res = await fetch(`${base}/api/engine/game-review`, {
+    const res = await apiFetch(`${base}/api/engine/game-review`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pgn }),
@@ -70,7 +71,7 @@ export async function fetchBotMove(
 ): Promise<BotMoveResponse> {
   return localFirst(() => chooseBotMove(localAnalyze, { fen, movesSan, bot }), async () => {
     const base = serverUrl.replace(/\/$/, "");
-    const res = await fetch(`${base}/api/engine/bot-move`, {
+    const res = await apiFetch(`${base}/api/engine/bot-move`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fen, movesSan, bot }),
@@ -89,7 +90,7 @@ export async function fetchChessComProfile(
 ): Promise<ChessComProfileResponse> {
   const base = serverUrl.replace(/\/$/, "");
   const clean = encodeURIComponent(username.trim());
-  const res = await fetch(`${base}/api/chesscom/profile/${clean}?limit=${limit}`);
+  const res = await apiFetch(`${base}/api/chesscom/profile/${clean}?limit=${limit}`);
   const data = (await res.json()) as ChessComProfileResponse & { error?: string };
   if (!res.ok || data.error) {
     throw new Error(data.error ?? `Profil Chess.com "${username}" introuvable.`);
@@ -103,7 +104,7 @@ export async function runChessComBatchScan(
   maxGames = 25,
 ): Promise<BatchScanResponse> {
   const base = serverUrl.replace(/\/$/, "");
-  const res = await fetch(`${base}/api/chesscom/scan`, {
+  const res = await apiFetch(`${base}/api/chesscom/scan`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: username.trim(), maxGames }),

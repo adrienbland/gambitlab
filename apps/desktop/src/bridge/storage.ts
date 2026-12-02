@@ -126,7 +126,7 @@ let writes: Promise<void> = Promise.resolve();
 
 export async function loadNativeStore(): Promise<void> {
   if (!isDesktop) return;
-  for (const key of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY]) {
+  for (const key of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, "gambitlab_client_v1"]) {
     try {
       const raw = await nativeRead(key);
       if (raw) cache.set(key, raw);

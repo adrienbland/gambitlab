@@ -360,6 +360,8 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     type: z.literal("create_room"),
     sessionId: z.string().min(4).max(64),
     playerName: z.string().min(1).max(32),
+    clientId: z.string().regex(/^[a-z0-9]{16,40}$/).optional(),
+    appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
     profile: PlayerProfileSchema.optional(),
     initialSeconds: z.number().int().min(30).max(10800).default(300),
     incrementSeconds: z.number().int().min(0).max(60).default(2),
@@ -370,6 +372,8 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     sessionId: z.string().min(4).max(64),
     roomCode: z.string().min(4).max(12),
     playerName: z.string().min(1).max(32),
+    clientId: z.string().regex(/^[a-z0-9]{16,40}$/).optional(),
+    appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
     profile: PlayerProfileSchema.optional(),
   }),
   z.object({

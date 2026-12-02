@@ -7,6 +7,8 @@ import type {
 export interface AICoachClientConfig {
   mode: AIProviderMode;
   serverBaseUrl?: string;
+  /** Extra headers for the GambitLab server only */
+  headers?: Record<string, string>;
   localOllamaUrl?: string;
   localModel?: string;
   byokBaseUrl?: string;
@@ -77,7 +79,7 @@ export async function askCoach(
     const baseUrl = (config.serverBaseUrl ?? "http://127.0.0.1:4100").replace(/\/$/, "");
     const res = await fetch(`${baseUrl}/api/coach/explain`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...config.headers },
       body: JSON.stringify(req),
     });
     if (!res.ok) {

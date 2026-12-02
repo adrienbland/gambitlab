@@ -8,6 +8,7 @@ import {
   type AppSettings,
   type SavedGameRecord,
 } from "../bridge/storage";
+import { APP_VERSION } from "../bridge/identity";
 import { isDesktop } from "../bridge/native";
 import { BOARD_THEMES } from "./Board2D";
 import { Btn, Card, Field, INPUT, Toggle } from "./ui";
@@ -243,6 +244,9 @@ export function SettingsScreen({
                 }
               }}
             />
+            <p className="text-xs text-zinc-500">
+              Version {APP_VERSION}. Confidentialité et licences : gambitlab.duckdns.org
+            </p>
             {message && <p className="text-sm text-amber-300">{message}</p>}
           </div>
         )}
