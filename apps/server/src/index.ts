@@ -35,6 +35,7 @@ import {
   type ServerHealthStatus,
   type ServerWsEvent,
 } from "@gambitlab/protocol";
+import { registerUpdateRoutes } from "./updates.js";
 import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
 import {
   fetchChessComProfileAndGames,
@@ -235,7 +236,9 @@ async function checkOllamaStatus(): Promise<boolean> {
 const app = Fastify({ logger: true, trustProxy: ["loopback", "uniquelocal"] });
 
 await app.register(cors, { origin: true });
-await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
+// sslh hides client IPs, so all public players share these limits
+await app.register(rateLimit, { max: 3000, timeWindow: "1 minute" });
+registerUpdateRoutes(app, path.join(REPO_ROOT, "apps/server/data/updates"));
 await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
 
 app.get("/api/health", async (): Promise<ServerHealthStatus> => {
@@ -243,7 +246,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.4.0",
+    version: "0.5.0",
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -269,7 +272,7 @@ app.post("/api/engine/analyze", async (request, reply): Promise<EngineAnalyzeRes
   return analyzePosition(analyze, parsed.data);
 });
 
-app.post("/api/engine/game-review", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (request, reply): Promise<GameReviewResponse | { error: string }> => {
+app.post("/api/engine/game-review", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request, reply): Promise<GameReviewResponse | { error: string }> => {
   const parsed = GameReviewRequestSchema.safeParse(request.body);
   if (!parsed.success) {
     return reply.status(400).send({ error: "PGN invalide ou vide." });
@@ -291,7 +294,7 @@ app.get<{ Params: { username: string }; Querystring: { limit?: string } }>(
   },
 );
 
-app.post("/api/chesscom/scan", { config: { rateLimit: { max: 3, timeWindow: "1 minute" } } }, async (request, reply): Promise<BatchScanResponse | { error: string }> => {
+app.post("/api/chesscom/scan", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply): Promise<BatchScanResponse | { error: string }> => {
   const parsed = BatchScanRequestSchema.safeParse(request.body);
   if (!parsed.success) {
     return reply.status(400).send({ error: "Paramètres du scanner invalides." });
@@ -644,6 +647,11 @@ app.get("/ws", { websocket: true }, (socket) => {
   });
 });
 
+// Proxies drop silent WebSockets after 45-90 s: long thinks must not disconnect players
+setInterval(() => {
+  for (const client of app.websocketServer.clients) client.ping();
+}, 25_000);
+
 restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.4.0 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.5.0 listening on http://${HOST}:${PORT}`);
