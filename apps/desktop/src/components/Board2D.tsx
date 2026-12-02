@@ -1,19 +1,29 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Chessground } from "chessground";
 import type { Api } from "chessground/api";
+import type { DrawShape } from "chessground/draw";
 import type { Key } from "chessground/types";
+import { isPromotionMove } from "@gambitlab/chess-core";
+import { PromotionModal, type PromotionPiece } from "./PromotionModal";
 
 export type BoardTheme = "classic_wood" | "emerald" | "slate" | "obsidian";
+
+export interface BoardArrowShape {
+  orig: string;
+  dest?: string;
+  brush: "paleGreen" | "paleBlue" | "yellow" | "red";
+}
 
 export interface Board2DProps {
   fen: string;
   turnColor: "white" | "black";
+  movableColor?: "white" | "black" | "both" | "none";
   orientation: "white" | "black";
   dests: Map<string, string[]>;
   lastMove?: [string, string];
   isCheck: boolean;
   theme: BoardTheme;
-  interactive?: boolean;
+  autoShapes?: BoardArrowShape[];
   onMove: (uci: string) => void;
 }
 
@@ -27,18 +37,26 @@ const THEME_CLASS: Record<BoardTheme, string> = {
 export function Board2D({
   fen,
   turnColor,
+  movableColor = "both",
   orientation,
   dests,
   lastMove,
   isCheck,
   theme,
-  interactive = true,
+  autoShapes = [],
   onMove,
 }: Board2DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cgRef = useRef<Api | null>(null);
+  const fenRef = useRef(fen);
+  fenRef.current = fen;
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
+
+  const [pendingPromo, setPendingPromo] = useState<{ orig: string; dest: string } | null>(null);
+
+  const effectiveColor =
+    movableColor === "none" ? undefined : movableColor === "both" ? turnColor : movableColor;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -49,21 +67,24 @@ export function Board2D({
       check: isCheck,
       lastMove: lastMove as [Key, Key] | undefined,
       highlight: { lastMove: true, check: true },
-      animation: { enabled: true, duration: 180 },
-      drawable: { enabled: true, visible: true },
+      animation: { enabled: true, duration: 190 },
+      drawable: {
+        enabled: true,
+        visible: true,
+        autoShapes: autoShapes as DrawShape[],
+      },
       movable: {
         free: false,
-        color: interactive ? turnColor : undefined,
+        color: effectiveColor,
         dests: dests as unknown as Map<Key, Key[]>,
         showDests: true,
         events: {
           after: (orig, dest) => {
-            // Auto-queen promotion in MVP board; promotion modal added in Phase 1 polish
-            const isPawnPromotion =
-              (dest.endsWith("8") || dest.endsWith("1")) &&
-              cgRef.current?.state.pieces.get(dest)?.role === "pawn";
-            const uci = `${orig}${dest}${isPawnPromotion ? "q" : ""}`;
-            onMoveRef.current(uci);
+            if (isPromotionMove(fenRef.current, orig, dest)) {
+              setPendingPromo({ orig, dest });
+              return;
+            }
+            onMoveRef.current(`${orig}${dest}`);
           },
         },
       },
@@ -73,7 +94,6 @@ export function Board2D({
       cgRef.current?.destroy();
       cgRef.current = null;
     };
-    // Initialize once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -85,20 +105,51 @@ export function Board2D({
       turnColor,
       check: isCheck,
       lastMove: lastMove as [Key, Key] | undefined,
+      drawable: {
+        autoShapes: autoShapes as DrawShape[],
+      },
       movable: {
         free: false,
-        color: interactive ? turnColor : undefined,
+        color: effectiveColor,
         dests: dests as unknown as Map<Key, Key[]>,
       },
     });
-  }, [fen, orientation, turnColor, isCheck, lastMove, dests, interactive]);
+  }, [fen, orientation, turnColor, effectiveColor, isCheck, lastMove, dests, autoShapes]);
+
+  const handlePromotionChoice = (piece: PromotionPiece) => {
+    if (!pendingPromo) return;
+    const { orig, dest } = pendingPromo;
+    setPendingPromo(null);
+    onMoveRef.current(`${orig}${dest}${piece}`);
+  };
+
+  const handlePromotionCancel = () => {
+    setPendingPromo(null);
+    // Reset visual board back to current authoritative FEN
+    cgRef.current?.set({
+      fen,
+      turnColor,
+      movable: {
+        free: false,
+        color: effectiveColor,
+        dests: dests as unknown as Map<Key, Key[]>,
+      },
+    });
+  };
 
   return (
     <div className={`relative select-none ${THEME_CLASS[theme]}`}>
       <div
         ref={containerRef}
-        className="w-[min(74vw,540px)] h-[min(74vw,540px)] rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/10"
+        className="w-[min(76vw,540px)] h-[min(76vw,540px)] rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/15"
       />
+      {pendingPromo && (
+        <PromotionModal
+          color={turnColor}
+          onSelect={handlePromotionChoice}
+          onCancel={handlePromotionCancel}
+        />
+      )}
     </div>
   );
 }
