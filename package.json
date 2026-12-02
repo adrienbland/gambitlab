@@ -1,0 +1,23 @@
+{
+  "name": "gambitlab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GambitLab — Offline-first Desktop Chess Studio (Tauri v2), Human/Pro Bots (Maia 2 & Stockfish 17), AI Coach & Multiplayer",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev:server": "pnpm --filter @gambitlab/server dev",
+    "dev:web": "pnpm --filter @gambitlab/desktop dev:web",
+    "dev:desktop": "pnpm --filter @gambitlab/desktop tauri dev",
+    "build": "pnpm -r --filter ./packages/* build && pnpm --filter @gambitlab/server build && pnpm --filter @gambitlab/desktop build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
