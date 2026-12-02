@@ -33,7 +33,7 @@ function layout(title: string, body: string): string {
 <title>${esc(title)}</title>
 <meta name="description" content="GambitLab, studio d'échecs gratuit pour Windows et Linux.">
 <link rel="icon" href="/site/icon.png"><link rel="stylesheet" href="/site/style.css"></head>
-<body><header><a class="brand" href="/"><img src="/site/icon.png" alt="" width="32" height="32">GambitLab</a>
+<body><header class="top"><a class="brand" href="/"><img src="/site/icon.png" alt="" width="32" height="32">GambitLab</a>
 <nav><a href="/#telecharger">Télécharger</a><a href="/nouveautes">Nouveautés</a><a href="/aide">Aide</a></nav></header>
 <main>${body}</main>
 <footer><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a>
@@ -106,11 +106,13 @@ export function registerSiteRoutes(
     ".js": "text/javascript; charset=utf-8",
     ".png": "image/png",
     ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
   };
   app.get<{ Params: { "*": string } }>("/site/*", async (request, reply) => {
     const name = request.params["*"];
     const type = ASSET_TYPES[path.extname(name)];
-    if (!type || name === "admin.js" || !/^(img\/)?[a-z0-9-]+\.[a-z]+$/.test(name) || !fs.existsSync(path.join(siteDir, name))) {
+    if (!type || name === "admin.js" || !/^((img|pieces|fonts)\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(name) || !fs.existsSync(path.join(siteDir, name))) {
       return reply.status(404).send({ error: "Introuvable." });
     }
     return reply
@@ -125,29 +127,52 @@ export function registerSiteRoutes(
       const p = m?.platforms[platform];
       if (!p) return `<div class="dl off"><strong>${label}</strong><span>Bientôt disponible</span></div>`;
       const size = p.size ? `${Math.round(p.size / 1048576)} Mo` : "";
-      return `<div class="dl"><a class="btn" href="${esc(new URL(p.url).pathname)}">Télécharger pour ${label}</a>
+      return `<div class="dl" data-platform="${platform.split("-")[0]}"><a class="btn" href="${esc(new URL(p.url).pathname)}">Télécharger pour ${label}</a>
 <span>${[hint, size].filter(Boolean).join(" · ")}</span>
 ${p.sha256 ? `<details><summary>Empreinte SHA-256</summary><code>${esc(p.sha256)}</code></details>` : ""}</div>`;
     };
+    const available = Boolean(m && Object.keys(m.platforms).length);
     return html(
       reply,
-      "GambitLab, studio d'échecs",
-      `<section class="hero"><h1>Joue, analyse, progresse.</h1>
-<p>Un studio d'échecs gratuit pour Windows et Linux, sans publicité et sans compte.</p></section>
-<section id="telecharger"><h2>${m ? `Version ${esc(m.version)}` : "Téléchargement"}</h2>
-${m ? `<p class="muted">Publiée le ${date(m.pub_date)}</p>` : ""}
+      "GambitLab, studio d'échecs gratuit",
+      `<section class="hero"><div class="hero-text"><p class="eyebrow">Studio d'échecs, Windows et Linux</p>
+<h1>Comprends enfin <em>pourquoi</em> tu perds.</h1>
+<p class="lead">Joue contre des bots qui ont du caractère, défie tes amis, puis laisse GambitLab t'expliquer chaque coup en français. Gratuit, sans publicité, sans compte.</p>
+<div class="cta"><a class="btn" href="#telecharger" data-download>${available ? "Télécharger" : "Bientôt disponible"}</a><a class="btn ghost" href="#demo">Essayer une énigme</a></div></div>
+<div class="stage"><div class="tilt"><div class="evalbar" aria-hidden="true"><i id="heroEval"></i></div><div class="board" id="heroBoard" role="img" aria-label="Partie jouée par Paul Morphy à Paris en 1858, rejouée coup par coup"></div></div>
+<div class="caption"><div><strong id="heroMove">Morphy, Paris, 1858</strong><span id="heroWords">position équilibrée</span></div><button id="heroToggle" class="icon" aria-label="Mettre en pause">Pause</button></div></div></section>
+
+<section class="translate reveal"><h2>Fini le charabia.</h2><p class="lead">Les autres te montrent des lettres. Ici, on te parle.</p>
+<div class="versus"><div class="plain"><span>Ailleurs</span><code id="sanText">16. Qb8+ Nxb8 17. Rd8#</code></div><div class="arrow" aria-hidden="true">→</div>
+<div class="human"><span>Dans GambitLab</span><p id="humanText">La dame b3 va en b8 avec échec</p></div></div></section>
+
+<section class="split reveal" id="styles"><div><h2>Sept adversaires, une seule position.</h2>
+<p class="lead">Même force, 1600 Elo. Choisis un tempérament et regarde ce qu'il joue le plus souvent.</p>
+<div class="chips" id="styleChips" role="group" aria-label="Styles de bots"></div><p class="result" id="styleMove" aria-live="polite"></p></div>
+<div class="board" id="styleBoard" role="img" aria-label="Position où chaque style de bot choisit son coup"></div></section>
+
+<section class="split flip reveal" id="demo"><div><p class="eyebrow">À toi de jouer</p><h2>Mat en deux coups.</h2>
+<p class="lead">Les Blancs jouent. Morphy a trouvé, et toi ? Clique une pièce, puis sa case d'arrivée.</p>
+<p class="result" id="puzzleText" aria-live="polite">Indice : le plus beau coup coûte cher.</p>
+<div class="cta"><button class="btn ghost" id="puzzleHint">Un indice</button><button class="btn ghost" id="puzzleReset">Recommencer</button></div></div>
+<div class="board play" id="puzzleBoard"></div></section>
+
+<section class="reveal"><h2>Tout ce qu'il te faut.</h2><div class="bento">
+<article class="wide"><h3>Un bilan qui raconte ta partie</h3><p>La courbe, la précision, le moment où tout bascule, et le coup qu'il fallait voir.</p><img src="/site/img/bilan.webp" alt="Bilan de partie avec les flèches du coup joué et du meilleur coup" loading="lazy"></article>
+<article><h3>Un coach qui vérifie</h3><p>Il s'appuie sur des faits calculés, et ses réponses sont contrôlées avant de t'être montrées.</p></article>
+<article><h3>Tes amis en un lien</h3><p>Crée une salle, envoie le lien, joue. Pendules, revanche et profils compris.</p></article>
+<article><h3>Tes parties Chess.com</h3><p>Ton pseudo suffit pour importer et analyser tes dernières parties.</p></article>
+<article><h3>Même sans réseau</h3><p>Bots, analyses et historique vivent sur ton ordinateur.</p></article>
+<article class="full"><div><h3>Un adversaire qui te répond</h3><p>De 400 à 3000 Elo, avec indices, reprise de coup et questions au coach pendant la partie.</p></div><img src="/site/img/match.webp" alt="Partie contre un bot dans GambitLab" loading="lazy"></article></div></section>
+
+<section class="promise reveal"><p>Tes parties restent chez toi.</p><span>Pas de publicité, pas de revente, pas de compte. <a href="/confidentialite">Ce que le serveur voit exactement</a></span></section>
+
+<section id="telecharger" class="download reveal"><h2>${available ? "À toi de jouer." : "Bientôt entre tes mains."}</h2>
+<p class="lead">${m ? `Version ${esc(m.version)}, publiée le ${date(m.pub_date)}.` : "La première version publique arrive."}</p>
 <div class="grid">${card("windows-x86_64", "Windows", "Windows 10 ou 11, 64 bits")}${card("linux-x86_64", "Linux", "AppImage, 64 bits")}</div>
-<p class="muted">Les mises à jour suivantes sont proposées dans l'app. <a href="/aide">Aide à l'installation</a></p></section>
-<section><h2>Dans l'app</h2><div class="grid three">
-<article><h3>Des bots de tous niveaux</h3><p>De 400 à 3000 Elo, avec 7 styles de jeu, des indices et la reprise de coup.</p></article>
-<article><h3>Un bilan compréhensible</h3><p>Chaque coup expliqué en toutes lettres, avec le meilleur coup montré sur l'échiquier.</p></article>
-<article><h3>Avec tes amis</h3><p>Une salle par code ou par lien, pendules, revanche et profils.</p></article>
-<article><h3>Un coach IA</h3><p>Il répond à partir de faits calculés sur la position.</p></article>
-<article><h3>Ton compte Chess.com</h3><p>Tes dernières parties importées et analysées, sans mot de passe.</p></article>
-<article><h3>Hors-ligne</h3><p>Bots, analyse et historique fonctionnent sans connexion.</p></article></div></section>
-<section class="shots"><img src="/site/img/match.webp" alt="Partie contre un bot" loading="lazy">
-<img src="/site/img/bilan.webp" alt="Bilan de partie avec les flèches du coup joué et du meilleur coup" loading="lazy"></section>
-${m ? `<section><h2>Nouveautés</h2><pre>${esc(m.notes)}</pre><p><a href="/nouveautes">Toutes les versions</a></p></section>` : ""}`,
+<p class="muted">Les mises à jour suivantes arrivent dans l'app. <a href="/aide">Aide à l'installation</a> · <a href="/nouveautes">Notes de version</a></p>
+${m ? `<details class="notes"><summary>Nouveautés de la version ${esc(m.version)}</summary><pre>${esc(m.notes)}</pre></details>` : ""}</section>
+<script type="module" src="/site/home.js"></script>`,
     );
   });
 
@@ -249,7 +274,8 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Pièces « cburnett », Colin M.L. Burnett</td><td>GPL-2.0-or-later</td></tr>
 <tr><td>Tauri et ses extensions</td><td>MIT ou Apache-2.0</td></tr>
 <tr><td>React, Fastify, zod, Tailwind CSS</td><td>MIT</td></tr>
-<tr><td>Lucide (icônes)</td><td>ISC</td></tr></tbody></table></div>
+<tr><td>Lucide (icônes)</td><td>ISC</td></tr>
+<tr><td>Polices Fraunces et Manrope (site)</td><td>OFL-1.1</td></tr></tbody></table></div>
 <h2>Code source</h2><p>${
         m?.source
           ? `Le code source correspondant à la version ${esc(m.version)} : <a href="${esc(new URL(m.source).pathname)}">télécharger</a>.`

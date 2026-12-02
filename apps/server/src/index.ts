@@ -247,11 +247,12 @@ async function checkOllamaStatus(): Promise<boolean> {
   }
 }
 
-// Forwarded addresses are ignored unless TRUST_PROXY=1: today sslh hides the real address and
+// With TRUST_PROXY=1, only the last forwarded address counts (the one our own proxy appends).
+// Off by default: today sslh hides the real address and
 // Nginx Proxy Manager accepts a forged X-Real-IP, so any visitor could impersonate another IP.
 const app = Fastify({
   logger: true,
-  trustProxy: process.env.TRUST_PROXY === "1" ? ["loopback", "uniquelocal"] : false,
+  trustProxy: process.env.TRUST_PROXY === "1" ? (_addr: string, hop: number) => hop === 0 : false,
 });
 
 await app.register(cors, { origin: true });
