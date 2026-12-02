@@ -18,6 +18,7 @@ RUN pnpm build:packages && pnpm --filter @gambitlab/server build
 FROM node:20-slim
 WORKDIR /app
 COPY --from=builder /app /app
+COPY CHANGELOG.md ./
 COPY apps/desktop/src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu /usr/local/bin/stockfish
 ENV STOCKFISH_BIN_PATH=/usr/local/bin/stockfish
 EXPOSE 4100

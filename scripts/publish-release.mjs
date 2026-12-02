@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Signs the installers of a GitHub release and publishes them for the in-app updater.
-// Usage: node scripts/publish-release.mjs 0.5.0 [--from <folder with installers>] [--base <url>] [--out <dir>]
+// Usage: node scripts/publish-release.mjs 0.5.0 [--from <folder with installers>] [--base <url>] [--out <dir>] [--with-source]
 // The signing key stays on this machine (~/.tauri/gambitlab.key), never on GitHub.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -56,6 +57,8 @@ for (const [platform, matches] of Object.entries(targets)) {
   platforms[platform] = {
     signature: fs.readFileSync(`${dest}.sig`, "utf8").trim(),
     url: `${base}/updates/files/${encodeURIComponent(name)}`,
+    size: fs.statSync(dest).size,
+    sha256: createHash("sha256").update(fs.readFileSync(dest)).digest("hex"),
   };
 }
 if (Object.keys(platforms).length === 0) {
@@ -63,8 +66,16 @@ if (Object.keys(platforms).length === 0) {
   process.exit(1);
 }
 
+// --with-source also publishes the matching source code (GPL components)
+let source;
+if (rest.includes("--with-source")) {
+  const name = `GambitLab-${version}-source.tar.gz`;
+  execFileSync("git", ["archive", "--format=tar.gz", "-o", path.join(out, "files", name), `v${version}`], { cwd: root });
+  source = `${base}/updates/files/${name}`;
+}
+
 // Manifest last and atomically: players never see a version whose files are missing
-const manifest = { version, notes, pub_date: new Date().toISOString(), platforms };
+const manifest = { version, notes, pub_date: new Date().toISOString(), platforms, source };
 fs.writeFileSync(path.join(out, "latest.json.tmp"), JSON.stringify(manifest, null, 2));
 fs.renameSync(path.join(out, "latest.json.tmp"), path.join(out, "latest.json"));
 console.log(`GambitLab ${version} publiée : ${Object.keys(platforms).join(", ")}`);

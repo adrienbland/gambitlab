@@ -1,0 +1,141 @@
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Monitor } from "./monitor.js";
+
+const SESSION_MS = 8 * 3600_000;
+const COOKIE = "gl_admin";
+
+interface AdminAccount {
+  user: string;
+  salt: string;
+  hash: string;
+}
+
+const derive = (password: string, salt: string) =>
+  scryptSync(password, Buffer.from(salt, "hex"), 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+
+/** Only the hash is stored; the account is created by admin-cli.ts. */
+export function writeAdminAccount(file: string, user: string, password: string): void {
+  const salt = randomBytes(16).toString("hex");
+  const account: AdminAccount = { user, salt, hash: derive(password, salt).toString("hex") };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(account), { mode: 0o600 });
+}
+
+function readAccount(file: string): AdminAccount | null {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as AdminAccount;
+  } catch {
+    return null;
+  }
+}
+
+export interface AdminDeps {
+  accountFile: string;
+  siteDir: string;
+  monitor: Monitor;
+  /** Live state owned by the game server */
+  rooms: () => unknown[];
+  engineOk: () => boolean;
+  aiOk: () => Promise<boolean>;
+}
+
+export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void {
+  const { accountFile, monitor } = deps;
+  // sha256(token) -> session; the password hash ties it to the current password
+  const sessions = new Map<string, { expires: number; hash: string }>();
+  const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+  const dummySalt = randomBytes(16).toString("hex");
+
+  const tokenOf = (request: FastifyRequest) =>
+    /(?:^|;\s*)gl_admin=([a-f0-9]{64})(?:;|$)/.exec(request.headers.cookie ?? "")?.[1];
+
+  const requireAdmin = async (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header("Cache-Control", "no-store");
+    const token = tokenOf(request);
+    const session = token ? sessions.get(digest(token)) : undefined;
+    const account = readAccount(accountFile);
+    if (!session || !account || session.expires < Date.now() || session.hash !== account.hash) {
+      if (token) sessions.delete(digest(token));
+      return reply.status(401).send({ error: "Connexion requise." });
+    }
+  };
+
+  const page = (file: string, type: string) => async (_request: FastifyRequest, reply: FastifyReply) =>
+    reply
+      .header("Cache-Control", "no-store")
+      .type(type)
+      .send(fs.readFileSync(path.join(deps.siteDir, file)));
+  app.get("/admin", page("admin.html", "text/html; charset=utf-8"));
+  app.get("/admin/admin.js", page("admin.js", "text/javascript; charset=utf-8"));
+
+  app.post<{ Body: { user?: unknown; password?: unknown } }>(
+    "/admin/api/login",
+    { bodyLimit: 2048, config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      const { user, password } = request.body ?? {};
+      const account = readAccount(accountFile);
+      const given = typeof password === "string" ? password.slice(0, 200) : "";
+      // Same work whether or not the account exists
+      const hash = derive(given, account?.salt ?? dummySalt);
+      const ok =
+        account !== null &&
+        typeof user === "string" &&
+        user === account.user &&
+        timingSafeEqual(hash, Buffer.from(account.hash, "hex"));
+      if (!ok) {
+        monitor.record({ kind: "admin_login_failed" });
+        return reply.status(401).send({ error: "Identifiants incorrects." });
+      }
+      const now = Date.now();
+      for (const [k, s] of sessions) if (s.expires < now) sessions.delete(k);
+      const token = randomBytes(32).toString("hex");
+      sessions.set(digest(token), { expires: now + SESSION_MS, hash: account.hash });
+      monitor.record({ kind: "admin_login" });
+      return reply
+        .header(
+          "Set-Cookie",
+          `${COOKIE}=${token}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_MS / 1000}`,
+        )
+        .send({ ok: true });
+    },
+  );
+
+  app.post("/admin/api/logout", { preHandler: requireAdmin }, async (request, reply) => {
+    sessions.delete(digest(tokenOf(request)!));
+    return reply
+      .header("Set-Cookie", `${COOKIE}=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0`)
+      .send({ ok: true });
+  });
+
+  app.get("/admin/api/overview", { preHandler: requireAdmin }, async () => ({
+    ...monitor.overview(),
+    rooms: deps.rooms(),
+    system: {
+      uptime: Math.floor(process.uptime()),
+      memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+      load: os.loadavg()[0],
+      cpus: os.cpus().length,
+      engineOk: deps.engineOk(),
+      aiOk: await deps.aiOk(),
+    },
+  }));
+
+  app.get("/admin/api/players", { preHandler: requireAdmin }, async () => monitor.listPlayers());
+
+  app.get<{ Querystring: { kind?: string; client?: string; problems?: string } }>(
+    "/admin/api/events",
+    { preHandler: requireAdmin },
+    async (request) =>
+      monitor.events({
+        kind: request.query.kind || undefined,
+        client: request.query.client || undefined,
+        problems: request.query.problems === "1",
+        limit: 200,
+      }),
+  );
+}

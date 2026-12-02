@@ -35,7 +35,9 @@ import {
   type ServerHealthStatus,
   type ServerWsEvent,
 } from "@gambitlab/protocol";
-import { registerUpdateRoutes } from "./updates.js";
+import { registerAdminRoutes } from "./admin.js";
+import { Monitor, readClient } from "./monitor.js";
+import { registerSiteRoutes } from "./site.js";
 import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
 import {
   fetchChessComProfileAndGames,
@@ -82,6 +84,10 @@ interface LiveRoom {
   status: "waiting" | "active" | "finished";
   winner: "white" | "black" | "draw" | null;
   reason: GameOverReason | null;
+  /** Who opened the room, for the activity journal */
+  creator?: { client?: string; name?: string; version?: string };
+  /** Last game whose end was journaled */
+  journaledGameId?: string;
   /** When the last client left; the room is dropped after EMPTY_ROOM_TTL_MS */
   emptySince: number | null;
 }
@@ -162,6 +168,13 @@ function updateRoomClocks(room: LiveRoom): void {
 
 function broadcastRoom(room: LiveRoom): void {
   updateRoomClocks(room);
+  if (room.status === "finished" && room.journaledGameId !== room.gameId) {
+    room.journaledGameId = room.gameId;
+    monitor.record({
+      kind: "game_end",
+      detail: `${room.code} ${room.players.white ?? "?"} - ${room.players.black ?? "?"} : ${room.winner ?? "?"} (${room.reason ?? "?"})`,
+    });
+  }
   const turn = room.tree.getStatus().turn;
   const activeColor =
     room.status === "active" && room.movesUci.length > 0 ? turn : null;
@@ -238,7 +251,56 @@ const app = Fastify({ logger: true, trustProxy: ["loopback", "uniquelocal"] });
 await app.register(cors, { origin: true });
 // sslh hides client IPs, so all public players share these limits
 await app.register(rateLimit, { max: 3000, timeWindow: "1 minute" });
-registerUpdateRoutes(app, path.join(REPO_ROOT, "apps/server/data/updates"));
+const DATA_DIR = path.join(REPO_ROOT, "apps/server/data");
+const SITE_DIR = path.join(REPO_ROOT, "apps/server/site");
+const monitor = new Monitor(path.join(DATA_DIR, "monitor"));
+
+app.addHook("onResponse", async (request, reply) => {
+  const route = request.routeOptions.url;
+  const id = readClient(request.headers);
+  // Presence only: polled every 8 s by every open app
+  if (route === "/api/health") return void monitor.touch(id.client, id);
+  if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/")) return;
+  monitor.record({
+    kind: "http",
+    ...id,
+    method: request.method,
+    // Unknown paths are what scanners probe: keep the path, never the query string
+    route: route ?? `(inconnu) ${request.url.split("?")[0]!.slice(0, 100)}`,
+    status: reply.statusCode,
+    ms: Math.round(reply.elapsedTime),
+  });
+});
+app.addHook("onSend", async (_request, reply, payload) => {
+  reply
+    .header("X-Content-Type-Options", "nosniff")
+    .header("X-Frame-Options", "DENY")
+    .header("Referrer-Policy", "no-referrer")
+    .header(
+      "Content-Security-Policy",
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    );
+  return payload;
+});
+
+registerSiteRoutes(app, { updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
+registerAdminRoutes(app, {
+  accountFile: path.join(DATA_DIR, "admin.json"),
+  siteDir: SITE_DIR,
+  monitor,
+  rooms: () =>
+    [...rooms.values()].map((r) => ({
+      code: r.code,
+      status: r.status,
+      white: r.players.white,
+      black: r.players.black,
+      moves: r.movesSan.length,
+      connected: r.clients.size,
+      reason: r.reason,
+    })),
+  engineOk: () => stockfish.isBinaryPresent(),
+  aiOk: checkOllamaStatus,
+});
 await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
 
 app.get("/api/health", async (): Promise<ServerHealthStatus> => {
@@ -246,7 +308,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.5.0",
+    version: "0.5.1",
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -417,7 +479,10 @@ app.post(
 );
 
 app.get("/ws", { websocket: true }, (socket) => {
+  // Who this socket is, for the activity journal (set on create/join)
+  let who: { client?: string; name?: string; version?: string } = {};
   const send = (evt: ServerWsEvent) => {
+    if (evt.type === "error") monitor.record({ kind: "rejected", ...who, detail: evt.message.slice(0, 120) });
     if (socket.readyState === 1) {
       socket.send(JSON.stringify(evt));
     }
@@ -438,6 +503,9 @@ app.get("/ws", { websocket: true }, (socket) => {
         return;
       }
 
+      if (evt.type === "create_room" || evt.type === "join_room") {
+        who = { client: evt.clientId, name: evt.playerName, version: evt.appVersion };
+      }
       if (evt.type === "create_room") {
         if (rooms.size >= MAX_ROOMS) {
           send({ type: "error", message: "Trop de salles ouvertes, réessaie plus tard." });
@@ -481,8 +549,10 @@ app.get("/ws", { websocket: true }, (socket) => {
           winner: null,
           reason: null,
           emptySince: null,
+          creator: who,
         };
         rooms.set(code, room);
+        monitor.record({ kind: "room_create", ...who, detail: code });
         broadcastRoom(room);
         return;
       }
@@ -514,7 +584,10 @@ app.get("/ws", { websocket: true }, (socket) => {
         if (room.whiteSessionId && room.blackSessionId && room.status === "waiting") {
           room.status = "active";
           room.lastTickAt = Date.now();
+          monitor.record({ kind: "game_start", ...who, detail: code });
+          if (room.creator) monitor.record({ kind: "game_start", ...room.creator, detail: code });
         }
+        monitor.record({ kind: "room_join", ...who, detail: code });
         broadcastRoom(room);
         return;
       }
@@ -641,6 +714,7 @@ app.get("/ws", { websocket: true }, (socket) => {
   });
 
   socket.on("close", () => {
+    if (who.client || who.name) monitor.record({ kind: "disconnect", ...who });
     for (const room of rooms.values()) {
       if (room.clients.delete(socket) && room.clients.size === 0) room.emptySince = Date.now();
     }
@@ -654,4 +728,4 @@ setInterval(() => {
 
 restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.5.0 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.5.1 listening on http://${HOST}:${PORT}`);

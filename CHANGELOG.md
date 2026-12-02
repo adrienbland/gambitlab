@@ -2,6 +2,12 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.5.1] - 2026-12-02
+
+### Nouveau
+- Site de téléchargement avec notes de version, aide et pages légales.
+- Le serveur identifie chaque installation par un numéro aléatoire, pour repérer les abus.
+
 ## [0.5.0] - 2026-12-02
 
 ### Nouveau
