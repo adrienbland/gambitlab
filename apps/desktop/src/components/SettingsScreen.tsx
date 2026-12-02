@@ -18,7 +18,6 @@ const TABS = ["Échiquier", "Partie", "Son", "Coach IA", "Données"] as const;
 export function SettingsScreen({
   settings,
   update,
-  timePresets,
   serverUrl,
   byokApiKey,
   setByokApiKey,
@@ -26,7 +25,6 @@ export function SettingsScreen({
 }: {
   settings: AppSettings;
   update: (patch: Partial<AppSettings>) => void;
-  timePresets: string[];
   serverUrl: string;
   byokApiKey: string;
   setByokApiKey: (v: string) => void;
@@ -107,27 +105,19 @@ export function SettingsScreen({
                 <option value="en">Anglaise (Nf3, Bxc6)</option>
               </select>
             </Field>
+            <Toggle label="Flèches quand le coach répond" hint="Coup conseillé, réponse probable et cases citées" value={settings.coachArrows} onChange={(v) => update({ coachArrows: v })} />
             <Toggle label="Flèche du meilleur coup pendant l'analyse libre" value={settings.showEngineArrows} onChange={(v) => update({ showEngineArrows: v })} />
           </>
         )}
 
         {tab === "Partie" && (
           <>
-            {range("Force du bot par défaut", settings.botElo, 400, 3000, 100, `${settings.botElo} Elo`, (v) => update({ botElo: v }))}
+            {range("Force du bot par défaut", settings.botElo, 400, 3000, 50, `${settings.botElo} Elo`, (v) => update({ botElo: v }))}
             <Field label="Style du bot par défaut">
               <select className={INPUT} value={settings.botPlaystyle} onChange={(e) => update({ botPlaystyle: e.target.value as BotPlaystyle })}>
                 {Object.values(BOT_PLAYSTYLE_CATALOG).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Cadence contre un bot">
-              <select className={INPUT} value={settings.botTimeIdx} onChange={(e) => update({ botTimeIdx: Number(e.target.value) })}>
-                {timePresets.map((t, i) => (
-                  <option key={t} value={i}>
-                    {t}
                   </option>
                 ))}
               </select>

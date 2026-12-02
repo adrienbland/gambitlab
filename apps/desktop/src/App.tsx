@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  ArrowLeft,
   Bot,
   Check,
   Copy,
@@ -51,13 +52,15 @@ import { ChessComScannerView } from "./components/ChessComScannerView";
 import { CoachPanel, type CoachMessage } from "./components/CoachPanel";
 import { EvalBar } from "./components/EvalBar";
 import { GameRow, GamesScreen } from "./components/GamesScreen";
+import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions";
+import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { ProfileModal } from "./components/ProfileModal";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot } from "./components/ui";
+import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot, Toggle } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
 import { APP_VERSION, apiFetch, clientHeaders, clientId } from "./bridge/identity";
 import { copyTextUniversal } from "./bridge/clipboard";
@@ -68,7 +71,9 @@ import {
   fetchEngineAnalysis,
   fetchFullGameReview,
 } from "./bridge/engine";
+import { linkSync, loadSync, parseCode, syncNow } from "./bridge/sync";
 import {
+  computeStats,
   deleteGameRecord,
   getTabSessionId,
   loadSavedGames,
@@ -92,14 +97,6 @@ type ScreenMode =
   | "profile"
   | "settings";
 
-const TIME_PRESETS = [
-  { label: "Sans pendule", initialSeconds: 0, incrementSeconds: 0 },
-  { label: "Bullet 1+0", initialSeconds: 60, incrementSeconds: 0 },
-  { label: "Blitz 3+2", initialSeconds: 180, incrementSeconds: 2 },
-  { label: "Blitz 5+0", initialSeconds: 300, incrementSeconds: 0 },
-  { label: "Rapide 10+0", initialSeconds: 600, incrementSeconds: 0 },
-];
-
 const END_REASON: Record<string, string> = {
   checkmate: "échec et mat",
   stalemate: "pat",
@@ -114,7 +111,25 @@ interface BotMatch {
   humanColor: Side;
   elo: number;
   playstyle: BotPlaystyle;
-  timeIdx: number;
+  minutes: number;
+  increment: number;
+  hints: boolean;
+  takeback: boolean;
+  coach: boolean;
+}
+
+/** Final position of a saved game, parsed once per version of the game. */
+const fenCache = new Map<string, string>();
+function finalFen(g: SavedGameRecord): string {
+  const key = `${g.id}:${g.pgn.length}`;
+  let fen = fenCache.get(key);
+  if (!fen) {
+    const t = new GameTree();
+    t.loadPgnMoves(g.pgn);
+    fen = t.current.fen;
+    fenCache.set(key, fen);
+  }
+  return fen;
 }
 
 interface BarEval {
@@ -134,20 +149,63 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [screen, setScreen] = useState<ScreenMode>("home");
+  /** How many screens back we can go; mirrors the browser history (mouse/Android back works too) */
+  const [depth, setDepth] = useState(0);
+  const screenRef = useRef<ScreenMode>("home");
+  const depthRef = useRef(0);
+  const hasMatch = useRef(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const show = useCallback((s: ScreenMode, d: number) => {
+    screenRef.current = s;
+    depthRef.current = d;
+    setScreen(s);
+    setDepth(d);
+  }, []);
+  const navigate = useCallback(
+    (s: ScreenMode) => {
+      if (s === screenRef.current) return;
+      const d = depthRef.current + 1;
+      window.history.pushState({ screen: s, depth: d }, "", window.location.pathname);
+      show(s, d);
+    },
+    [show],
+  );
+  const goBack = () => (depthRef.current > 0 ? window.history.back() : navigate("home"));
+  useEffect(() => {
+    window.history.replaceState({ screen: "home", depth: 0 }, "", window.location.href);
+    const onPop = (e: PopStateEvent) => {
+      const st = e.state as { screen?: ScreenMode; depth?: number } | null;
+      const s = st?.screen ?? "home";
+      // A match that no longer exists cannot be shown again
+      show(s === "bot_match" && !hasMatch.current ? "home" : s, st?.depth ?? 0);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [show]);
+  // Every screen opens at its top
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo(0, 0);
+  }, [screen]);
   const [orientation, setOrientation] = useState<Side>("white");
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
+  /** Counts local changes, to trigger a sync */
+  const [dirty, setDirty] = useState(0);
   const update = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => {
-      const next = { ...prev, ...patch };
+      const next = { ...prev, ...patch, updatedAt: Date.now() };
       saveSettings(next);
       return next;
     });
+    setDirty((n) => n + 1);
   }, []);
   const serverUrl = settings.serverUrl ?? resolveDefaultServerUrl();
   const [byokApiKey, setByokApiKey] = useState("");
   const [health, setHealth] = useState<ServerHealthStatus | null>(null);
   const [games, setGames] = useState<SavedGameRecord[]>(loadSavedGames);
-  const upsertGame = useCallback((r: SavedGameRecord) => setGames(saveGameRecords([r])), []);
+  const upsertGame = useCallback((r: SavedGameRecord) => {
+    setGames(saveGameRecords([r]));
+    setDirty((n) => n + 1);
+  }, []);
   const [shownProfile, setShownProfile] = useState<{ name: string; profile: PlayerProfile } | null>(
     null,
   );
@@ -188,10 +246,13 @@ export function App() {
   // Coach
   const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([]);
   const [coachLoading, setCoachLoading] = useState(false);
+  /** What the coach's last answer points at, valid for one position */
+  const [coachShapes, setCoachShapes] = useState<{ fen: string; shapes: BoardArrowShape[] } | null>(null);
   const coachEpoch = useRef(0);
   const resetCoach = useCallback(() => {
     coachEpoch.current++;
     setCoachMessages([]);
+    setCoachShapes(null);
     setCoachLoading(false);
   }, []);
 
@@ -278,6 +339,44 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // --------------------------------------------------------------------- Sync
+  const runSync = useCallback(async () => {
+    const r = await syncNow(serverUrl);
+    setGames(r.games);
+    setSettings(r.settings);
+  }, [serverUrl]);
+
+  useEffect(() => {
+    // A link opened from another device's QR code
+    const code = parseCode(window.location.hash.startsWith("#sync=") ? window.location.hash : "");
+    if (window.location.hash) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
+    if (
+      code &&
+      loadSync()?.code !== code &&
+      window.confirm(
+        "Relier cet appareil ? Accepte seulement si ce code vient de TON autre appareil : tes parties et ton profil seront partagés avec lui.",
+      )
+    ) {
+      linkSync(code);
+    }
+    const quiet = () => {
+      if (loadSync() && document.visibilityState === "visible") void runSync().catch(() => {});
+    };
+    quiet();
+    document.addEventListener("visibilitychange", quiet);
+    return () => document.removeEventListener("visibilitychange", quiet);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runSync]);
+
+  // Send local changes a few seconds after the last one
+  useEffect(() => {
+    if (dirty === 0 || !loadSync()) return;
+    const id = setTimeout(() => void runSync().catch(() => {}), 6000);
+    return () => clearTimeout(id);
+  }, [dirty, runSync]);
+
   // -------------------------------------------------------------- Multiplayer
   const ensureWs = useCallback((): Promise<WebSocket> => {
     return new Promise((resolve, reject) => {
@@ -317,7 +416,7 @@ export function App() {
 
         // Saved after every move, so even an interrupted game is kept
         if (state.movesSan.length > 0) {
-          const tree = new GameTree();
+          const tree = new GameTree(state.startFen);
           for (const uci of state.movesUci) tree.playUci(uci);
           const finished = state.status === "finished";
           const result: PlayerResult | undefined = !finished
@@ -380,7 +479,7 @@ export function App() {
     setWsError(null);
     setRoom(null);
     roomCodeRef.current = null;
-    setScreen("multiplayer_match");
+    navigate("multiplayer_match");
     try {
       const ws = await ensureWs();
       ws.send(JSON.stringify({ sessionId, clientId: clientId(), appVersion: APP_VERSION, playerName: myName, profile: myProfile, ...payload }));
@@ -390,12 +489,12 @@ export function App() {
   };
 
   const createRoom = () => {
-    const preset = TIME_PRESETS[settings.mpTimeIdx]!;
     void openRoom({
       type: "create_room",
-      initialSeconds: preset.initialSeconds || 600,
-      incrementSeconds: preset.incrementSeconds,
-      preferredColor: "random",
+      initialSeconds: settings.mpMinutes * 60,
+      incrementSeconds: settings.mpIncrement,
+      preferredColor: settings.mpColor,
+      startFen: settings.mpFen.trim() || undefined,
     });
   };
   const joinRoom = (raw: string) => {
@@ -426,7 +525,7 @@ export function App() {
   // ----------------------------------------------------------- Active position
   const mpTree = useMemo(() => {
     if (!room) return null;
-    const tree = new GameTree();
+    const tree = new GameTree(room.startFen);
     for (const uci of room.movesUci) tree.playUci(uci);
     return tree;
   }, [room]);
@@ -530,8 +629,7 @@ export function App() {
   /** Shared by human and bot moves: clocks, sound, end of game, save. */
   const afterMatchMove = useCallback(
     (m: BotMatch, mover: Side, played: { isCapture?: boolean; isCastle?: boolean }) => {
-      const preset = TIME_PRESETS[m.timeIdx]!;
-      if (preset.initialSeconds > 0) {
+      if (m.minutes > 0) {
         const now = performance.now();
         const elapsed = turnStartedAt.current !== null ? now - turnStartedAt.current : 0;
         turnStartedAt.current = now;
@@ -541,7 +639,7 @@ export function App() {
             ? prev
             : {
                 ...prev,
-                [key]: Math.max(0, prev[key] - elapsed + preset.incrementSeconds * 1000),
+                [key]: Math.max(0, prev[key] - elapsed + m.increment * 1000),
                 syncedAt: Date.now(),
               },
         );
@@ -574,11 +672,16 @@ export function App() {
       humanColor,
       elo: saved?.bot?.elo ?? settings.botElo,
       playstyle: saved?.bot?.playstyle ?? settings.botPlaystyle,
-      timeIdx: saved ? 0 : settings.botTimeIdx, // clocks are not kept across sessions
+      minutes: saved ? 0 : settings.botMinutes, // clocks are not kept across sessions
+      increment: settings.botIncrement,
+      hints: settings.botHints,
+      takeback: settings.botTakeback,
+      coach: settings.botCoach,
     };
-    matchTree.current = new GameTree(opts.fen ?? INITIAL_FEN);
+    hasMatch.current = true;
+    matchTree.current = new GameTree(opts.fen ?? (settings.botFen.trim() || INITIAL_FEN));
     if (saved) matchTree.current.loadPgnMoves(saved.pgn);
-    const ms = TIME_PRESETS[m.timeIdx]!.initialSeconds * 1000 || null;
+    const ms = m.minutes * 60_000 || null;
     turnStartedAt.current = null; // clocks start after the first move
     setBotClocks({ whiteMs: ms, blackMs: ms, syncedAt: now });
     setMatch(m);
@@ -588,14 +691,14 @@ export function App() {
     setBotBubble(null);
     lastEval.current = EVEN;
     resetCoach();
-    setScreen("bot_match");
+    navigate("bot_match");
     bumpTree();
   };
 
   const resumeGame = (g: SavedGameRecord) => {
     if (match?.id === g.id && !matchEnd) {
       setOrientation(match.humanColor);
-      setScreen("bot_match"); // still in memory: clocks intact
+      navigate("bot_match"); // still in memory: clocks intact
     } else {
       startMatch("white", { resume: g });
     }
@@ -664,7 +767,7 @@ export function App() {
       setReview(null);
       setNotice(null);
       setReviewError(loaded === 0 ? "Fichier illisible : aucun coup valide trouvé." : null);
-      setScreen("analysis");
+      navigate("analysis");
       bumpTree();
       if (loaded === 0) return;
 
@@ -690,7 +793,7 @@ export function App() {
         if (analysisTree.current === fresh) setReviewLoading(false);
       }
     },
-    [serverUrl, bumpTree, resetCoach, upsertGame],
+    [serverUrl, bumpTree, resetCoach, upsertGame, navigate],
   );
 
   const importPgnFile = async (file: File) => {
@@ -721,7 +824,7 @@ export function App() {
     setReviewError(null);
     resetCoach();
     setNotice(`${p.gameLabel}, coup ${p.moveNumber}. À toi de trouver mieux que ${showSan(p.playedSan)}.`);
-    setScreen("analysis");
+    navigate("analysis");
     bumpTree();
   };
 
@@ -814,7 +917,9 @@ export function App() {
           ? "none"
           : "both";
 
+  const boardFen = previewing && matched ? matched.fenBefore : fen;
   const shapes = useMemo((): BoardArrowShape[] => {
+    if (coachShapes && coachShapes.fen === boardFen) return coachShapes.shapes;
     const arrow = (uci: string, brush: "green" | "red"): BoardArrowShape => ({
       orig: uci.slice(0, 2),
       dest: uci.slice(2, 4),
@@ -834,15 +939,13 @@ export function App() {
         : [arrow(best.bestUci, "green")];
     }
     return [];
-  }, [screen, previewing, matched, liveHere, review, settings.showEngineArrows, node.ply, hintStage]);
+  }, [screen, previewing, matched, liveHere, review, settings.showEngineArrows, node.ply, hintStage, coachShapes, boardFen]);
 
   const lastMove = useMemo(
     (): [string, string] | undefined =>
       node.uci && !previewing ? [node.uci.slice(0, 2), node.uci.slice(2, 4)] : undefined,
     [node.uci, previewing],
   );
-  const boardFen = previewing && matched ? matched.fenBefore : fen;
-
   // -------------------------------------------------------------- Coach & hints
   const analysisHere = async (): Promise<EngineAnalyzeResponse | null> => {
     if (liveHere) return liveHere;
@@ -944,6 +1047,25 @@ export function App() {
         errors.length === 0
           ? res.explanation
           : `Voici ce qui est sûr dans cette position :\n${facts.map((f) => `• ${f}`).join("\n")}`;
+      if (settings.coachArrows && epoch === coachEpoch.current) {
+        const move = (uci: string, brush: BoardArrowShape["brush"]): BoardArrowShape => ({
+          orig: uci.slice(0, 2),
+          dest: uci.slice(2, 4),
+          brush,
+        });
+        const best = matched?.bestUci ?? top?.bestUci;
+        const answerUci = top?.pvUci[1];
+        const arrows = [
+          ...(matched && matched.uci !== matched.bestUci ? [move(matched.uci, "red")] : []),
+          ...(best ? [move(best, "green")] : []),
+          ...(answerUci && planText.length > 1 ? [move(answerUci, "blue")] : []),
+        ];
+        const used = new Set(arrows.flatMap((a) => [a.orig, a.dest]));
+        const cited = [...new Set(answer.match(/\b[a-h][1-8]\b/g) ?? [])].filter((sq) => !used.has(sq)).slice(0, 4);
+        setCoachShapes({ fen: coachFen, shapes: [...arrows, ...cited.map((orig) => ({ orig, brush: "yellow" as const }))] });
+        // A reviewed move is discussed on the position before it
+        if (matched) setPreviewing(true);
+      }
       // Small LLMs can misquote squares: the exact engine move always closes the answer
       reply(bestMoveText ? `${answer}\n\nStockfish conseille : ${bestMoveText}.` : answer);
     } catch (err) {
@@ -976,7 +1098,7 @@ export function App() {
             <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} />
           }
           onShowProfile={name && profile ? () => setShownProfile({ name, profile }) : undefined}
-          baseClockMs={side === "white" ? room.clocks.whiteMs : room.clocks.blackMs}
+          baseClockMs={room.clocks.initialSeconds === 0 ? null : side === "white" ? room.clocks.whiteMs : room.clocks.blackMs}
           clockSyncedAt={room.receivedAt}
           clockActive={room.status === "active" && room.clocks.activeColor === side}
         />
@@ -1033,7 +1155,7 @@ export function App() {
 
   // ---------------------------------------------------------------- Move lists
   const moveList = (empty: string): ReactNode => (
-    <div className="max-h-52 overflow-y-auto rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-sm">
+    <div className="max-h-52 overflow-y-auto overscroll-contain rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-sm">
       {sans.length === 0 ? (
         <p className="text-zinc-500 text-center py-3">{empty}</p>
       ) : (
@@ -1099,18 +1221,20 @@ export function App() {
       messages={coachMessages}
       loading={coachLoading}
       suggestions={suggestions}
+      legend={coachShapes !== null}
       onAsk={(q) => void ask(q)}
     />
   );
 
   const resumable = games.filter((g) => g.inProgress && g.mode === "bot" && g.bot).slice(0, 1);
+  const recentGames = games.filter((g) => !resumable.includes(g)).slice(0, 6);
+  const stats = useMemo(() => computeStats(games), [games]);
   const boardScreen =
     screen === "bot_match" || screen === "multiplayer_match" || screen === "analysis";
 
   const goTo = (s: ScreenMode) => {
-    if (window.location.search) window.history.replaceState({}, "", window.location.pathname);
     if (s === "analysis" && !review) resetCoach();
-    setScreen(s);
+    navigate(s);
   };
 
   const NAV: Array<{ id: ScreenMode; label: string; icon: typeof Play }> = [
@@ -1125,7 +1249,7 @@ export function App() {
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0c0d10] text-zinc-100">
+    <div className="app-shell flex flex-col text-zinc-100">
       <input
         ref={fileInputRef}
         type="file"
@@ -1139,8 +1263,18 @@ export function App() {
       />
       {shownProfile && <ProfileModal {...shownProfile} onClose={() => setShownProfile(null)} />}
 
-      <header className="h-14 border-b border-white/10 bg-zinc-950/90 backdrop-blur px-3 lg:px-6 flex items-center gap-2 sticky top-0 z-20">
-        <button type="button" onClick={() => goTo("home")} className="flex items-center gap-2 mr-2">
+      <header className="app-header border-b border-white/10 bg-zinc-950/80 px-3 lg:px-6 flex items-center gap-2 shrink-0 z-20">
+        {screen !== "home" && (
+          <button
+            type="button"
+            onClick={goBack}
+            title={depth > 0 ? "Revenir à l'écran précédent" : "Revenir à l'accueil"}
+            className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 transition"
+          >
+            <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">Retour</span>
+          </button>
+        )}
+        <button type="button" onClick={() => goTo("home")} className={`${screen === "home" ? "flex" : "hidden sm:flex"} items-center gap-2 sm:mr-2`}>
           <span className="w-8 h-8 rounded-lg bg-amber-500 text-zinc-950 flex items-center justify-center">
             <ChessKnight className="w-5 h-5" />
           </span>
@@ -1156,7 +1290,7 @@ export function App() {
                 type="button"
                 title={label}
                 onClick={() => goTo(id)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition ${
+                className={`flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-sm transition ${
                   active ? "bg-zinc-800 text-white font-semibold" : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -1173,7 +1307,7 @@ export function App() {
           )}
           <Btn
             kind="ghost"
-            className="!p-2"
+            className="!p-2 !hidden sm:!flex"
             title={settings.muted ? "Activer les sons" : "Couper les sons"}
             onClick={() => update({ muted: !settings.muted })}
           >
@@ -1188,22 +1322,65 @@ export function App() {
         </div>
       </header>
 
+      <div ref={scrollRef} className="app-scroll flex-1 min-h-0">
       {screen === "home" && (
-        <main className="max-w-5xl w-full mx-auto px-4 py-8 space-y-6">
+        <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
           <UpdateBanner />
-          <h1 className="text-2xl font-bold text-white">Bonjour {myName}, on joue ?</h1>
+          <section className="home-hero rounded-3xl border border-white/10 p-6 lg:p-8 flex flex-wrap items-center gap-6">
+            <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
+              <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-16 h-16" />
+            </button>
+            <div className="flex-1 min-w-[14rem]">
+              <h1 className="font-display text-3xl lg:text-4xl text-white">Bonjour {myName}</h1>
+              <p className="text-zinc-400 mt-1">
+                {stats.games === 0
+                  ? "Ta première partie t'attend."
+                  : `${stats.wins} victoire${stats.wins > 1 ? "s" : ""} en ${stats.games} partie${stats.games > 1 ? "s" : ""}.`}
+              </p>
+            </div>
+            <div className="flex gap-3">
+              {(
+                [
+                  ["Réussite", stats.games ? `${Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100)} %` : "–"],
+                  ["Parties", String(games.length)],
+                  ...(settings.chesscom?.ratings.rapid
+                    ? ([["Rapide Chess.com", String(settings.chesscom.ratings.rapid)]] as const)
+                    : []),
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="rounded-2xl bg-black/70 border border-white/10 px-4 py-3 text-center">
+                  <div className="font-display text-2xl text-white">{value}</div>
+                  <div className="text-xs text-zinc-400">{label}</div>
+                </div>
+              ))}
+            </div>
+          </section>
 
           {resumable.map((g) => (
-            <div key={g.id} className="space-y-2">
-              <h2 className="text-sm text-amber-300 font-semibold">Partie en cours</h2>
-              <GameRow game={g} onReview={(x) => void openReview(x.pgn, x)} onResume={resumeGame} />
-            </div>
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => resumeGame(g)}
+              className="w-full text-left rounded-3xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15 transition p-4 flex items-center gap-4"
+            >
+              <span className="w-24 shrink-0">
+                <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-display text-xl text-white">Reprendre ta partie</span>
+                <span className="block text-sm text-zinc-300 truncate">
+                  {g.whiteName} contre {g.blackName}
+                </span>
+                {g.openingName && <span className="block text-sm text-zinc-400 truncate">{g.openingName}</span>}
+              </span>
+              <Play className="w-6 h-6 text-amber-400 ml-auto shrink-0" />
+            </button>
           ))}
 
-          <div className="grid md:grid-cols-2 gap-5">
+          <div className="grid lg:grid-cols-2 gap-5 items-start">
             <Card className="space-y-4">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                <Bot className="w-5 h-5 text-amber-400" /> Contre un bot
+              <h2 className="flex items-center gap-2 font-display text-2xl text-white">
+                <Bot className="w-6 h-6 text-amber-400" /> Contre un bot
               </h2>
               <label className="block">
                 <span className="flex justify-between text-sm text-zinc-300 mb-1">
@@ -1213,7 +1390,7 @@ export function App() {
                   type="range"
                   min={400}
                   max={3000}
-                  step={100}
+                  step={50}
                   value={settings.botElo}
                   onChange={(e) => update({ botElo: Number(e.target.value) })}
                   className="w-full accent-amber-500"
@@ -1236,57 +1413,77 @@ export function App() {
                   {BOT_PLAYSTYLE_CATALOG[settings.botPlaystyle].tagline}
                 </span>
               </label>
-              <label className="block space-y-1">
-                <span className="text-sm text-zinc-300">Cadence</span>
-                <select
-                  className={INPUT}
-                  value={settings.botTimeIdx}
-                  onChange={(e) => update({ botTimeIdx: Number(e.target.value) })}
-                >
-                  {TIME_PRESETS.map((t, i) => (
-                    <option key={t.label} value={i}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                <Btn onClick={() => startMatch("white")}>
-                  <SideDot side="white" /> Blancs
-                </Btn>
-                <Btn kind="primary" onClick={() => startMatch("random")}>
-                  <Play className="w-4 h-4" /> Jouer
-                </Btn>
-                <Btn onClick={() => startMatch("black")}>
-                  <SideDot side="black" /> Noirs
-                </Btn>
-              </div>
+              <MatchOptions
+                value={{
+                  minutes: settings.botMinutes,
+                  increment: settings.botIncrement,
+                  color: settings.botColor,
+                  fen: settings.botFen,
+                }}
+                onChange={(p) =>
+                  update({
+                    ...(p.minutes !== undefined && { botMinutes: p.minutes }),
+                    ...(p.increment !== undefined && { botIncrement: p.increment }),
+                    ...(p.color !== undefined && { botColor: p.color }),
+                    ...(p.fen !== undefined && { botFen: p.fen }),
+                  })
+                }
+                extra={
+                  <>
+                    <Toggle label="Indices autorisés" value={settings.botHints} onChange={(v) => update({ botHints: v })} />
+                    <Toggle label="Reprise de coup" value={settings.botTakeback} onChange={(v) => update({ botTakeback: v })} />
+                    <Toggle label="Coach disponible" value={settings.botCoach} onChange={(v) => update({ botCoach: v })} />
+                    <Toggle label="Barre d'évaluation" value={settings.showEvalInMatch} onChange={(v) => update({ showEvalInMatch: v })} />
+                    <label className="block text-sm text-zinc-100 space-y-1 py-2">
+                      <span className="block">Vitesse du bot</span>
+                      <select className={INPUT} value={settings.botDelayMs} onChange={(e) => update({ botDelayMs: Number(e.target.value) })}>
+                        <option value={0}>Immédiate</option>
+                        <option value={700}>Naturelle</option>
+                        <option value={1600}>Posée</option>
+                      </select>
+                    </label>
+                  </>
+                }
+              />
+              <Btn
+                kind="primary"
+                className="w-full !py-3.5 !text-base"
+                disabled={!isValidFen(settings.botFen)}
+                onClick={() => startMatch(settings.botColor)}
+              >
+                <Play className="w-5 h-5" /> Jouer
+              </Btn>
             </Card>
 
             <Card className="space-y-4">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                <Users className="w-5 h-5 text-emerald-400" /> Avec un ami
+              <h2 className="flex items-center gap-2 font-display text-2xl text-white">
+                <Users className="w-6 h-6 text-emerald-400" /> Avec un ami
               </h2>
-              <div className="grid grid-cols-2 gap-2">
-                {TIME_PRESETS.slice(1).map((t, i) => (
-                  <button
-                    key={t.label}
-                    type="button"
-                    onClick={() => update({ mpTimeIdx: i + 1 })}
-                    className={`py-2.5 rounded-xl text-sm border ${
-                      settings.mpTimeIdx === i + 1
-                        ? "bg-emerald-500/15 border-emerald-500 text-emerald-300 font-semibold"
-                        : "bg-zinc-950 border-zinc-800 text-zinc-400"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              <Btn kind="primary" className="w-full" onClick={createRoom}>
+              <MatchOptions
+                value={{
+                  minutes: settings.mpMinutes,
+                  increment: settings.mpIncrement,
+                  color: settings.mpColor,
+                  fen: settings.mpFen,
+                }}
+                onChange={(p) =>
+                  update({
+                    ...(p.minutes !== undefined && { mpMinutes: p.minutes }),
+                    ...(p.increment !== undefined && { mpIncrement: p.increment }),
+                    ...(p.color !== undefined && { mpColor: p.color }),
+                    ...(p.fen !== undefined && { mpFen: p.fen }),
+                  })
+                }
+              />
+              <Btn
+                kind="primary"
+                className="w-full !py-3.5 !text-base"
+                disabled={!isValidFen(settings.mpFen)}
+                onClick={createRoom}
+              >
                 Créer une salle
               </Btn>
-              <div className="flex gap-2">
+              <div className="flex gap-2 pt-3 border-t border-white/10">
                 <input
                   className={`${INPUT} uppercase`}
                   placeholder="Code reçu (GL-4821)"
@@ -1301,8 +1498,8 @@ export function App() {
             </Card>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-white">Dernières parties</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <h2 className="font-display text-2xl text-white">Dernières parties</h2>
             <div className="flex gap-2">
               <Btn onClick={() => fileInputRef.current?.click()}>
                 <FileUp className="w-4 h-4" /> Ouvrir un .pgn
@@ -1310,23 +1507,54 @@ export function App() {
               {games.length > 0 && <Btn onClick={() => goTo("games")}>Tout voir ({games.length})</Btn>}
             </div>
           </div>
-          {games.length === 0 ? (
-            <p className="text-sm text-zinc-400">
-              Tes parties apparaîtront ici. Tu peux aussi lier ton compte Chess.com depuis ton profil.
-            </p>
+          {recentGames.length === 0 ? (
+            <div className="grid sm:grid-cols-3 gap-4">
+              {(
+                [
+                  ["Importe tes parties", "Lie ton pseudo Chess.com depuis ton profil.", () => goTo("profile")],
+                  ["Analyse une position", "Déplace les pièces librement sur l'échiquier.", () => goTo("analysis")],
+                  ["Trouve tes faiblesses", "Lance un diagnostic sur tes dernières parties.", () => goTo("chesscom_scanner")],
+                ] as const
+              ).map(([title, text, run]) => (
+                <button
+                  key={title}
+                  type="button"
+                  onClick={run}
+                  className="text-left rounded-2xl border border-white/10 bg-zinc-900/60 hover:border-amber-500/50 transition p-5"
+                >
+                  <span className="block font-display text-lg text-white">{title}</span>
+                  <span className="block text-sm text-zinc-400 mt-1">{text}</span>
+                </button>
+              ))}
+            </div>
           ) : (
-            <div className="space-y-2">
-              {games
-                .filter((g) => !resumable.includes(g))
-                .slice(0, 4)
-                .map((g) => (
-                  <GameRow
-                    key={g.id}
-                    game={g}
-                    onReview={(x) => void openReview(x.pgn, x)}
-                    onResume={resumeGame}
-                  />
-                ))}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              {recentGames.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  title="Analyser cette partie"
+                  onClick={() => void openReview(g.pgn, g)}
+                  className="text-left rounded-2xl border border-white/10 bg-zinc-900/60 hover:border-amber-500/50 transition p-2.5"
+                >
+                  <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
+                  <span className="block mt-2 text-sm font-semibold text-zinc-100 truncate">
+                    {g.playerColor === "black" ? g.whiteName : g.blackName}
+                  </span>
+                  <span
+                    className={`block text-xs truncate ${
+                      g.playerResult === "win"
+                        ? "text-emerald-400"
+                        : g.playerResult === "loss"
+                          ? "text-red-300"
+                          : "text-zinc-400"
+                    }`}
+                  >
+                    {g.playerResult ? { win: "Victoire", loss: "Défaite", draw: "Nulle" }[g.playerResult] : g.resultLabel}
+                  </span>
+                  <span className="block text-xs text-zinc-500 truncate">{g.playedAt}</span>
+                </button>
+              ))}
             </div>
           )}
         </main>
@@ -1338,7 +1566,10 @@ export function App() {
           onReview={(g) => void openReview(g.pgn, g)}
           onResume={resumeGame}
           onDelete={(g) => {
-            if (window.confirm("Supprimer cette partie ?")) setGames(deleteGameRecord(g.id));
+            if (window.confirm("Supprimer cette partie ?")) {
+              setGames(deleteGameRecord(g.id));
+              setDirty((n) => n + 1);
+            }
           }}
         />
       )}
@@ -1353,18 +1584,27 @@ export function App() {
       )}
 
       {screen === "profile" && (
-        <ProfileScreen settings={settings} update={update} games={games} onSync={syncChessCom} />
+        <ProfileScreen
+          settings={settings}
+          update={update}
+          games={games}
+          onSync={syncChessCom}
+          serverUrl={serverUrl}
+          onDeviceSync={runSync}
+        />
       )}
 
       {screen === "settings" && (
         <SettingsScreen
           settings={settings}
           update={update}
-          timePresets={TIME_PRESETS.map((t) => t.label)}
           serverUrl={serverUrl}
           byokApiKey={byokApiKey}
           setByokApiKey={setByokApiKey}
-          onGamesChanged={setGames}
+          onGamesChanged={(g) => {
+            setGames(g);
+            setDirty((n) => n + 1);
+          }}
         />
       )}
 
@@ -1438,17 +1678,17 @@ export function App() {
                 ) : (
                   <Card className="!p-4 space-y-3">
                     {botError && <p className="text-sm text-red-300">{botError}</p>}
-                    <div className="grid grid-cols-2 gap-2">
-                      <Btn
+                    <div className={match.hints && match.takeback ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
+                      {match.hints && <Btn
                         disabled={status.turn !== match.humanColor}
                         onClick={() => void showHint(hintStage === 0 ? 1 : 2)}
                       >
                         <Lightbulb className="w-4 h-4 text-amber-400" />
                         {hintStage === 0 ? "Un indice" : "La solution"}
-                      </Btn>
-                      <Btn disabled={matchTree.current.current.ply === 0} onClick={takeBack}>
+                      </Btn>}
+                      {match.takeback && <Btn disabled={matchTree.current.current.ply === 0} onClick={takeBack}>
                         <Undo2 className="w-4 h-4" /> Reprendre
-                      </Btn>
+                      </Btn>}
                     </div>
                     {hintText && <p className="text-sm text-amber-200">{hintText}</p>}
                     <Btn
@@ -1464,12 +1704,12 @@ export function App() {
                     </Btn>
                   </Card>
                 )}
-                <Card className="!p-4 space-y-3">
+                {match.coach && <Card className="!p-4 space-y-3">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <MessageCircle className="w-4 h-4 text-amber-400" /> Demander au coach
                   </h3>
                   {coachPanel(["Quel est mon plan ?", "Pourquoi ce coup du bot ?", "Suis-je en danger ?"])}
-                </Card>
+                </Card>}
                 {moveList("Joue ton premier coup !")}
               </>
             )}
@@ -1497,6 +1737,10 @@ export function App() {
                         </Btn>
                       ))}
                     </div>
+                    <p className="text-sm text-zinc-300">
+                      {clockLabel(room.clocks.initialSeconds / 60, room.clocks.incrementSeconds)}
+                      {room.startFen ? ", position personnalisée" : ""}
+                    </p>
                     <p className="text-xs text-zinc-500">
                       Clique sur l'avatar d'un joueur pour voir son profil.
                     </p>
@@ -1576,7 +1820,7 @@ export function App() {
                 onNextMistake={nextMistake}
                 movesView={
                   <div className="space-y-3">
-                    <div className="max-h-56 overflow-y-auto rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 leading-relaxed">
+                    <div className="max-h-56 overflow-y-auto overscroll-contain rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 leading-relaxed">
                       {renderVariations(analysisTree.current.root.id)}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1630,6 +1874,7 @@ export function App() {
           </aside>
         </main>
       )}
+      </div>
     </div>
   );
 }

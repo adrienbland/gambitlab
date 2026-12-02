@@ -13,6 +13,8 @@ export type PlayerResult = "win" | "loss" | "draw";
 export interface SavedGameRecord {
   id: string;
   playedAt: string;
+  /** Last change, for sync */
+  updatedAt?: number;
   /** Sort key; older records (before v0.4) don't have it */
   timestamp?: number;
   mode: GameMode;
@@ -29,6 +31,8 @@ export interface SavedGameRecord {
 }
 
 export interface AppSettings {
+  /** Last change made by the player, for sync */
+  updatedAt?: number;
   // Profile
   name: string;
   avatar: string;
@@ -47,8 +51,17 @@ export interface AppSettings {
   // Game
   botElo: number;
   botPlaystyle: BotPlaystyle;
-  botTimeIdx: number;
-  mpTimeIdx: number;
+  botMinutes: number; // 0 = no clock
+  botIncrement: number;
+  botColor: "white" | "black" | "random";
+  botFen: string;
+  botHints: boolean;
+  botTakeback: boolean;
+  botCoach: boolean;
+  mpMinutes: number; // 0 = no clock
+  mpIncrement: number;
+  mpColor: "white" | "black" | "random";
+  mpFen: string;
   botDelayMs: number;
   showEvalInMatch: boolean;
   autoQueen: boolean;
@@ -56,6 +69,7 @@ export interface AppSettings {
   showBotChat: boolean;
   // Analysis
   showEngineArrows: boolean;
+  coachArrows: boolean;
   // Sound
   muted: boolean;
   volume: number;
@@ -84,14 +98,24 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notation: "fr",
   botElo: 1400,
   botPlaystyle: "human_balanced",
-  botTimeIdx: 0,
-  mpTimeIdx: 2,
+  botMinutes: 0,
+  botIncrement: 0,
+  botColor: "random",
+  botFen: "",
+  botHints: true,
+  botTakeback: true,
+  botCoach: true,
+  mpMinutes: 3,
+  mpIncrement: 2,
+  mpColor: "random",
+  mpFen: "",
   botDelayMs: 700,
   showEvalInMatch: true,
   autoQueen: false,
   confirmResign: true,
   showBotChat: true,
   showEngineArrows: true,
+  coachArrows: true,
   muted: false,
   volume: 0.8,
   serverUrl: null,
@@ -105,6 +129,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 const SESSION_KEY = "gambitlab_session_id";
 const GAMES_KEY = "gambitlab_saved_games_v1";
 const SETTINGS_KEY = "gambitlab_settings_v1";
+const DELETED_KEY = "gambitlab_deleted_v1";
 const SCAN_KEY = "gambitlab_last_scan_v1";
 // Browser storage is capped (~5 MB); files on disk are not
 const MAX_GAMES = isDesktop ? 20_000 : 500;
@@ -126,7 +151,7 @@ let writes: Promise<void> = Promise.resolve();
 
 export async function loadNativeStore(): Promise<void> {
   if (!isDesktop) return;
-  for (const key of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, "gambitlab_client_v1"]) {
+  for (const key of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1"]) {
     try {
       const raw = await nativeRead(key);
       if (raw) cache.set(key, raw);
@@ -187,7 +212,15 @@ export function loadSavedGames(): SavedGameRecord[] {
 /** Insert or update (same id), newest first. Drops the oldest games if storage is full. */
 export function saveGameRecords(records: SavedGameRecord[]): SavedGameRecord[] {
   const ids = new Set(records.map((r) => r.id));
-  let next = [...records, ...loadSavedGames().filter((g) => !ids.has(g.id))]
+  const now = Date.now();
+  return writeGames([
+    ...records.map((r) => ({ ...r, updatedAt: now })),
+    ...loadSavedGames().filter((g) => !ids.has(g.id)),
+  ]);
+}
+
+function writeGames(games: SavedGameRecord[]): SavedGameRecord[] {
+  let next = games
     .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
     .slice(0, MAX_GAMES);
   while (!saveJson(GAMES_KEY, next) && next.length > 1) {
@@ -196,7 +229,42 @@ export function saveGameRecords(records: SavedGameRecord[]): SavedGameRecord[] {
   return next;
 }
 
+/** Ids of deleted games, so that sync does not bring them back. */
+export const loadDeleted = (): Record<string, number> => loadJson<Record<string, number>>(DELETED_KEY) ?? {};
+
+function markDeleted(ids: string[]): void {
+  const now = Date.now();
+  saveJson(DELETED_KEY, { ...loadDeleted(), ...Object.fromEntries(ids.map((id) => [id, now])) });
+}
+
+/** Device-specific or sensitive settings stay on the device. */
+const DEVICE_ONLY = ["serverUrl", "aiMode", "localOllamaUrl", "localModel", "byokBaseUrl", "byokModel", "muted", "volume"] as const;
+export type SyncedSettings = Omit<AppSettings, (typeof DEVICE_ONLY)[number]>;
+export function syncedSettings(s: AppSettings): SyncedSettings | null {
+  if (!s.updatedAt) return null; // untouched defaults must not overwrite another device
+  const copy: Partial<AppSettings> = { ...s };
+  for (const k of DEVICE_ONLY) delete copy[k];
+  return copy as SyncedSettings;
+}
+
+/** Writes the result of a sync without stamping it as a local change. */
+export function applySynced(
+  games: SavedGameRecord[],
+  deleted: Record<string, number>,
+  settings: SyncedSettings | null,
+): { games: SavedGameRecord[]; settings: AppSettings } {
+  saveJson(DELETED_KEY, deleted);
+  const current = loadSettings();
+  const nextSettings = settings ? { ...current, ...settings } : current;
+  if (settings) saveSettings(nextSettings);
+  // Games beyond the sync window stay on this device
+  const ids = new Set(games.map((g) => g.id));
+  const localOnly = loadSavedGames().filter((g) => !ids.has(g.id) && !(g.id in deleted));
+  return { games: writeGames([...games, ...localOnly]), settings: nextSettings };
+}
+
 export function deleteGameRecord(id: string): SavedGameRecord[] {
+  markDeleted([id]);
   const next = loadSavedGames().filter((g) => g.id !== id);
   saveJson(GAMES_KEY, next);
   return next;
@@ -246,12 +314,13 @@ export function importAllData(text: string): { settings: AppSettings; games: Sav
     games?: SavedGameRecord[];
   };
   if (data.app !== "gambitlab") throw new Error("Ce fichier n'est pas une sauvegarde GambitLab.");
-  const settings = { ...loadSettings(), ...(data.settings ?? {}) };
+  const settings = { ...loadSettings(), ...(data.settings ?? {}), updatedAt: Date.now() };
   saveSettings(settings);
   const valid = (data.games ?? []).filter((g) => typeof g?.id === "string" && typeof g.pgn === "string");
   return { settings, games: saveGameRecords(valid) };
 }
 
 export function clearSavedGames(): void {
+  markDeleted(loadSavedGames().map((g) => g.id));
   saveJson(GAMES_KEY, []);
 }

@@ -11,11 +11,13 @@ export function CoachPanel({
   messages,
   loading,
   suggestions,
+  legend = false,
   onAsk,
 }: {
   messages: CoachMessage[];
   loading: boolean;
   suggestions: string[];
+  legend?: boolean;
   onAsk: (question: string) => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -34,7 +36,7 @@ export function CoachPanel({
 
   return (
     <div className="space-y-3">
-      <div ref={listRef} className="max-h-64 overflow-y-auto space-y-2">
+      <div ref={listRef} className="max-h-64 overflow-y-auto overscroll-contain space-y-2">
         {messages.length === 0 && (
           <p className="text-sm text-zinc-400">
             Pose une question sur la position, ou choisis une suggestion. Les conseils s'appuient sur
@@ -53,6 +55,13 @@ export function CoachPanel({
         ))}
         {loading && <p className="text-sm text-zinc-400 animate-pulse">Le coach réfléchit...</p>}
       </div>
+      {legend && (
+        <p className="text-xs text-zinc-400">
+          Sur l'échiquier : <span className="text-emerald-400">vert</span>, le coup conseillé ;{" "}
+          <span className="text-sky-400">bleu</span>, la réponse probable ;{" "}
+          <span className="text-amber-300">cercles</span>, les cases citées.
+        </p>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {suggestions.map((s) => (
           <button

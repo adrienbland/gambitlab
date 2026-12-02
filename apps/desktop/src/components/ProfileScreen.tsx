@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link2, RefreshCw, Unlink } from "lucide-react";
 import type { AppSettings, SavedGameRecord } from "../bridge/storage";
 import { computeStats } from "../bridge/storage";
+import { SyncCard } from "./SyncCard";
 import { Avatar, AVATAR_COLORS, AVATARS, Btn, Card, Field, INPUT, Toggle } from "./ui";
 
 export function ProfileScreen({
@@ -9,12 +10,16 @@ export function ProfileScreen({
   update,
   games,
   onSync,
+  serverUrl,
+  onDeviceSync,
 }: {
   settings: AppSettings;
   update: (patch: Partial<AppSettings>) => void;
   games: SavedGameRecord[];
   /** Links/syncs an account; returns how many games are new */
   onSync: (username: string) => Promise<number>;
+  serverUrl: string;
+  onDeviceSync: () => Promise<void>;
 }) {
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
@@ -134,6 +139,8 @@ export function ProfileScreen({
             <p className="text-sm text-zinc-400 mt-3">Réussite : {winRate} %</p>
           )}
         </Card>
+
+        <SyncCard serverUrl={serverUrl} onSync={onDeviceSync} />
 
         <Card>
           <h2 className="font-bold text-white mb-1">Compte Chess.com</h2>

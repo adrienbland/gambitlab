@@ -40,6 +40,7 @@ import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
+import { registerSyncRoutes } from "./sync.js";
 import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
 import {
   fetchChessComProfileAndGames,
@@ -69,6 +70,7 @@ interface RoomClient {
 interface LiveRoom {
   code: string;
   gameId: string;
+  startFen?: string;
   tree: GameTree;
   movesUci: string[];
   movesSan: string[];
@@ -117,7 +119,7 @@ function restoreRooms(): void {
     for (const r of JSON.parse(fs.readFileSync(ROOMS_FILE, "utf8")) as Array<
       Omit<LiveRoom, "tree" | "clients">
     >) {
-      const tree = new GameTree();
+      const tree = new GameTree(r.startFen);
       for (const uci of r.movesUci) tree.playUci(uci);
       // Downtime is not charged to the player on the move
       rooms.set(r.code, {
@@ -139,7 +141,7 @@ function generateRoomCode(): string {
 }
 
 function updateRoomClocks(room: LiveRoom): void {
-  if (room.status !== "active" || room.lastTickAt === null) return;
+  if (room.status !== "active" || room.lastTickAt === null || room.initialSeconds === 0) return;
   if (room.movesUci.length === 0) {
     room.lastTickAt = Date.now();
     return;
@@ -194,6 +196,7 @@ function broadcastRoom(room: LiveRoom): void {
       type: "room_state",
       roomCode: room.code,
       gameId: room.gameId,
+      startFen: room.startFen,
       fen: room.tree.current.fen,
       movesUci: room.movesUci,
       movesSan: room.movesSan,
@@ -284,7 +287,7 @@ app.addHook("onResponse", async (request, reply) => {
   const ip = publicIp(request.ip);
   if (route === "/api/health") return void monitor.touch(id.client, { ...id, ip });
   monitor.touch(id.client, { ...id, ip });
-  if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/")) return;
+  if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/") || route?.startsWith("/app")) return;
   monitor.record({
     kind: "http",
     ...id,
@@ -299,15 +302,18 @@ app.addHook("onSend", async (_request, reply, payload) => {
   reply
     .header("X-Content-Type-Options", "nosniff")
     .header("X-Frame-Options", "DENY")
-    .header("Referrer-Policy", "no-referrer")
-    .header(
+    .header("Referrer-Policy", "no-referrer");
+  if (!reply.hasHeader("Content-Security-Policy")) {
+    reply.header(
       "Content-Security-Policy",
       "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
+  }
   return payload;
 });
 
-registerSiteRoutes(app, { updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
+registerSiteRoutes(app, { updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
+registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
 registerAdminRoutes(app, {
   accountFile: path.join(DATA_DIR, "admin.json"),
   siteDir: SITE_DIR,
@@ -354,7 +360,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.5.1",
+    version: "0.6.0",
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -569,6 +575,14 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           send({ type: "error", message: "Trop de salles ouvertes, réessaie plus tard." });
           return;
         }
+        let startTree: GameTree;
+        try {
+          startTree = new GameTree(evt.startFen || undefined);
+          if (startTree.getStatus().isGameOver) throw new Error("game over");
+        } catch {
+          send({ type: "error", message: "Position de départ invalide." });
+          return;
+        }
         let code = generateRoomCode();
         while (rooms.has(code)) code = generateRoomCode();
 
@@ -583,7 +597,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
         const room: LiveRoom = {
           code,
           gameId: `${code}-${Date.now()}`,
-          tree: new GameTree(),
+          startFen: evt.startFen || undefined,
+          tree: startTree,
           movesUci: [],
           movesSan: [],
           whiteSessionId: creatorIsWhite ? evt.sessionId : null,
@@ -753,7 +768,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           room.profiles = { white: room.profiles.black, black: room.profiles.white };
           room.gameId = `${code}-${Date.now()}`;
 
-          room.tree = new GameTree();
+          room.tree = new GameTree(room.startFen);
           room.movesUci = [];
           room.movesSan = [];
           room.whiteMs = room.initialSeconds * 1000;
@@ -787,4 +802,4 @@ setInterval(() => {
 
 restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.5.1 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.6.0 listening on http://${HOST}:${PORT}`);

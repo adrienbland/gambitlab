@@ -17,6 +17,8 @@ export function detectRuntime(): RuntimeEnvironment {
 export function resolveDefaultServerUrl(): string {
   const envUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
   if (typeof window !== "undefined") {
+    // Web version: served by the server itself
+    if (window.location.pathname.startsWith("/app")) return window.location.origin;
     const host = window.location.hostname;
     if (host && host !== "localhost" && host !== "127.0.0.1" && host !== "tauri.localhost") {
       const protocol = window.location.protocol === "https:" ? "https:" : "http:";

@@ -15,10 +15,17 @@ COPY packages ./packages
 COPY apps/server ./apps/server
 RUN pnpm build:packages && pnpm --filter @gambitlab/server build
 
+# Web version of the app
+FROM builder AS web
+RUN pnpm install --frozen-lockfile --filter "@gambitlab/desktop..."
+COPY apps/desktop ./apps/desktop
+RUN cd apps/desktop && VITE_BASE=/app/ npx vite build
+
 FROM node:20-slim
 WORKDIR /app
 COPY --from=builder /app /app
 COPY CHANGELOG.md ./
+COPY --from=web /app/apps/desktop/dist ./apps/server/webapp
 COPY apps/desktop/src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu /usr/local/bin/stockfish
 ENV STOCKFISH_BIN_PATH=/usr/local/bin/stockfish
 EXPOSE 4100

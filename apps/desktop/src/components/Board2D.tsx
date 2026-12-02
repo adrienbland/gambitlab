@@ -20,7 +20,7 @@ export type BoardTheme = (typeof BOARD_THEMES)[number]["id"];
 export interface BoardArrowShape {
   orig: string;
   dest?: string;
-  brush: "green" | "yellow" | "red";
+  brush: "green" | "yellow" | "red" | "blue";
 }
 
 export interface Board2DProps {

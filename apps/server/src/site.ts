@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { RETENTION_DAYS } from "./monitor.js";
+import { SYNC_KEEP_DAYS } from "./sync.js";
 
 interface Manifest {
   version: string;
@@ -70,7 +71,7 @@ export function renderChangelog(md: string): string {
 
 export function registerSiteRoutes(
   app: FastifyInstance,
-  { updatesDir, siteDir, changelog }: { updatesDir: string; siteDir: string; changelog: string },
+  { updatesDir, siteDir, webDir, changelog }: { updatesDir: string; siteDir: string; webDir: string; changelog: string },
 ): void {
   const readManifest = (): Manifest | null => {
     try {
@@ -119,6 +120,40 @@ export function registerSiteRoutes(
       ? versioned(fs.readFileSync(path.join(siteDir, name), "utf8"))
       : fs.readFileSync(path.join(siteDir, name));
 
+  // The app itself, for phones and tablets
+  const WEB_TYPES: Record<string, string> = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
+    ".webmanifest": "application/manifest+json",
+  };
+  const webFile = (name: string, reply: FastifyReply) => {
+    const type = WEB_TYPES[path.extname(name)];
+    const file = path.join(webDir, name);
+    if (!type || !/^(assets\/)?[A-Za-z0-9_.-]+$/.test(name) || name.includes("..") || !fs.existsSync(file)) {
+      return reply.status(404).send({ error: "Introuvable." });
+    }
+    return reply
+      .type(type)
+      .header("Cache-Control", name.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache")
+      .header(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; " +
+          // https: for a player's own AI key, localhost for their own Ollama
+          "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'",
+      )
+      .send(fs.readFileSync(file));
+  };
+  app.get("/app", async (request, reply) => {
+    const query = request.url.split("?")[1];
+    return reply.redirect(query ? `/app/?${query}` : "/app/");
+  });
+  app.get("/app/", async (_request, reply) => webFile("index.html", reply));
+  app.get<{ Params: { "*": string } }>("/app/*", async (request, reply) => webFile(request.params["*"], reply));
+
   const ASSET_TYPES: Record<string, string> = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -157,10 +192,10 @@ ${p.sha256 ? `<details><summary>Empreinte SHA-256</summary><code>${esc(p.sha256)
     return html(
       reply,
       "GambitLab, studio d'échecs gratuit",
-      `<section class="hero"><div class="hero-text"><p class="eyebrow">Studio d'échecs, Windows et Linux</p>
+      `<section class="hero"><div class="hero-text"><p class="eyebrow">Studio d'échecs, sur ordinateur et téléphone</p>
 <h1>Comprends enfin <em>pourquoi</em> tu perds.</h1>
 <p class="lead">Joue contre des bots qui ont du caractère, défie tes amis, puis laisse GambitLab t'expliquer chaque coup en français. Gratuit, sans publicité, sans compte.</p>
-<div class="cta"><a class="btn" href="#telecharger" data-download>${available ? "Télécharger" : "Bientôt disponible"}</a><a class="btn ghost" href="#demo">Essayer une énigme</a></div></div>
+<div class="cta"><a class="btn" href="#telecharger" data-download>${available ? "Télécharger" : "Bientôt disponible"}</a><a class="btn ghost" href="/app/">Jouer dans le navigateur</a></div></div>
 <div class="stage"><div class="tilt"><div class="evalbar" aria-hidden="true"><i id="heroEval"></i></div><div class="board" id="heroBoard" role="img" aria-label="Partie jouée par Paul Morphy à Paris en 1858, rejouée coup par coup"></div></div>
 <div class="caption"><div><strong id="heroMove">Morphy, Paris, 1858</strong><span id="heroWords">position équilibrée</span></div><button id="heroToggle" class="icon" aria-label="Mettre en pause">Pause</button></div></div></section>
 
@@ -187,11 +222,12 @@ ${p.sha256 ? `<details><summary>Empreinte SHA-256</summary><code>${esc(p.sha256)
 <article><h3>Même sans réseau</h3><p>Bots, analyses et historique vivent sur ton ordinateur.</p></article>
 <article class="full"><div><h3>Un adversaire qui te répond</h3><p>De 400 à 3000 Elo, avec indices, reprise de coup et questions au coach pendant la partie.</p></div><img src="/site/img/match.webp" alt="Partie contre un bot dans GambitLab" loading="lazy"></article></div></section>
 
-<section class="promise reveal"><p>Tes parties restent chez toi.</p><span>Pas de publicité, pas de revente, pas de compte. <a href="/confidentialite">Ce que le serveur voit exactement</a></span></section>
+<section class="promise reveal"><p>Tes parties t'appartiennent.</p><span>Sur tes appareils, ou synchronisées et chiffrées si tu le choisis. Pas de publicité, pas de revente, pas de compte. <a href="/confidentialite">Ce que le serveur voit exactement</a></span></section>
 
 <section id="telecharger" class="download reveal"><h2>${available ? "À toi de jouer." : "Bientôt entre tes mains."}</h2>
 <p class="lead">${m ? `Version ${esc(m.version)}, publiée le ${date(m.pub_date)}.` : "La première version publique arrive."}</p>
 <div class="grid">${card("windows-x86_64", "Windows", "Windows 10 ou 11, 64 bits")}${card("linux-x86_64", "Linux", "AppImage, 64 bits")}</div>
+<p class="lead">iPhone, iPad ou Android ? <a href="/app/">Ouvre la version web</a>, puis ajoute-la à ton écran d'accueil.</p>
 <p class="muted">Les mises à jour suivantes arrivent dans l'app. <a href="/aide">Aide à l'installation</a> · <a href="/nouveautes">Notes de version</a></p>
 ${m ? `<details class="notes"><summary>Nouveautés de la version ${esc(m.version)}</summary><pre>${esc(m.notes)}</pre></details>` : ""}</section>
 <script type="module" src="/site/home.js"></script>`,
@@ -213,7 +249,7 @@ ${m ? `<details class="notes"><summary>Nouveautés de la version ${esc(m.version
 Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <h2>Configuration</h2><p>Windows 10 ou 11, ou un Linux récent, processeur 64 bits, 400 Mo d'espace libre. Une connexion n'est nécessaire que pour le multijoueur, Chess.com et le coach.</p>
 <h2>Où sont mes parties ?</h2><p>Sur ton ordinateur. Une sauvegarde se crée depuis Paramètres, Données : elle va dans Documents, dossier GambitLab/Sauvegardes.</p>
-<h2>iPhone et Android</h2><p>Il n'existe pas d'app mobile.</p>`,
+<h2>iPhone, iPad et Android</h2><p>Ouvre la <a href="/app/">version web</a> dans Safari ou Chrome, puis « Partager » et « Sur l'écran d'accueil » (iPhone) ou le menu et « Ajouter à l'écran d'accueil » (Android). Elle demande une connexion, car les calculs se font sur le serveur.</p><h2>Retrouver mes parties sur plusieurs appareils</h2><p>Dans ton profil, « Mes appareils », active la synchronisation puis scanne le QR code depuis l'autre appareil. Sur iPhone, ajoute d'abord GambitLab à l'écran d'accueil, ouvre-le depuis l'icône, puis photographie le QR code ou colle la clé. Garde la clé de secours : sans elle et sans appareil relié, personne ne peut récupérer tes données.</p>`,
     ),
   );
 
@@ -238,7 +274,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       "Politique de confidentialité",
       `<h1>Politique de confidentialité</h1>
 <p>Responsable du traitement : ${l.publisher ? esc(l.publisher) : missing}. Contact : ${contactLink(l.contact)}.</p>
-<h2>Ce qui reste sur ton ordinateur</h2><p>Tes parties, ton profil, tes réglages et tes sauvegardes. Le serveur ne les reçoit pas, sauf ce qui est indiqué ci-dessous.</p>
+<h2>Ce qui reste sur ton ordinateur</h2><p>Tes parties, ton profil, tes réglages et tes sauvegardes. Le serveur ne les reçoit pas, sauf ce qui est indiqué ci-dessous. Dans la version web, les positions à analyser sont envoyées au serveur pour le calcul, sans être enregistrées.</p>
 <h2>Ce que le serveur traite</h2>
 <div class="table"><table><thead><tr><th>Donnée</th><th>Pourquoi</th><th>Durée</th></tr></thead><tbody>
 <tr><td>Identifiant aléatoire d'installation, version de l'app, pseudo utilisé en multijoueur</td><td>Sécurité et détection des abus</td><td>${RETENTION_DAYS} jours</td></tr>
@@ -246,6 +282,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Pseudo, avatar, présentation, statistiques, et compte Chess.com si tu l'autorises</td><td>Montrer ton profil à ton adversaire</td><td>Durée de la salle, 30 minutes au plus après le départ des joueurs</td></tr>
 <tr><td>Coups joués en multijoueur</td><td>Faire fonctionner la partie</td><td>Durée de la salle</td></tr>
 <tr><td>Questions au coach</td><td>Répondre, avec une IA installée sur le serveur</td><td>Non enregistrées</td></tr>
+<tr><td>Synchronisation, seulement si tu l'actives : une copie chiffrée de tes parties, de ton profil et de tes réglages. La clé reste sur tes appareils, le serveur ne peut pas la lire</td><td>Retrouver tes données sur tes appareils</td><td>Jusqu'à ce que tu l'effaces, ou ${SYNC_KEEP_DAYS} jours sans utilisation</td></tr>
 <tr><td>Pseudo Chess.com recherché</td><td>Interroger l'API publique de Chess.com</td><td>Non enregistré, sauf dans le profil montré à l'adversaire</td></tr></tbody></table></div>
 <p>L'adresse IP publique, quand le serveur la reçoit, est associée à l'identifiant d'installation pendant ${RETENTION_DAYS} jours pour la sécurité. En cas de blocage pour abus, l'identifiant, le pseudo, l'adresse IP et la raison sont conservés jusqu'au déblocage. Les messages du formulaire de contact sont conservés un an au plus.</p>
 <h2>Base légale</h2><p>Le fonctionnement du service que tu demandes, et l'intérêt légitime à le protéger des abus.</p>
@@ -297,6 +334,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Tauri et ses extensions</td><td>MIT ou Apache-2.0</td></tr>
 <tr><td>React, Fastify, zod, Tailwind CSS</td><td>MIT</td></tr>
 <tr><td>Lucide (icônes)</td><td>ISC</td></tr>
+<tr><td>qrcode-generator, jsQR</td><td>MIT, Apache-2.0</td></tr>
 <tr><td>Polices Fraunces et Manrope (site)</td><td>OFL-1.1</td></tr></tbody></table></div>
 <h2>Code source</h2><p>${
         m?.source

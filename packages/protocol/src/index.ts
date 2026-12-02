@@ -363,7 +363,9 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     clientId: z.string().regex(/^[a-z0-9]{16,40}$/),
     appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
     profile: PlayerProfileSchema.optional(),
-    initialSeconds: z.number().int().min(30).max(10800).default(300),
+    /** 0 = no clock */
+    initialSeconds: z.number().int().max(10800).refine((n) => n === 0 || n >= 30).default(300),
+    startFen: z.string().max(100).optional(),
     incrementSeconds: z.number().int().min(0).max(60).default(2),
     preferredColor: z.enum(["white", "black", "random"]).default("random"),
   }),
@@ -400,6 +402,8 @@ export type GameOverReason = "checkmate" | "stalemate" | "timeout" | "resign" | 
 export interface RoomStatePayload {
   type: "room_state";
   roomCode: string;
+  /** Only when the game does not start from the usual position */
+  startFen?: string;
   /** Unique per game: changes on rematch */
   gameId: string;
   fen: string;

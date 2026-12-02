@@ -2,6 +2,19 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.6.0] - 2026-12-02
+
+### Nouveau
+- Synchronisation chiffrée entre tes appareils, avec un QR code et une clé de secours.
+- Version web pour iPhone, iPad et Android.
+- Réglages détaillés contre les bots et entre amis : cadence libre, couleur, position de départ, aides.
+- Le coach montre ses conseils sur l'échiquier avec des flèches.
+- Bouton « Retour » partout, qui suit aussi le bouton retour de la souris ou du téléphone.
+
+### Amélioré
+- Accueil plus vivant, avec un aperçu de tes dernières parties.
+- Défilement net : chaque écran s'ouvre en haut et s'arrête vraiment en bas.
+
 ## [0.5.1] - 2026-12-02
 
 ### Nouveau

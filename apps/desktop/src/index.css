@@ -6,6 +6,17 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: Fraunces;
+  src: url("./assets/fraunces.woff2") format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: Manrope;
+  src: url("./assets/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+}
+
 /* ==========================================================================
    Crisp Piece Rendering & Persistent Move-Destination Dots on Hover
    ========================================================================== */
@@ -69,12 +80,12 @@
 
 /* Board fits the window so a game never needs scrolling */
 :root {
-  --board: clamp(280px, min(92vw - 48px, 100vh - 290px), 720px);
+  --board: clamp(280px, min(92vw - 48px, 100dvh - 290px), 720px);
 }
 /* Whole squares (multiple of 8) keep pieces pixel-aligned */
 @supports (width: round(down, 10px, 8px)) {
   :root {
-    --board: round(down, clamp(280px, min(92vw - 48px, 100vh - 290px), 720px), 8px);
+    --board: round(down, clamp(280px, min(92vw - 48px, 100dvh - 290px), 720px), 8px);
   }
 }
 .board-themed coords {
@@ -109,4 +120,54 @@ select {
   background-repeat: no-repeat;
   background-position: right 0.7rem center;
   background-size: 1.1rem;
+}
+
+/* App shell: only one area scrolls, without bounce, so the end is always the end */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(60rem 36rem at 90% -10%, rgba(180, 110, 20, 0.28), transparent 70%),
+    radial-gradient(50rem 36rem at -10% 110%, rgba(40, 80, 160, 0.22), transparent 70%),
+    #0b0b0e;
+  font-family: Manrope, system-ui, sans-serif;
+}
+.font-display {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+.app-shell {
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.app-header {
+  min-height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+.app-scroll {
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+}
+.home-hero {
+  background:
+    linear-gradient(100deg, rgba(11, 11, 14, 0.92) 30%, rgba(11, 11, 14, 0.35)),
+    conic-gradient(#8a6a48 90deg, #d9c9a3 0 180deg, #8a6a48 0 270deg, #d9c9a3 0) 100% 0 / 7rem 7rem;
+}
+.mini-board piece {
+  filter: none;
+  will-change: auto;
 }
