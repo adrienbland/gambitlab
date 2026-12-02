@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -79,7 +80,10 @@ export function registerSiteRoutes(
     }
   };
   const html = (reply: FastifyReply, title: string, body: string) =>
-    reply.type("text/html; charset=utf-8").send(layout(title, body));
+    reply
+      .type("text/html; charset=utf-8")
+      .header("Cache-Control", "no-cache")
+      .send(versioned(layout(title, body)));
 
   app.get("/updates/latest.json", async (_request, reply) => {
     const manifest = readManifest();
@@ -101,6 +105,20 @@ export function registerSiteRoutes(
       .send(fs.createReadStream(file));
   });
 
+  // One version for all the assets: any change gives every URL a new name
+  const hash = createHash("sha256");
+  for (const f of fs.readdirSync(siteDir, { recursive: true }).map(String).sort()) {
+    const full = path.join(siteDir, f);
+    if (fs.statSync(full).isFile()) hash.update(f).update(fs.readFileSync(full));
+  }
+  const assetVersion = hash.digest("hex").slice(0, 12);
+  const versioned = (text: string) =>
+    text.replace(/((?:\/site\/|\.\/)[a-z0-9/-]+\.(?:css|js|png|webp|woff2))(?=["')])/g, `$1?v=${assetVersion}`);
+  const readAsset = (name: string): Buffer | string =>
+    /\.(css|js)$/.test(name)
+      ? versioned(fs.readFileSync(path.join(siteDir, name), "utf8"))
+      : fs.readFileSync(path.join(siteDir, name));
+
   const ASSET_TYPES: Record<string, string> = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -117,8 +135,12 @@ export function registerSiteRoutes(
     }
     return reply
       .type(type)
-      .header("Cache-Control", "public, max-age=3600")
-      .send(fs.readFileSync(path.join(siteDir, name)));
+      // A page must never run with the style or script of another version
+      .header(
+        "Cache-Control",
+        (request.query as { v?: string }).v === assetVersion ? "public, max-age=31536000, immutable" : "no-cache",
+      )
+      .send(readAsset(name));
   });
 
   app.get("/", async (_request, reply) => {
