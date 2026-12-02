@@ -11,8 +11,9 @@
     "dev:server": "pnpm --filter @gambitlab/server dev",
     "dev:web": "pnpm --filter @gambitlab/desktop dev:web",
     "dev:desktop": "pnpm --filter @gambitlab/desktop tauri dev",
-    "build": "pnpm -r --filter ./packages/* build && pnpm --filter @gambitlab/server build && pnpm --filter @gambitlab/desktop build",
-    "typecheck": "pnpm -r typecheck",
+    "build:packages": "pnpm --filter \"./packages/*\" build",
+    "build": "pnpm --filter \"./packages/*\" build && pnpm --filter @gambitlab/server build && pnpm --filter @gambitlab/desktop build",
+    "typecheck": "pnpm --filter \"./packages/*\" build && pnpm -r typecheck",
     "test": "pnpm -r test"
   },
   "devDependencies": {
