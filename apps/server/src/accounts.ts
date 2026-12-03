@@ -27,13 +27,22 @@ interface ProviderConfig {
   identify: (code: string, redirectUri: string, cfg: ProviderConfig) => Promise<{ subject: string; login: string }>;
 }
 
+/**
+ * OAuth keys of this server. A provider only accepts its registered return address, so the test
+ * server (another address) has its own apps: TEST_GITHUB_CLIENT_ID... Without them, no sign-in
+ * button on the test server, rather than the provider's error page.
+ */
+const env = (name: string) => process.env[process.env.SITE_ENV === "test" ? `TEST_${name}` : name];
+
 const providers = (): Partial<Record<Provider, ProviderConfig>> => {
   const out: Partial<Record<Provider, ProviderConfig>> = {};
-  if (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET) {
+  const githubId = env("GITHUB_CLIENT_ID");
+  const githubSecret = env("GITHUB_CLIENT_SECRET");
+  if (githubId && githubSecret) {
     out.github = {
       label: "GitHub",
-      clientId: process.env.GITHUB_CLIENT_ID,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET,
+      clientId: githubId,
+      clientSecret: githubSecret,
       authorizeUrl: "https://github.com/login/oauth/authorize",
       scope: "read:user",
       identify: async (code, redirectUri, cfg) => {
@@ -53,11 +62,11 @@ const providers = (): Partial<Record<Provider, ProviderConfig>> => {
       },
     };
   }
-  if (process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) {
+  if (env("DISCORD_CLIENT_ID") && env("DISCORD_CLIENT_SECRET")) {
     out.discord = {
       label: "Discord",
-      clientId: process.env.DISCORD_CLIENT_ID,
-      clientSecret: process.env.DISCORD_CLIENT_SECRET,
+      clientId: env("DISCORD_CLIENT_ID")!,
+      clientSecret: env("DISCORD_CLIENT_SECRET")!,
       authorizeUrl: "https://discord.com/oauth2/authorize",
       scope: "identify",
       identify: async (code, redirectUri, cfg) => {
@@ -69,11 +78,11 @@ const providers = (): Partial<Record<Provider, ProviderConfig>> => {
       },
     };
   }
-  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  if (env("GOOGLE_CLIENT_ID") && env("GOOGLE_CLIENT_SECRET")) {
     out.google = {
       label: "Google",
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      clientId: env("GOOGLE_CLIENT_ID")!,
+      clientSecret: env("GOOGLE_CLIENT_SECRET")!,
       authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
       scope: "openid profile",
       identify: async (code, redirectUri, cfg) => {
