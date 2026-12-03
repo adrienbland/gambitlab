@@ -11,6 +11,7 @@ import type {
 import { classifyWinPercentDrop, cpToWinPercent, GameTree, uciSequenceToSan } from "./index.js";
 import { detectOpening, pickStyleBookSan } from "./openings.js";
 import {
+  gameAccuracy,
   buildFrenchMoveComment,
   computeMoveAccuracy,
   describeMove,
@@ -188,7 +189,8 @@ export async function runFullGameReview(
   }> = [];
 
   for (const fen of fens) {
-    const res = await analyze(fen, 8, 1);
+    // Depth 8 missed too many mistakes; 12 stays quick (time capped by the server)
+    const res = await analyze(fen, 12, 1);
     const top = res.lines[0];
     evals.push({
       evalCpWhite: top?.evalCpWhite ?? 0,
@@ -199,8 +201,9 @@ export async function runFullGameReview(
   }
 
   const plies: ReviewedPly[] = [];
-  const whiteAccs: number[] = [];
-  const blackAccs: number[] = [];
+  const accs: number[] = [];
+  const movers: ("white" | "black")[] = [];
+  const winsWhite: number[] = [cpToWinPercent(evals[0]?.evalCpWhite ?? 0)];
   const whiteSum = emptySummary();
   const blackSum = emptySummary();
 
@@ -232,8 +235,9 @@ export async function runFullGameReview(
 
     const accuracy = playedEngineBest ? 100 : computeMoveAccuracy(winBeforeMover, winAfterMover);
     const targetSum = mover === "white" ? whiteSum : blackSum;
-    if (mover === "white") whiteAccs.push(accuracy);
-    else blackAccs.push(accuracy);
+    accs.push(accuracy);
+    movers.push(mover);
+    winsWhite.push(winAfterWhite);
 
     if (classification === "best" || classification === "great" || classification === "brilliant") {
       targetSum.best++;
@@ -280,11 +284,9 @@ export async function runFullGameReview(
     });
   }
 
-  const avg = (arr: number[]) =>
-    arr.length === 0 ? 100 : Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10;
-
-  whiteSum.accuracy = avg(whiteAccs);
-  blackSum.accuracy = avg(blackAccs);
+  const total = gameAccuracy(winsWhite, accs, movers);
+  whiteSum.accuracy = total.white;
+  blackSum.accuracy = total.black;
 
   return {
     headers,

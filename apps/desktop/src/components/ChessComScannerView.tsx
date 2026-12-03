@@ -1,6 +1,7 @@
+import { MiniBoard } from "./MiniBoard";
+import type { BoardTheme } from "./Board2D";
 import { useState } from "react";
 import {
-  AlertTriangle,
   Award,
   Clock,
   Radar,
@@ -26,13 +27,17 @@ export interface ChessComScannerViewProps {
   initialUsername?: string;
   onOpenGameReview: (pgn: string) => void;
   onPracticeBlunder: (puzzle: CriticalBlunderPuzzle) => void;
+  boardTheme: BoardTheme;
 }
+
+const PHASE = { opening: "Ouverture", middlegame: "Milieu de partie", endgame: "Finale" } as const;
 
 export function ChessComScannerView({
   serverUrl,
   initialUsername = "",
   onOpenGameReview,
   onPracticeBlunder,
+  boardTheme,
 }: ChessComScannerViewProps) {
   const [username, setUsername] = useState(initialUsername);
   const [scanCount, setScanCount] = useState<number>(20);
@@ -311,34 +316,53 @@ export function ChessComScannerView({
 
           {/* Replay Your Own Blunders */}
           {scanReport.criticalBlunders.length > 0 && (
-            <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-5 space-y-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-400" /> Entraînement Ciblé : Rejoue tes
-                propres erreurs critiques
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-5 space-y-4">
+              <div>
+                <h3 className="font-display text-2xl text-white flex items-center gap-2">
+                  <Swords className="w-5 h-5 text-amber-400" /> Rejoue tes erreurs
+                </h3>
+                <p className="text-sm text-zinc-400">
+                  Les positions où la partie a basculé. Trouve le bon coup, la solution reste cachée.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {scanReport.criticalBlunders.map((b, idx) => (
-                  <div
+                  <article
                     key={idx}
-                    className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col justify-between gap-3"
+                    className="rounded-2xl bg-zinc-950 border border-zinc-800 hover:border-amber-500/50 transition overflow-hidden flex flex-col"
                   >
-                    <div className="space-y-1 text-xs">
-                      <div className="text-zinc-400 truncate">{b.gameLabel}</div>
-                      <div className="font-semibold text-red-300">
-                        Coup {b.moveNumber} : {b.playedSan}?? (-{b.evalDropPawns} pions)
-                      </div>
-                      <div className="text-[11px] text-emerald-300">
-                        Meilleur coup Stockfish : <strong>{describeMove(b.fenBefore, b.bestUci)}</strong>
-                      </div>
-                    </div>
                     <button
                       type="button"
+                      title="S'entraîner sur cette position"
                       onClick={() => onPracticeBlunder(b)}
-                      className="w-full py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-zinc-950 border border-amber-500/40 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                      className="block w-full"
                     >
-                      <Swords className="w-3.5 h-3.5" /> S'entraîner sur cette position
+                      <MiniBoard fen={b.fenBefore} theme={boardTheme} flipped={b.playerColor === "black"} />
                     </button>
-                  </div>
+                    <div className="p-3.5 space-y-2 flex-1 flex flex-col">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300">{PHASE[b.phase]}</span>
+                        <span className="text-zinc-500">Coup {b.moveNumber}</span>
+                        <span className="ml-auto font-bold text-red-300">−{b.evalDropPawns.toFixed(1).replace(".", ",")}</span>
+                      </div>
+                      <p className="text-sm text-zinc-200">
+                        Tu as joué <strong className="text-red-300">{b.playedSan}</strong>, avec les{" "}
+                        {b.playerColor === "white" ? "Blancs" : "Noirs"}.
+                      </p>
+                      <p className="text-xs text-zinc-500 truncate">{b.gameLabel}</p>
+                      <details className="text-xs text-zinc-400">
+                        <summary className="cursor-pointer hover:text-zinc-200">Voir la solution</summary>
+                        <span className="text-emerald-300">{describeMove(b.fenBefore, b.bestUci)}</span>
+                      </details>
+                      <button
+                        type="button"
+                        onClick={() => onPracticeBlunder(b)}
+                        className="mt-auto w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Swords className="w-4 h-4" /> S'entraîner
+                      </button>
+                    </div>
+                  </article>
                 ))}
               </div>
             </div>
@@ -350,8 +374,7 @@ export function ChessComScannerView({
       {profile && profile.recentGames.length > 0 && (
         <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-5 space-y-3">
           <h3 className="text-sm font-bold text-white">
-            Dernières Parties de {profile.username} (Clique pour lancer le Bilan Game Review sans
-            copier-coller)
+            Dernières parties de {profile.username}
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {profile.recentGames.slice(0, 12).map((g) => (
@@ -382,9 +405,9 @@ export function ChessComScannerView({
                 <button
                   type="button"
                   onClick={() => onOpenGameReview(g.pgn)}
-                  className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold text-xs shrink-0 transition"
+                  className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 border border-zinc-700 text-zinc-100 font-semibold text-xs shrink-0 transition"
                 >
-                  Game Review
+                  Voir le bilan
                 </button>
               </div>
             ))}

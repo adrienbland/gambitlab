@@ -71,11 +71,15 @@ export async function fetchBotMove(
 ): Promise<BotMoveResponse> {
   return localFirst(() => chooseBotMove(localAnalyze, { fen, movesSan, bot }), async () => {
     const base = serverUrl.replace(/\/$/, "");
-    const res = await apiFetch(`${base}/api/engine/bot-move`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen, movesSan, bot }),
-    });
+    const ask = () =>
+      apiFetch(`${base}/api/engine/bot-move`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fen, movesSan, bot }),
+      });
+    let res = await ask();
+    // The server restarts a stuck engine: one more try usually works
+    if (res.status >= 500) res = await ask();
     if (!res.ok) {
       throw new Error(`Erreur calcul Bot (${res.status})`);
     }

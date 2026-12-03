@@ -6,7 +6,8 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, Url};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-const UPDATES: &str = "https://gambitlab.fr/updates";
+/// Tried in order: the domain, the old address, then the player's own server (Tailscale).
+const UPDATES: [&str; 2] = ["https://gambitlab.fr", "https://gambitlab.duckdns.org"];
 
 #[derive(Default)]
 struct EngineState(Mutex<Option<engine::Engine>>);
@@ -89,13 +90,25 @@ async fn update_check(
     app: AppHandle,
     pending: State<'_, PendingUpdate>,
     beta: bool,
+    server: Option<String>,
 ) -> Result<Option<UpdateInfo>, String> {
-    let path = if beta { "beta/latest.json" } else { "latest.json" };
-    let url = Url::parse(&format!("{UPDATES}/{path}")).map_err(|e| e.to_string())?;
+    let path = if beta { "updates/beta/latest.json" } else { "updates/latest.json" };
+    let mut bases: Vec<String> = UPDATES.iter().map(|b| b.to_string()).collect();
+    if let Some(s) = server.map(|s| s.trim_end_matches('/').to_string()) {
+        if !s.is_empty() && !bases.contains(&s) {
+            bases.push(s);
+        }
+    }
+    let urls = bases
+        .iter()
+        .filter_map(|b| Url::parse(&format!("{b}/{path}")).ok())
+        .collect::<Vec<_>>();
     let update = app
         .updater_builder()
-        .endpoints(vec![url])
+        .endpoints(urls)
         .map_err(|e| e.to_string())?
+        // A blocked address must not hold up the next one
+        .timeout(std::time::Duration::from_secs(15))
         .version_comparator(|current, release| release.version != current)
         .build()
         .map_err(|e| e.to_string())?
@@ -145,10 +158,44 @@ async fn update_install(
     app.restart()
 }
 
+/// The configured size can be taller than a laptop screen (scaled 125-150 %): shrink to the
+/// work area (without the taskbar) and center. Computed from the screen only: the size of a
+/// window not shown yet is not reliable on every system.
+fn fit_to_screen(window: &tauri::WebviewWindow) {
+    let monitor = match window.current_monitor() {
+        Ok(Some(m)) => Some(m),
+        _ => window.primary_monitor().ok().flatten(),
+    };
+    let Some(monitor) = monitor else { return };
+    let scale = monitor.scale_factor();
+    let area = monitor.work_area();
+    // Some desktops report no work area: the whole screen then
+    let (aw, ah) = if area.size.width > 0 && area.size.height > 0 {
+        (area.size.width as f64, area.size.height as f64)
+    } else {
+        (monitor.size().width as f64, monitor.size().height as f64)
+    };
+    let (ax, ay) = (area.position.x as f64, area.position.y as f64);
+    // Logical pixels; room left for the title bar and borders
+    let w = 1400f64.min(aw / scale * 0.96).max(640.0);
+    let h = 880f64.min(ah / scale * 0.92 - 32.0).max(480.0);
+    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    let x = ax / scale + ((aw / scale - w) / 2.0).max(0.0);
+    let y = ay / scale + ((ah / scale - h - 32.0) / 2.0).max(0.0);
+    let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                fit_to_screen(&window);
+                let _ = window.show();
+            }
+            Ok(())
+        })
         .manage(EngineState::default())
         .manage(StoreLock::default())
         .manage(PendingUpdate::default())

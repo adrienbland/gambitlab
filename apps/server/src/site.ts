@@ -36,7 +36,7 @@ function layout(title: string, body: string): string {
 <meta name="description" content="GambitLab, studio d'échecs gratuit pour Windows et Linux.">
 <link rel="icon" href="/site/icon.png"><link rel="stylesheet" href="/site/style.css"></head>
 <body><header class="top"><a class="brand" href="/"><img src="/site/icon.png" alt="" width="32" height="32">GambitLab</a>
-<nav><a href="/#telecharger">Télécharger</a><a href="/nouveautes">Nouveautés</a><a href="/aide">Aide</a></nav></header>
+<nav><a href="/nouveautes">Nouveautés</a><a href="/aide">Aide</a><a class="btn top-dl" href="/#telecharger" data-download-top>Télécharger</a></nav></header>
 <main>${body}</main>
 <footer><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a>
 <a href="/conditions">Conditions</a><a href="/contact">Contact</a><a href="/licences">Licences</a></footer></body></html>`;
@@ -87,14 +87,24 @@ export function registerSiteRoutes(
       .send(versioned(layout(test ? `TEST, ${title}` : title, test ? `<p class="ribbon">Environnement de test</p>${body}` : body)));
 
   // Production, and the versions being tested
+  // The test server only holds the versions being tested: same answer at both addresses
   for (const [prefix, dir] of [
     ["/updates", updatesDir],
-    ["/updates/beta", path.join(updatesDir, "beta")],
+    ["/updates/beta", test ? updatesDir : path.join(updatesDir, "beta")],
   ] as const) {
-    app.get(`${prefix}/latest.json`, async (_request, reply) => {
+    app.get(`${prefix}/latest.json`, async (request, reply) => {
       const manifest = readManifest(dir);
       if (!manifest) return reply.status(404).send({ error: "Aucune version publiée." });
-      return reply.header("Cache-Control", "no-cache").send(manifest);
+      // Downloads go through the address that answered (old domain, Tailscale...)
+      const proto = request.headers["x-forwarded-proto"] === "https" ? "https" : request.protocol;
+      const here = `${proto}://${request.host}`;
+      const local = (url: string) => url.replace(/^https?:\/\/[^/]+(?=\/updates\/)/, here);
+      const platforms = Object.fromEntries(
+        Object.entries(manifest.platforms).map(([k, p]) => [k, { ...p, url: local(p.url) }]),
+      );
+      return reply
+        .header("Cache-Control", "no-cache")
+        .send({ ...manifest, platforms, source: manifest.source && local(manifest.source) });
     });
 
     app.get<{ Params: { name: string } }>(`${prefix}/files/:name`, async (request, reply) => {
