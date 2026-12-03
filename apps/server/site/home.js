@@ -51,8 +51,13 @@ class Board {
   }
   move(uci) {
     const from = uci.slice(0, 2);
-    const to = uci.slice(2, 4);
+    let to = uci.slice(2, 4);
     const img = this.pieces.get(from);
+    // Castling may be written king onto its own rook (e1a1): the king goes to c1 or g1
+    const onRook = this.pieces.get(to);
+    if (img.dataset.piece.toLowerCase() === "k" && onRook && onRook.dataset.piece === (img.dataset.piece === "K" ? "R" : "r")) {
+      to = (at(to)[0] > at(from)[0] ? "g" : "c") + to[1];
+    }
     const taken = this.pieces.get(to);
     if (taken) {
       taken.classList.add("gone");

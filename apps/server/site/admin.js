@@ -1,6 +1,6 @@
 // Every value below can come from a stranger: text is only ever set with textContent.
 const $ = (id) => document.getElementById(id);
-const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", release: "Version", blocked: "Blocage", unblocked: "Déblocage", admin_login: "Connexion admin", admin_login_failed: "Échec admin" };
+const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", release: "Version", blocked: "Blocage", unblocked: "Déblocage", admin_login: "Connexion admin", admin_login_failed: "Échec admin", engine_failure: "Moteur bloqué", message_report: "Message signalé" };
 const STATUS = { waiting: "En attente", active: "En cours", finished: "Terminée" };
 const when = (t) => new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" });
 const hour = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -113,6 +113,27 @@ async function refreshReleases() {
   $("relProd").disabled =
     busy || !status.test || !status.releases[status.test] || (status.test === status.prod && status.published === status.test);
   $("relBack").disabled = busy || !status.previous;
+  // Why each greyed button is greyed: a disabled button otherwise does nothing, silently
+  const why = {
+    relBuild: !alive
+      ? "le programme de publication ne répond pas"
+      : status.job?.running
+        ? "une opération est en cours"
+        : !head
+          ? "version du code inconnue"
+          : !status.head.clean
+            ? "le code a des changements non commités : commite-les d'abord"
+            : status.releases[head]
+              ? `la ${head} est déjà construite : change le numéro de version pour en construire une nouvelle`
+              : "",
+    relTest: busy ? "" : !status.releases[head] ? `la ${head} n'est pas encore construite` : status.test === head ? `la ${head} est déjà en test` : "",
+    relProd: busy ? "" : !status.test ? "aucune version en test" : status.test === status.prod && status.published === status.test ? `la ${status.test} est déjà en production` : "",
+  };
+  const label = { relBuild: "Construire", relTest: "Mettre en test", relProd: "Passer en production" };
+  for (const [id, reason] of Object.entries(why)) $(id).title = $(id).disabled && reason ? reason : "";
+  const lines = Object.entries(why).filter(([id, r]) => $(id).disabled && r);
+  $("relWhy").hidden = !lines.length;
+  $("relWhy").replaceChildren(...lines.map(([id, r]) => el("li", `${label[id]} : ${r}.`)));
   const job = status?.job;
   $("relInfo").textContent = !alive
     ? "Le programme de publication ne répond pas sur le serveur."
@@ -236,7 +257,7 @@ async function refresh() {
         e.route ? `${e.method} ${e.route}` : e.detail,
         e.status ? `${e.status} (${e.ms} ms)` : "",
       ]);
-      if (e.kind === "rejected" || e.kind === "admin_login_failed" || e.status >= 400) tr.className = "bad";
+      if (e.kind === "rejected" || e.kind === "admin_login_failed" || e.kind === "engine_failure" || e.kind === "message_report" || e.status >= 400) tr.className = "bad";
       return tr;
     }),
     5,

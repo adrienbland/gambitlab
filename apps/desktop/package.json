@@ -1,6 +1,6 @@
 {
   "name": "@gambitlab/desktop",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "license": "GPL-3.0-or-later",
   "private": true,
   "type": "module",
@@ -17,6 +17,8 @@
     "@gambitlab/chess-core": "workspace:*",
     "@gambitlab/protocol": "workspace:*",
     "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-notification": "^2",
+    "@tauri-apps/plugin-opener": "^2",
     "chessground": "^9.1.1",
     "jsqr": "^1",
     "lucide-react": "^0.468.0",

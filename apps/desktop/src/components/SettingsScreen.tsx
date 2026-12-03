@@ -132,6 +132,7 @@ export function SettingsScreen({
                 <option value="en">Anglaise (Nf3, Bxc6)</option>
               </select>
             </Field>
+            <Toggle label="Flèche du coup joué en analyse" hint="Verte si le coup est bon, orange pour une imprécision, rouge pour une erreur" value={settings.moveArrows} onChange={(v) => update({ moveArrows: v })} />
             <Toggle label="Flèches quand le coach répond" hint="Coup conseillé, réponse probable et cases citées" value={settings.coachArrows} onChange={(v) => update({ coachArrows: v })} />
             <Toggle label="Flèche du meilleur coup pendant l'analyse libre" value={settings.showEngineArrows} onChange={(v) => update({ showEngineArrows: v })} />
           </>

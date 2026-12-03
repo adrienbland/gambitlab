@@ -21,7 +21,9 @@ export type BoardTheme = (typeof BOARD_THEMES)[number]["id"];
 export interface BoardArrowShape {
   orig: string;
   dest?: string;
-  brush: "green" | "yellow" | "red" | "blue";
+  brush: "green" | "yellow" | "red" | "blue" | "purple" | "paleGreen" | "paleRed" | "paleBlue";
+  /** Small text on the arrow, e.g. its order in a line */
+  label?: { text: string; fill?: string };
 }
 
 export interface Board2DProps {
@@ -40,11 +42,64 @@ export interface Board2DProps {
   autoQueen: boolean;
   /** Moves during the opponent's turn, played as soon as the position allows */
   premoves?: boolean;
+  /** Review: verdict of the move, drawn on its square like on Chess.com */
+  badge?: { square: string; kind: string };
   autoShapes?: BoardArrowShape[];
   onMove: (uci: string) => void;
 }
 
 const NO_SHAPES: BoardArrowShape[] = [];
+
+/** Chess.com style marks: colour and sign of each verdict */
+export const BADGES: Record<string, { sign: string; bg: string; label: string }> = {
+  brilliant: { sign: "!!", bg: "#1baca6", label: "Coup brillant" },
+  great: { sign: "!", bg: "#5c8bb0", label: "Très bon coup" },
+  best: { sign: "★", bg: "#81b64c", label: "Meilleur coup" },
+  good: { sign: "✓", bg: "#95b776", label: "Bon coup" },
+  inaccuracy: { sign: "?!", bg: "#f7c631", label: "Imprécision" },
+  mistake: { sign: "?", bg: "#ffa459", label: "Erreur" },
+  blunder: { sign: "??", bg: "#fa412d", label: "Grosse erreur" },
+  missed_win: { sign: "✕", bg: "#dbac16", label: "Gain manqué" },
+};
+
+/** The same mark, inline: in the review comment. */
+export function BadgeIcon({ kind, size = "w-6 h-6 text-xs" }: { kind: string; size?: string }) {
+  const b = BADGES[kind];
+  if (!b) return null;
+  return (
+    <span aria-hidden="true" className={`inline-flex items-center justify-center rounded-full font-black text-white shrink-0 ${size}`} style={{ background: b.bg }}>
+      {b.sign}
+    </span>
+  );
+}
+
+/** Round mark on the top right corner of the square the move went to. */
+function MoveBadge({ square, kind, orientation }: { square: string; kind: string; orientation: "white" | "black" }) {
+  const b = BADGES[kind];
+  if (!b || !/^[a-h][1-8]$/.test(square)) return null;
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]) - 1;
+  const col = orientation === "white" ? file : 7 - file;
+  const row = orientation === "white" ? 7 - rank : rank;
+  return (
+    <span
+      role="img"
+      aria-label={b.label}
+      title={b.label}
+      className="move-badge absolute z-20 pointer-events-none flex items-center justify-center rounded-full font-black text-white"
+      style={{
+        // Its centre on the square's top right corner, kept inside the board on the edges
+        left: `clamp(0%, calc(${(col + 1) * 12.5}% - 3.4%), calc(100% - 6.4%))`,
+        top: `clamp(0%, calc(${row * 12.5}% - 2.6%), calc(100% - 6.4%))`,
+        width: "6.4%",
+        height: "6.4%",
+        background: b.bg,
+      }}
+    >
+      {b.sign}
+    </span>
+  );
+}
 const MAX_QUEUE = 10;
 type Premove = { orig: Key; dest: Key };
 
@@ -72,6 +127,7 @@ export const Board2D = memo(function Board2D({
   animationMs,
   autoQueen,
   premoves = false,
+  badge,
   autoShapes = NO_SHAPES,
   onMove,
 }: Board2DProps) {
@@ -303,7 +359,14 @@ export const Board2D = memo(function Board2D({
       style={{ "--sq-light": colors.light, "--sq-dark": colors.dark } as CSSProperties}
       onDragStart={(e) => e.preventDefault()}
       // Chessground caches its bounds; layout shifts (bot bubble, banners) make them stale.
-      onMouseDownCapture={() => cgRef.current?.state.dom.bounds.clear()}
+      onMouseDownCapture={(e) => {
+        cgRef.current?.state.dom.bounds.clear();
+        // Middle click (wheel) wipes the arrows and circles drawn by hand, without scrolling
+        if (e.button === 1) {
+          e.preventDefault();
+          cgRef.current?.setShapes([]);
+        }
+      }}
       onContextMenu={(e) => {
         // Right click empties the waiting moves, as on Lichess
         if (!queueRef.current.length || !cgRef.current) return;
@@ -316,6 +379,7 @@ export const Board2D = memo(function Board2D({
         ref={containerRef}
         className="board-size rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/15"
       />
+      {badge && <MoveBadge {...badge} orientation={orientation} />}
       {queued > 0 && (
         <button
           type="button"

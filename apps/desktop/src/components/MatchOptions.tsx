@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { GameTree } from "@gambitlab/chess-core";
+import { PenLine } from "lucide-react";
+import type { BoardTheme } from "./Board2D";
+import { CHESS960 } from "./modePresets";
+import { PositionEditor } from "./PositionEditor";
 import { INPUT, SideDot } from "./ui";
 
 const PRESETS: Array<[string, number, number]> = [
@@ -16,7 +20,7 @@ export const clockLabel = (minutes: number, increment: number) =>
 
 /** Empty or the usual position counts as valid. */
 export function isValidFen(fen: string): boolean {
-  if (!fen.trim()) return true;
+  if (!fen.trim() || fen.trim() === CHESS960) return true;
   try {
     return !new GameTree(fen.trim()).getStatus().isGameOver;
   } catch {
@@ -52,12 +56,16 @@ export function MatchOptions({
   value,
   onChange,
   extra,
+  boardTheme = "emerald",
 }: {
   value: MatchOptionsValue;
   onChange: (patch: Partial<MatchOptionsValue>) => void;
   extra?: ReactNode;
+  boardTheme?: BoardTheme;
 }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const position = !value.fen.trim() ? "normal" : value.fen.trim() === CHESS960 ? "960" : "custom";
   const isPreset = value.minutes === 0 || PRESETS.some(([, m, i]) => m === value.minutes && i === value.increment);
   return (
     <div className="space-y-3">
@@ -138,13 +146,43 @@ export function MatchOptions({
               />
             </label>
           </div>
+          <div className="space-y-2">
+            <span className="text-sm text-zinc-300">Position de départ</span>
+            <div className="flex flex-wrap gap-1.5">
+              <Chip active={position === "normal"} onClick={() => onChange({ fen: "" })}>
+                Normale
+              </Chip>
+              <Chip active={position === "960"} onClick={() => onChange({ fen: CHESS960 })}>
+                Chess960
+              </Chip>
+              <Chip active={position === "custom"} onClick={() => setEditing(true)}>
+                <span className="inline-flex items-center gap-1.5">
+                  <PenLine className="w-3.5 h-3.5" /> {position === "custom" ? "Modifier la position" : "Créer sur l'échiquier"}
+                </span>
+              </Chip>
+            </div>
+            {position === "960" && (
+              <span className="block text-xs text-zinc-500">Une nouvelle position tirée au hasard à chaque partie, sans roque.</span>
+            )}
+          </div>
+          {editing && (
+            <PositionEditor
+              fen={position === "custom" ? value.fen : ""}
+              theme={boardTheme}
+              onApply={(fen) => {
+                onChange({ fen });
+                setEditing(false);
+              }}
+              onClose={() => setEditing(false)}
+            />
+          )}
           <label className="block text-sm text-zinc-300 space-y-1">
-            <span className="block">Position de départ (FEN, vide = normale)</span>
+            <span className="block text-xs text-zinc-500">Ou colle un FEN</span>
             <input
               className={`${INPUT} font-mono text-xs`}
               maxLength={100}
               placeholder="Position normale"
-              value={value.fen}
+              value={position === "960" ? "" : value.fen}
               onChange={(e) => onChange({ fen: e.target.value })}
             />
             {!isValidFen(value.fen) && <span className="block text-red-300">Position invalide.</span>}

@@ -72,6 +72,8 @@ La clé de signature (`~/.tauri/gambitlab.key`) ne va jamais sur GitHub : **la p
 
 ## Licence
 
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org) (mise en place en cours). Politique : [gambitlab.fr/signature-du-code](https://gambitlab.fr/signature-du-code).
+
 GambitLab est distribué sous [GPL-3.0-or-later](LICENSE). Chaque version publiée est accompagnée de son code source (`--with-source`).
 
 ### Composants tiers

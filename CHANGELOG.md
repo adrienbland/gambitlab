@@ -2,6 +2,58 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.7] - 2026-12-03
+
+### Nouveau
+- Moteur : les 3 meilleurs coups pour chaque camp (ceux du camp qui joue, et les menaces de l'autre). « Voir la suite en flèches » dessine la suite numérotée sur l'échiquier, et tu peux la jouer d'un clic.
+- Messages d'amis : une petite fenêtre dans l'app, et le nombre de messages non lus sur la fenêtre et la barre des tâches.
+- Modes perso : chaque mode se joue contre le bot ou avec un ami, quel que soit l'endroit où il a été créé.
+- Ton avatar et celui de ton adversaire sur l'échiquier d'analyse et dans le résumé.
+- Niveau joué aussi dans le bilan de l'analyse. Les cartes d'erreur parlent en phrases et en chances de gagner.
+- « Retour » depuis une analyse ramène à l'onglet Analyser, qui propose de reprendre la partie en cours.
+- Résumé de partie : « Niveau joué » estimé (comparé à ton Elo Chess.com s'il est lié) à la place du gros pourcentage de précision, et « Tes meilleurs moments » : tes meilleurs coups et pourquoi.
+- Les cartes d'erreur ne montrent plus la réponse d'office : « Voir la réponse » quand tu veux. Les phases de jeu sont colorées selon ta précision.
+- Analyse : la flèche du coup joué prend la couleur de son verdict. Tu peux jouer les coups des deux camps : un bandeau « Variante » te juge en direct et « Revenir à la partie » te ramène.
+- Panneau Moteur expliqué : meilleur coup et choix suivants, chances de gagner, suite probable. Survole un coup pour voir sa flèche, clique pour le jouer.
+- Onglet Analyser : une page d'accueil pour choisir une partie, un PGN ou le plateau libre, et un bouton « Changer de partie ».
+- Le coach dessine des flèches pendant les exercices aussi.
+- Mes parties et accueil : avatar de l'adversaire, contour vert/rouge selon le résultat, niveau joué des parties analysées, parties Chess.com comptées dans la bannière.
+- Jouer contre les bots et créer une salle demandent maintenant un compte (gratuit, sans mot de passe). Sans compte, tu peux toujours rejoindre la salle d'un ami avec son code et analyser tes parties. Si tu essaies sans être connecté, une fenêtre te propose de te connecter, puis ta partie démarre.
+- Idées de modes, sous les cartes de jeu : 14 variantes prêtes à jouer contre le bot ou avec un ami (Chess960, Révolte paysanne, Guerre des pions, Charge de cavalerie, Armée de fous, Duel de dames, parties à avantage, Bullet, Sans filet...), à garder dans Mes modes en un clic.
+- Chess960 : une nouvelle position tirée au hasard à chaque partie.
+- Compte GambitLab facultatif : connexion avec GitHub, sans mot de passe, depuis ton profil. Une fenêtre le propose à l'arrivée (« Plus tard » ou « Ne plus me le proposer »). Sur le site, la connexion ramène directement dans le jeu. Déconnexion de tous tes appareils, export et suppression du compte en un clic. Les amis, la présence en ligne et les invitations arrivent ensuite.
+- Amis : ajoute un ami avec son code ami, vois qui est en ligne ou en partie, discute avec lui et invite-le à une partie en un clic (bouton Amis en haut). Blocage et signalement des messages.
+- Compte : lie Discord ou Google à ton compte en plus de GitHub, pour ne jamais perdre l'accès.
+- Éditeur de position : place, déplace et enlève les pièces sur un échiquier au lieu d'écrire un FEN.
+- En tapant le code d'une salle, ses règles s'affichent avant de la rejoindre : mode, cadence, position, joueurs, place libre.
+- Site : page « Signature du code » (installeur Windows signé avec SignPath Foundation, mise en place en cours).
+- Historique Chess.com : les 50 dernières parties sont toujours récupérées, même si tu joues peu (jusqu'à 2 ans en arrière).
+
+### Amélioré
+- Diagnostic refait de A à Z : résultats et précision partie par partie, par phase, avec les Blancs et les Noirs, par cadence, tes ouvertures (score et évaluation après 10 coups), parties gagnantes non gagnées, pendule, et 3 priorités tirées de ces chiffres. Plus profond, sans texte inventé. Ton compte Chess.com lié est analysé sans retaper ton pseudo, et le dernier diagnostic reste affiché.
+- Bilan de partie : le commentaire de chaque coup prend la couleur et la marque de son verdict.
+- « Rejoue tes erreurs » devient un vrai exercice : Stockfish vérifie ton coup et l'explique (évaluation, réponse de l'adversaire, flèches), deux niveaux d'indice, la solution avec la suite prévue, réessayer et passer à l'exercice suivant.
+- Clic molette sur l'échiquier : efface les flèches et cercles dessinés à la main.
+- Résumé de partie : un clic sur une ancienne partie (accueil ou Mes parties) ouvre son résumé, avec ta précision face à ton adversaire, ce qu'il faut en retenir, le fil de la partie et ses moments clés, tes phases de jeu, et tes erreurs à rejouer.
+- Exercices : ton coup de la partie s'affiche dès le départ (flèche et marque sur l'échiquier), et chaque coup (le tien, ton essai, le meilleur, la réponse adverse) a sa ligne colorée avec sa marque et son évaluation chiffrée. La suite prévue par Stockfish se rejoue sur l'échiquier, coup par coup. Le coach est à côté pour poser tes questions sur la position.
+- Résumé de partie en clair (« le pion g2 avance en g3 », « au 6e coup ») et erreurs à retravailler en images : mini-échiquier avec ton coup en rouge et le bon en vert, ce qui s'est passé (prise manquée, pièce laissée en prise, mat manqué...) et tes chances avant et après.
+- Une partie déjà analysée se rouvre instantanément, même après avoir redémarré l'ordinateur.
+- Site : bouton compte en haut à droite et page « Mon compte » pour se connecter ou créer son compte depuis le site, sans passer par le jeu. Une fois connecté, ton initiale s'affiche, et tu es aussi connecté dans la version web du jeu.
+- Mes parties refait : bilan en un coup d'œil, filtres par mode et résultat, parties rangées par période, cartes avec la position finale.
+- L'accueil, Mes parties et le Diagnostic gardent leur position quand tu reviens en arrière.
+- Notifications du système pour les messages, invitations et demandes d'amis quand l'app est en arrière-plan.
+- Bilan de partie : chaque coup porte sa marque sur l'échiquier, comme sur Chess.com (★ meilleur coup, ✓ bon coup, ?! imprécision, ? erreur, ?? grosse erreur, !! coup brillant).
+
+### Corrigé
+- Les pièces prises affichées à côté des joueurs tiennent compte de la position de départ (variantes, parties à avantage).
+- Site : le grand roque de la partie de Morphy envoyait le roi tout à gauche.
+- Version web : le logo en haut à gauche ramène au site gambitlab.fr.
+- Une partie Chess.com supprimée ne revient plus à la synchro suivante.
+- Sur téléphone, la liste des parties ne coupe plus les noms des joueurs.
+- Diagnostic : choisir 10 parties en analysait 20.
+- Revenir en arrière sur un résumé de partie le laissait charger à l'infini.
+- Diagnostic : une partie de variante Chess.com (par exemple 7 cavaliers au départ) bloquait Stockfish et faisait échouer tout le diagnostic avec « Timeout UCI ». Les variantes sont écartées, et une position que Stockfish ne sait pas lire est refusée tout de suite avec un message clair.
+
 ## [0.7.6] - 2026-12-03
 
 ### Nouveau

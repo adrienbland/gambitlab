@@ -219,6 +219,8 @@ export interface ChessComGameSummary {
   playerColor: "white" | "black";
   timeClass: string;
   endTime: number;
+  /** How it ended, from the player's side: "checkmated", "timeout", "resigned", "agreed"... or the opponent's when the player won */
+  endReason?: string;
   pgn: string;
 }
 
@@ -259,32 +261,102 @@ export interface CriticalBlunderPuzzle {
   bestUci: string;
   evalDropPawns: number;
   phase: "opening" | "middlegame" | "endgame";
+  /** Since 0.7.7: the move played, and the player's chances of winning before and after it (%) */
+  playedUci?: string;
+  winBefore?: number;
+  winAfter?: number;
+}
+
+/** Score of a subset of games: 1 per win, 0.5 per draw, as a percentage. */
+export interface ScanSplit {
+  games: number;
+  scorePct: number;
+  accuracy: number;
+}
+
+/** One analysed game, from the player's side. */
+export interface ScanGame {
+  id: string;
+  url: string;
+  endTime: number;
+  timeClass: string;
+  color: "white" | "black";
+  opponent: string;
+  opponentRating: number;
+  rating: number;
+  result: "win" | "draw" | "loss";
+  endReason: string;
+  opening: string;
+  accuracy: number;
+  counts: { best: number; good: number; inaccuracy: number; mistake: number; blunder: number };
+  /** Player's evaluation after move 10, in centipawns (null for short games) */
+  evalAfterOpeningCp: number | null;
+  /** Had a winning position (85 % chances or more) and did not win */
+  missedWin: boolean;
+  /** Was lost (15 % or less) and won */
+  comeback: boolean;
+  pgn: string;
+}
+
+export interface ScanPhase {
+  /** Player moves in this phase */
+  moves: number;
+  accuracy: number;
+  mistakesPerGame: number;
+  blundersPerGame: number;
+}
+
+export interface ScanOpening {
+  name: string;
+  eco: string;
+  color: "white" | "black";
+  games: number;
+  scorePct: number;
+  /** Average evaluation after move 10, player's side, in centipawns */
+  avgEvalCp: number;
+}
+
+export interface ScanPriority {
+  title: string;
+  detail: string;
+  /** Section of the report that shows the numbers */
+  section: "phases" | "openings" | "conversion" | "time" | "colors" | "training";
 }
 
 export interface BatchScanResponse {
+  version: 2;
   username: string;
+  analyzedAt: number;
   gamesAnalyzed: number;
-  overallWinRatePct: number;
-  overallAccuracy: number;
-  phaseAccuracy: {
-    opening: number;
-    middlegame: number;
-    endgame: number;
+  /** Too short, or with a position Stockfish cannot read */
+  gamesSkipped: number;
+  summary: {
+    wins: number;
+    draws: number;
+    losses: number;
+    scorePct: number;
+    accuracy: number;
+    mistakesPerGame: number;
+    blundersPerGame: number;
   };
-  phaseBlunders: {
-    opening: number;
-    middlegame: number;
-    endgame: number;
-  };
-  timeManagement: {
-    impulsiveBlunders: number;
+  byColor: { white: ScanSplit; black: ScanSplit };
+  byTimeClass: Record<string, ScanSplit>;
+  phases: { opening: ScanPhase; middlegame: ScanPhase; endgame: ScanPhase };
+  openings: ScanOpening[];
+  time: {
+    /** Losses where the clock ran out */
+    timeLosses: number;
+    /** Blunders with less than 20 s on the clock */
     timeTroubleBlunders: number;
+    /** Blunders played in under 3 s with more than a minute left */
+    fastBlunders: number;
+    /** Games that had clock data */
+    gamesWithClock: number;
   };
-  bestOpenings: OpeningDiagnosticStat[];
-  weakestOpenings: OpeningDiagnosticStat[];
-  trainingPriorities: string[];
-  coachSynthesis?: string;
+  conversion: { missedWins: number; comebacks: number };
+  priorities: ScanPriority[];
   criticalBlunders: CriticalBlunderPuzzle[];
+  games: ScanGame[];
 }
 
 // ============================================================================
@@ -368,6 +440,8 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     startFen: z.string().max(100).optional(),
     /** Name of the player's saved mode, shown to the opponent */
     modeName: z.string().trim().min(1).max(40).optional(),
+    /** Session token: creating a room needs an account (joining does not) */
+    authToken: z.string().max(200).optional(),
     incrementSeconds: z.number().int().min(0).max(60).default(2),
     preferredColor: z.enum(["white", "black", "random"]).default("random"),
   }),
@@ -407,6 +481,19 @@ export type GameOverReason =
   | "insufficient"
   | "repetition"
   | "fifty_moves";
+
+/** What a room offers, shown before joining it. */
+export interface RoomPreview {
+  roomCode: string;
+  modeName?: string;
+  initialSeconds: number;
+  incrementSeconds: number;
+  customStart: boolean;
+  status: "waiting" | "active" | "finished";
+  players: { white: string | null; black: string | null };
+  /** False when both seats are taken: joining makes you a spectator */
+  seatFree: boolean;
+}
 
 export interface RoomStatePayload {
   type: "room_state";

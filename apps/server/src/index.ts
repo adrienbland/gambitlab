@@ -31,12 +31,15 @@ import {
   type GameOverReason,
   type GameReviewResponse,
   type PlayerProfile,
+  type RoomPreview,
   type RoomStatePayload,
   type ServerHealthStatus,
   type ServerWsEvent,
   isOlderVersion,
   UPDATE_REQUIRED_TEXT,
 } from "@gambitlab/protocol";
+import { registerAccountRoutes } from "./accounts.js";
+import { registerSocialRoutes } from "./social.js";
 import { registerAdminRoutes } from "./admin.js";
 import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
@@ -44,7 +47,7 @@ import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
-import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
+import { resolveDefaultStockfishPath, StockfishPool, UnsupportedPositionError } from "./stockfish.js";
 import {
   fetchChessComProfileAndGames,
   runBatchDiagnosticScan,
@@ -68,6 +71,8 @@ const scanEngines = Array.from(
   { length: Number(process.env.SCAN_ENGINES ?? 4) },
   () => new StockfishPool(process.env.STOCKFISH_BIN_PATH ?? resolveDefaultStockfishPath(REPO_ROOT), { threads: 1, hashMb: 16 }),
 );
+StockfishPool.onFailure = (f) =>
+  monitor.record({ kind: "engine_failure", detail: `${f.error} · profondeur ${f.depth} · ${f.fen}`.slice(0, 300) });
 const analyze: AnalyzeFn = (fen, depth, multipv) => stockfish.analyze(fen, depth, multipv);
 
 interface RoomClient {
@@ -305,6 +310,11 @@ app.addHook("onRequest", async (request, reply) => {
   if (served.minute !== minute) served = { minute, count: 0 };
   if (++served.count > 6000) return reply.status(503).send({ error: "Serveur saturé, réessaie dans une minute." });
 });
+// A position Stockfish refuses is the request's fault, not a server failure: say why
+app.setErrorHandler((err, _request, reply) => {
+  if (err instanceof UnsupportedPositionError) return reply.status(422).send({ error: err.message });
+  return reply.send(err);
+});
 const SITE_ENV = process.env.SITE_ENV === "test" ? "test" : "production";
 const DATA_DIR = path.join(REPO_ROOT, "apps/server/data");
 const SITE_DIR = path.join(REPO_ROOT, "apps/server/site");
@@ -315,7 +325,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.6";
+const SERVER_VERSION = "0.7.7";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -367,8 +377,19 @@ app.addHook("onSend", async (_request, reply, payload) => {
   return payload;
 });
 
-registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
+const site = registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
 registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
+const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambitlab.db"), page: site.page });
+registerSocialRoutes(app, {
+  accounts,
+  roomInfo: (code) => {
+    const room = rooms.get(roomKey(code));
+    return room && room.status === "waiting" && (!room.whiteSessionId || !room.blackSessionId)
+      ? { roomCode: room.code, modeName: room.modeName }
+      : null;
+  },
+  onReport: (detail) => monitor.record({ kind: "message_report", detail }),
+});
 registerAdminRoutes(app, {
   accountFile: path.join(DATA_DIR, "admin.json"),
   siteDir: SITE_DIR,
@@ -411,6 +432,27 @@ app.post(
   },
 );
 await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
+
+// The rules of a room before joining it. Counts as a guess when the code does not exist.
+app.get<{ Params: { code: string } }>("/api/rooms/:code", async (request, reply): Promise<RoomPreview | { error: string }> => {
+  const guessers = [`c:${readClient(request.headers).client}`, `i:${request.ip}`];
+  if (tooManyGuesses(guessers)) return reply.status(429).send({ error: "Trop de codes essayés : attends quelques minutes." });
+  const room = rooms.get(roomKey(request.params.code));
+  if (!room) {
+    noteFailedJoin(guessers);
+    return reply.status(404).send({ error: "Salle introuvable ou expirée." });
+  }
+  return {
+    roomCode: room.code,
+    modeName: room.modeName,
+    initialSeconds: room.initialSeconds,
+    incrementSeconds: room.incrementSeconds,
+    customStart: Boolean(room.startFen),
+    status: room.status,
+    players: room.players,
+    seatFree: !room.whiteSessionId || !room.blackSessionId,
+  };
+});
 
 app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   const ollamaAvailable = await checkOllamaStatus();
@@ -473,8 +515,6 @@ app.post("/api/chesscom/scan", { config: { rateLimit: { max: 10, timeWindow: "1 
   try {
     return await runBatchDiagnosticScan({
       engines: scanEngines,
-      ollamaUrl: OLLAMA_BASE_URL,
-      ollamaModel: OLLAMA_MODEL,
       username: parsed.data.username,
       maxGames: parsed.data.maxGames,
     });
@@ -485,7 +525,12 @@ app.post("/api/chesscom/scan", { config: { rateLimit: { max: 10, timeWindow: "1 
   }
 });
 
+const ACCOUNT_NEEDED = "Connecte-toi à ton compte GambitLab pour jouer contre les bots.";
 app.post("/api/engine/bot-move", async (request, reply): Promise<BotMoveResponse> => {
+  // Bots are for signed-in players (the installed app plays them offline with its own engine)
+  if (!accounts.signedIn(request)) {
+    return reply.status(401).send({ uci: "", san: "", evalCpWhite: 0, source: "style_engine", flavorLine: ACCOUNT_NEEDED, error: ACCOUNT_NEEDED } as BotMoveResponse);
+  }
   const parsed = BotMoveRequestSchema.safeParse(request.body);
   if (!parsed.success) {
     return reply.status(400).send({
@@ -634,6 +679,11 @@ app.get("/ws", { websocket: true }, (socket, request) => {
         }
       }
       if (evt.type === "create_room") {
+        // Joining a friend's room is open to all; creating one needs an account
+        if (!accounts.userIdOfToken(evt.authToken)) {
+          send({ type: "error", message: "Connecte-toi à ton compte GambitLab pour créer une salle. Sans compte, tu peux rejoindre la salle d'un ami avec son code." });
+          return;
+        }
         if (rooms.size >= MAX_ROOMS) {
           send({ type: "error", message: "Trop de salles ouvertes, réessaie plus tard." });
           return;

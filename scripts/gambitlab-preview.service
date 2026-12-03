@@ -1,0 +1,17 @@
+[Unit]
+Description=GambitLab quick preview (code in progress, Tailscale only)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/.local/share/gambitlab-preview
+# GAMBITLAB_TEST_BIND (Tailscale address) and the other server settings come from .env
+EnvironmentFile=%h/dev/gambitlab/.env
+Environment=PATH=%h/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/usr/bin:/bin
+# Set here: .env would win over Environment= (it holds the production port)
+ExecStart=/usr/bin/env SERVER_HOST=${GAMBITLAB_TEST_BIND} SERVER_PORT=4103 SITE_ENV=test TRUST_PROXY=0 node apps/server/dist/index.js
+# Tailscale may come up after this service at boot: try again until the address exists
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

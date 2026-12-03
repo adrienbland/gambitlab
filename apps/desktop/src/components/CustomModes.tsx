@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Bot, Copy, Pencil, Pin, PinOff, Search, Trash2, Users } from "lucide-react";
 import { BOT_PLAYSTYLE_CATALOG } from "@gambitlab/protocol";
 import type { AppSettings } from "../bridge/storage";
+import { INITIAL_FEN as INITIAL } from "@gambitlab/chess-core";
+import type { BoardTheme } from "./Board2D";
 import { clockLabel } from "./MatchOptions";
+import { MiniBoard } from "./MiniBoard";
+import { CHESS960, chess960Fen, MODE_PRESETS, type ModePreset } from "./modePresets";
 import { Card, INPUT } from "./ui";
 
 const BOT_KEYS = [
@@ -44,6 +48,21 @@ export function newMode(kind: CustomMode["kind"], name: string, s: AppSettings):
   };
 }
 
+/**
+ * The same rules against the other opponent: position, clock and colour carry over. Against a
+ * bot, its level and style are the ones currently set on the bot card.
+ */
+export function asKind(m: CustomMode, kind: CustomMode["kind"]): CustomMode {
+  if (m.kind === kind) return m;
+  const r = m.rules;
+  const rules: Partial<AppSettings> =
+    kind === "bot"
+      ? { botMinutes: r.mpMinutes, botIncrement: r.mpIncrement, botColor: r.mpColor, botFen: r.mpFen }
+      : { mpMinutes: r.botMinutes, mpIncrement: r.botIncrement, mpColor: r.botColor, mpFen: r.botFen };
+  for (const k of Object.keys(rules) as Array<keyof AppSettings>) if (rules[k] === undefined) delete rules[k];
+  return { ...m, kind, rules };
+}
+
 const COLOR = { white: "Blancs", black: "Noirs", random: "Couleur au hasard" } as const;
 
 export function describeMode(m: CustomMode): string {
@@ -55,7 +74,7 @@ export function describeMode(m: CustomMode): string {
           r.botPlaystyle ? BOT_PLAYSTYLE_CATALOG[r.botPlaystyle]?.label : undefined,
           clockLabel(r.botMinutes ?? 0, r.botIncrement ?? 0),
           r.botColor ? COLOR[r.botColor] : undefined,
-          r.botFen ? "position perso" : undefined,
+          r.botFen ? (r.botFen === CHESS960 ? "Chess960" : "position perso") : undefined,
           r.botCoach === false ? "sans coach" : undefined,
           r.botHints === false ? "sans indices" : undefined,
           r.botTakeback === false ? "sans reprise" : undefined,
@@ -63,7 +82,7 @@ export function describeMode(m: CustomMode): string {
       : [
           clockLabel(r.mpMinutes ?? 0, r.mpIncrement ?? 0),
           r.mpColor ? COLOR[r.mpColor] : undefined,
-          r.mpFen ? "position perso" : undefined,
+          r.mpFen ? (r.mpFen === CHESS960 ? "Chess960" : "position perso") : undefined,
         ];
   return parts.filter(Boolean).join(" · ");
 }
@@ -144,7 +163,16 @@ export function MyModes({
                   <span className="block text-xs text-zinc-400 mt-1 line-clamp-2">{describeMode(m)}</span>
                 </button>
               )}
-              <div className="flex justify-end gap-0.5 px-2 pb-2">
+              <div className="flex items-center justify-end gap-0.5 px-2 pb-2">
+                <button
+                  type="button"
+                  title={m.kind === "bot" ? "Jouer ce mode avec un ami (salle privée)" : "Jouer ce mode contre le bot, à son niveau actuel"}
+                  onClick={() => onLaunch(asKind(m, m.kind === "bot" ? "multiplayer" : "bot"))}
+                  className="mr-auto ml-2 text-[11px] px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 inline-flex items-center gap-1"
+                >
+                  {m.kind === "bot" ? <Users className="w-3 h-3" /> : <Bot className="w-3 h-3" />}
+                  {m.kind === "bot" ? "Avec un ami" : "Contre le bot"}
+                </button>
                 {(
                   [
                     [m.pinned ? PinOff : Pin, m.pinned ? "Désépingler" : "Épingler", () => patch(m.id, { pinned: !m.pinned })],
@@ -213,5 +241,119 @@ export function SaveMode({ onSave }: { onSave: (name: string) => void }) {
         Enregistrer
       </button>
     </form>
+  );
+}
+
+/** Rules of a ready-made preset, for the bot or the friend card. */
+export function presetMode(p: ModePreset, kind: CustomMode["kind"], s: AppSettings): CustomMode {
+  const rules: Partial<AppSettings> =
+    kind === "bot"
+      ? {
+          botFen: p.fen,
+          botMinutes: p.minutes ?? s.botMinutes,
+          botIncrement: p.increment ?? (p.minutes !== undefined ? 0 : s.botIncrement),
+          ...(p.assists && {
+            botHints: p.assists.hints,
+            botTakeback: p.assists.takeback,
+            botCoach: p.assists.coach,
+            showEvalInMatch: p.assists.eval,
+          }),
+        }
+      : {
+          mpFen: p.fen,
+          mpMinutes: p.minutes ?? s.mpMinutes,
+          mpIncrement: p.increment ?? (p.minutes !== undefined ? 0 : s.mpIncrement),
+        };
+  return { id: `mode_${p.id}_${kind}_${Date.now().toString(36)}`, name: p.name, kind, rules, uses: 0, createdAt: Date.now() };
+}
+
+const SAMPLE_960 = chess960Fen(() => 0.37);
+const PRESETS_SHOWN = 4;
+
+/** Famous fun setups, launched in one click or kept in "Mes modes". */
+export function ModeIdeas({
+  boardTheme,
+  onLaunch,
+  onSave,
+}: {
+  boardTheme: BoardTheme;
+  onLaunch: (p: ModePreset, kind: CustomMode["kind"]) => void;
+  onSave: (p: ModePreset, kind: CustomMode["kind"]) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const shown = all ? MODE_PRESETS : MODE_PRESETS.slice(0, PRESETS_SHOWN);
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="font-display text-2xl text-white">Idées de modes</h2>
+        <p className="text-sm text-zinc-400">Des variantes connues pour changer des parties habituelles.</p>
+      </div>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {shown.map((p) => {
+          const kinds: CustomMode["kind"][] = p.assists ? ["bot"] : ["bot", "multiplayer"];
+          return (
+            <Card key={p.id} className="!p-0 overflow-hidden flex flex-col">
+              <div className="relative">
+                <MiniBoard fen={p.fen === CHESS960 ? SAMPLE_960 : p.fen || INITIAL} theme={boardTheme} />
+                {(p.minutes !== undefined || p.fen === CHESS960) && (
+                  <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-md bg-zinc-950/85 text-xs text-zinc-200">
+                    {p.fen === CHESS960 ? "Au hasard · " : ""}
+                    {clockLabel(p.minutes ?? 0, p.increment ?? 0)}
+                  </span>
+                )}
+              </div>
+              <div className="p-3.5 space-y-2 flex-1 flex flex-col">
+                <h3 className="font-bold text-white">{p.name}</h3>
+                <p className="text-xs text-zinc-400 flex-1">{p.description}</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {kinds.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => onLaunch(p, k)}
+                      className={`${kinds.length === 1 ? "col-span-2" : ""} py-2 rounded-lg bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 border border-zinc-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition`}
+                    >
+                      {k === "bot" ? <Bot className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />}
+                      {k === "bot" ? "Contre le bot" : "Avec un ami"}
+                    </button>
+                  ))}
+                </div>
+                {saving === p.id ? (
+                  <div className="flex gap-1.5 text-xs">
+                    {kinds.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => {
+                          onSave(p, k);
+                          setSaving(null);
+                          setSaved(p.id);
+                        }}
+                        className="flex-1 py-1.5 rounded-lg bg-amber-500 text-zinc-950 font-bold"
+                      >
+                        {k === "bot" ? "Pour le bot" : "Pour un ami"}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => (kinds.length === 1 ? (onSave(p, kinds[0]!), setSaved(p.id)) : setSaving(p.id))}
+                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-4"
+                  >
+                    {saved === p.id ? "Ajouté à Mes modes" : "Ajouter à Mes modes"}
+                  </button>
+                )}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+      <button type="button" onClick={() => setAll((v) => !v)} className="text-sm text-zinc-400 hover:text-white underline underline-offset-4">
+        {all ? "Afficher moins" : `Voir toutes les idées (${MODE_PRESETS.length})`}
+      </button>
+    </section>
   );
 }

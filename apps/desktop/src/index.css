@@ -289,3 +289,10 @@ body {
     animation: none;
   }
 }
+
+/* Verdict mark of the review: size follows the board */
+.move-badge {
+  font-size: calc(var(--board) * 0.028);
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
