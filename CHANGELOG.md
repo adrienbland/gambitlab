@@ -5,6 +5,8 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ## [0.7.8] - 2026-12-03
 
 ### Nouveau
+- Un aperçu des pièces à côté de chaque jeu, dans les paramètres.
+- Une croix pour ne plus voir la proposition de reprendre une partie (elle reste dans Mes parties).
 - Photo de profil : mets ta propre photo (si tu as un compte). Elle est recadrée, allégée et débarrassée de ses informations cachées (lieu, appareil).
 - 7 nouveaux jeux de pièces : Merida, Chessnut, Celtique, Fantaisie, Spatial, Papier et Minimal.
 - La visite guidée te fait jouer une petite partie d'essai contre le bot (sans compte, rien n'est enregistré) : ton premier coup, la réponse du bot, un indice.
@@ -16,6 +18,7 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
 
 ### Corrigé
+- Visite guidée : la bulle apparaît directement au bon endroit, le message du bot reste affiché jusqu'à « Suivant », le bouton d'indice est bien encadré, plus d'étape « joue un coup » en double.
 - Barre d'évaluation contre les bots plus calme : calcul plus poussé, échelle plus douce, et les grands sauts sont vérifiés avant d'être affichés (réglable).
 - Les évaluations provisoires de Stockfish (pendant qu'il affine sa recherche) ne sont plus prises pour de vraies évaluations.
 - Linux : le son marche dans l'AppImage.

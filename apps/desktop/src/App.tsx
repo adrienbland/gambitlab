@@ -2002,7 +2002,7 @@ export function App() {
     />
   );
 
-  const resumable = games.filter((g) => g.inProgress && g.mode === "bot" && g.bot).slice(0, 1);
+  const resumable = games.filter((g) => g.inProgress && g.mode === "bot" && g.bot && !g.resumeHidden).slice(0, 1);
   const recentGames = games.filter((g) => !resumable.includes(g)).slice(0, 6);
   // Home banner: every game, Chess.com ones included
   const stats = useMemo(() => computeStats(games, true), [games]);
@@ -2220,11 +2220,13 @@ export function App() {
       },
       waitFor: () => matchTree.current.current.ply >= 2,
       waitText: "Le bot réfléchit...",
+      // The player reads the bot's line before going on
+      manual: true,
     },
     {
       title: "Demande un indice",
       text: "Bloqué ? « Un indice » entoure la pièce à jouer ; un deuxième clic montre le coup en flèche. À essayer maintenant.",
-      target: '[data-tour="hint"]',
+      target: '[data-tour="hint"] button',
       before: () => {
         if (!demoActive.current) startDemo();
       },
@@ -2262,21 +2264,14 @@ export function App() {
       before: () => goTo("analysis"),
     },
     {
-      title: "Essaie : joue un coup",
-      text: "Voici un plateau libre. Glisse une pièce blanche, par exemple le pion e2 en e4 : Stockfish juge ton coup aussitôt.",
+      title: "L'échiquier d'analyse",
+      text: "Ici, tu bouges les pièces des deux camps et Stockfish juge chaque coup, avec une marque sur la pièce. Dès le premier coup, des onglets apparaissent à droite : Coups (la liste et tes variantes), Coach (pose une question), Moteur (les meilleurs coups des deux camps).",
       target: ".cg-wrap",
       before: () => {
         goTo("analysis");
         freshBoard();
         leaveAnalysisHome();
       },
-      waitFor: () => analysisTree.current.root.children.length > 0,
-      waitText: "En attente de ton coup...",
-    },
-    {
-      title: "Bien joué !",
-      text: "La marque sur la pièce donne le verdict du coup. Tu peux jouer les deux camps pour tester tes idées. Les onglets en dessous : Coups (la liste), Coach (pose une question), Moteur (les meilleurs coups des deux camps).",
-      target: '[data-tour="review-tabs"]',
     },
     {
       title: "Mes parties",
@@ -2814,11 +2809,11 @@ export function App() {
           </section>
 
           {resumable.map((g) => (
+            <div key={g.id} className="relative">
             <button
-              key={g.id}
               type="button"
               onClick={() => resumeGame(g)}
-              className="w-full text-left rounded-3xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15 transition p-4 flex items-center gap-4"
+              className="w-full text-left rounded-3xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15 transition p-4 pr-14 flex items-center gap-4"
             >
               <span className="w-24 shrink-0">
                 <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
@@ -2832,6 +2827,18 @@ export function App() {
               </span>
               <Play className="w-6 h-6 text-amber-400 ml-auto shrink-0" />
             </button>
+            <button
+              type="button"
+              title="Ne plus proposer cette partie (elle reste dans Mes parties)"
+              aria-label="Ne plus proposer cette partie"
+              onClick={() => {
+                upsertGame({ ...g, resumeHidden: true, updatedAt: Date.now() });
+              }}
+              className="absolute top-2 right-2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800/80"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            </div>
           ))}
 
           <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />

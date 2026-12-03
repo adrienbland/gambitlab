@@ -14,6 +14,8 @@ export interface TourStep {
   waitFor?: () => boolean;
   /** Shown while waiting */
   waitText?: string;
+  /** With waitFor: the step stays until "Suivant" (enabled once done) instead of moving on by itself */
+  manual?: boolean;
   /** An extra button in the bubble (e.g. "Créer mon compte"); it ends the tour */
   action?: { label: string; run: () => void };
 }
@@ -110,25 +112,42 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [bubble, setBubble] = useState<{ left: number; top: number } | null>(null);
+  /** Frame and bubble appear only once the element has stopped moving: no jump across the screen */
+  const [ready, setReady] = useState(false);
+  /** For manual steps: the expected action is done */
+  const [met, setMet] = useState(false);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
   const step = steps[i]!;
   const last = i === steps.length - 1;
 
   // Open the step, then follow its element (screens change, panels open, the page scrolls)
   useEffect(() => {
+    setRect(null);
+    setBubble(null);
+    setReady(false);
+    setMet(false);
     step.before?.();
+    const opened = Date.now();
     let scrolled = false;
+    let last: DOMRect | null = null;
     const track = () => {
       const el = findTarget(step.target);
       if (el && !scrolled) {
         scrolled = true;
         el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
-      setRect(el ? el.getBoundingClientRect() : null);
-      if (step.waitFor?.()) setI((n) => (n === i ? Math.min(n + 1, steps.length - 1) : n));
+      const r = el ? el.getBoundingClientRect() : null;
+      setRect(r);
+      // Shown once still (two equal readings), at once without a target, or after a while if it never shows up
+      const still = r && last && Math.abs(r.top - last.top) < 1 && Math.abs(r.left - last.left) < 1;
+      if (!step.target || still || Date.now() - opened > 1500) setReady(true);
+      last = r;
+      const done = Boolean(step.waitFor?.());
+      if (step.manual) setMet(done);
+      else if (done) setI((n) => (n === i ? Math.min(n + 1, steps.length - 1) : n));
     };
-    const t0 = window.setTimeout(track, 120);
-    const id = window.setInterval(track, 250);
+    const t0 = window.setTimeout(track, 60);
+    const id = window.setInterval(track, 150);
     return () => {
       window.clearTimeout(t0);
       window.clearInterval(id);
@@ -171,9 +190,10 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished
   const pad = 6;
   return (
     <div className="fixed inset-0 z-[75] pointer-events-none" aria-live="polite">
-      {rect ? (
+      {rect && ready ? (
         <div
-          className="absolute rounded-2xl border-2 border-amber-400 transition-all duration-300"
+          key={i}
+          className="absolute rounded-2xl border-2 border-amber-400 animate-[fadeIn_200ms_ease-out]"
           style={{
             left: rect.left - pad,
             top: rect.top - pad,
@@ -189,8 +209,10 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished
         ref={bubbleRef}
         role="dialog"
         aria-label={step.title}
-        className="absolute pointer-events-auto w-[min(22rem,calc(100vw-24px))] rounded-2xl bg-zinc-900 border border-amber-500/50 shadow-2xl p-4 space-y-2.5 transition-[left,top] duration-300"
-        style={bubble ? { left: bubble.left, top: bubble.top } : { left: 12, bottom: 12 }}
+        className={`absolute pointer-events-auto w-[min(22rem,calc(100vw-24px))] rounded-2xl bg-zinc-900 border border-amber-500/50 shadow-2xl p-4 space-y-2.5 transition-opacity duration-200 ${
+          ready && bubble ? "opacity-100" : "opacity-0"
+        }`}
+        style={bubble ? { left: bubble.left, top: bubble.top } : { left: 12, top: 12 }}
       >
         <div className="flex items-start gap-2">
           <p className="text-[11px] uppercase tracking-wide text-amber-400 font-semibold flex-1">
@@ -202,7 +224,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished
         </div>
         <h3 className="text-base font-bold text-white">{step.title}</h3>
         <p className="text-sm text-zinc-300 leading-relaxed">{step.text}</p>
-        {step.waitFor && <p className="text-xs text-sky-300 animate-pulse">{step.waitText ?? "À toi de jouer..."}</p>}
+        {step.waitFor && !met && <p className="text-xs text-sky-300 animate-pulse">{step.waitText ?? "À toi de jouer..."}</p>}
         <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
           <div className="h-full bg-amber-500 transition-all" style={{ width: `${((i + 1) / steps.length) * 100}%` }} />
         </div>
@@ -218,7 +240,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished
             </Btn>
           )}
           <Btn kind="primary" className="!py-1.5 !px-3 !text-xs ml-auto" onClick={() => (last ? onClose(true) : setI(i + 1))}>
-            {last ? "Terminer" : step.waitFor ? "Passer cette étape" : "Suivant"} {!last && <ChevronRight className="w-3.5 h-3.5" />}
+            {last ? "Terminer" : step.waitFor && !met ? "Passer cette étape" : "Suivant"} {!last && <ChevronRight className="w-3.5 h-3.5" />}
           </Btn>
         </div>
       </div>

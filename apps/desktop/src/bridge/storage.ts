@@ -26,6 +26,8 @@ export interface SavedGameRecord {
   playerResult?: PlayerResult;
   playerColor?: "white" | "black";
   inProgress?: boolean;
+  /** The player closed the "Reprendre ta partie" card; it comes back if the game is played again */
+  resumeHidden?: boolean;
   bot?: { elo: number; playstyle: BotPlaystyle };
   /** Online opponent's profile picture (icon and colour), since 0.7.7 */
   opponentAvatar?: { avatar: string; color: string; photo?: string | null };
