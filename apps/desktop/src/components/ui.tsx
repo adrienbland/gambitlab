@@ -65,9 +65,9 @@ export function SideDot({ side }: { side: "white" | "black" }) {
   );
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = "", tour }: { children: ReactNode; className?: string; tour?: string }) {
   return (
-    <div className={`rounded-2xl bg-zinc-900/80 border border-white/10 p-5 ${className}`}>
+    <div data-tour={tour} className={`rounded-2xl bg-zinc-900/80 border border-white/10 p-5 ${className}`}>
       {children}
     </div>
   );

@@ -81,6 +81,7 @@ import { ModeIdeas, MyModes, newMode, presetMode, SaveMode, type CustomMode } fr
 import { resolveStartFen } from "./components/modePresets";
 import { DrillPanel, type DrillRow, type DrillStatus } from "./components/DrillPanel";
 import { EnginePanel } from "./components/EnginePanel";
+import { rememberTour, shouldOfferTour, Tour, TourOffer, tourDecided, type TourStep } from "./components/tutorial/Tour";
 import { GameSummary, playedLevel } from "./components/GameSummary";
 import { cacheReview, cachedReview } from "./bridge/reviewCache";
 import { hasUnread, loadSeenVersion, markSeen, RELEASES, unreadReleases, WhatsNew } from "./components/WhatsNew";
@@ -2058,15 +2059,126 @@ export function App() {
     if (unreadReleases(seenVersion).length > 0) setNews("unread");
   }, [screen, updateRequired, unread, seenVersion]);
   // Sign-in offer on arrival: once "Quoi de neuf" is out of the way, home screen only
+  // ---------------------------------------------------------- Guided tour
+  const [tour, setTour] = useState(false);
+  const [tourOffer, setTourOffer] = useState(false);
+  const tourOffered = useRef(false);
+  useEffect(() => {
+    // Once per launch, on the home screen, after "Quoi de neuf"
+    if (tourOffered.current || tour || news || updateRequired || unread || screen !== "home" || !shouldOfferTour()) return;
+    if (window.location.hash.startsWith("#auth=")) return;
+    tourOffered.current = true;
+    const t = setTimeout(() => setTourOffer(true), 900);
+    return () => clearTimeout(t);
+  }, [tour, news, updateRequired, unread, screen]);
+  const startTour = () => {
+    setTourOffer(false);
+    setFriendsOpen(false);
+    goTo("home");
+    setTour(true);
+  };
+  const tourSteps: TourStep[] = [
+    {
+      title: "Bienvenue sur GambitLab",
+      text: "Voici les endroits importants de l'app, un par un. Le cadre orange montre de quoi on parle. Tu peux arrêter à tout moment avec la croix.",
+    },
+    {
+      title: "Ton bilan",
+      text: "Ton avatar, ton pseudo et tes résultats. Clique sur l'avatar pour modifier ton profil.",
+      target: ".home-hero",
+      before: () => goTo("home"),
+    },
+    {
+      title: "Jouer contre un bot",
+      text: "Choisis sa force en Elo, son style de jeu, la cadence et ta couleur, puis « Jouer ». « Plus de réglages » ajoute les indices, la reprise de coup, le coach ou une position de départ à toi.",
+      target: '[data-tour="bot"]',
+      before: () => goTo("home"),
+    },
+    {
+      title: "Jouer avec un ami",
+      text: "« Créer une salle » donne un code à 4 chiffres à envoyer à ton ami. Pour rejoindre la salle d'un ami, entre son code dans « Rejoindre » : pas besoin de compte pour ça.",
+      target: '[data-tour="friend"]',
+    },
+    {
+      title: "Des idées de modes",
+      text: "Des variantes connues pour changer : Chess960, Révolte paysanne, parties à avantage... Contre le bot ou avec un ami, et tu peux les garder dans « Mes modes ».",
+      target: '[data-tour="ideas"] > div:first-child',
+    },
+    {
+      title: "Tes dernières parties",
+      text: "Un clic sur une partie ouvre son résumé : ton niveau joué, tes meilleurs moments, et tes erreurs à rejouer comme des exercices.",
+      target: '[data-tour="recent"]',
+    },
+    {
+      title: "Analyser",
+      text: "Ici, tu revois une partie avec Stockfish, tu ouvres un PGN, ou tu explores un plateau libre.",
+      target: '[data-tour="analysis-home"]',
+      before: () => goTo("analysis"),
+    },
+    {
+      title: "Essaie : joue un coup",
+      text: "Voici un plateau libre. Glisse une pièce blanche, par exemple le pion e2 en e4 : Stockfish juge ton coup aussitôt.",
+      target: ".cg-wrap",
+      before: () => {
+        goTo("analysis");
+        freshBoard();
+        leaveAnalysisHome();
+      },
+      waitFor: () => analysisTree.current.root.children.length > 0,
+      waitText: "En attente de ton coup...",
+    },
+    {
+      title: "Bien joué !",
+      text: "La marque sur la pièce donne le verdict du coup. Tu peux jouer les deux camps pour tester tes idées. Les onglets en dessous : Coups (la liste), Coach (pose une question), Moteur (les meilleurs coups des deux camps).",
+      target: '[data-tour="review-tabs"]',
+    },
+    {
+      title: "Mes parties",
+      text: "Tout ton historique : parties contre le bot, entre amis, importées ou venues de Chess.com, avec des filtres.",
+      target: '[data-nav="games"]',
+      before: () => goTo("games"),
+    },
+    {
+      title: "Le diagnostic",
+      text: "Entre un pseudo Chess.com : Stockfish analyse ses dernières parties et donne ses points forts, ses points faibles et des exercices. Le tien, ou celui de ton prochain adversaire.",
+      target: '[data-nav="chesscom_scanner"]',
+      before: () => goTo("chesscom_scanner"),
+    },
+    {
+      title: "Tes amis",
+      text: "Ajoute des amis avec leur code, écris-leur et invite-les à jouer. Le chiffre orange compte ce qui t'attend.",
+      target: 'header button[title="Amis"]',
+      before: () => goTo("home"),
+    },
+    {
+      title: "Le tuto",
+      text: "Ce bouton ouvre le Tuto : un guide illustré pour chaque fonctionnalité, et cette visite à relancer quand tu veux.",
+      target: 'header button[title^="Tuto"]',
+    },
+    {
+      title: "Ton profil et ton compte",
+      text: account
+        ? "Ton profil : pseudo, avatar, compte Chess.com et tes appareils."
+        : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour jouer contre les bots, créer une salle et avoir des amis.",
+      target: 'header button[title^="Mon profil"]',
+    },
+    {
+      title: "À toi de jouer !",
+      text: "C'est fini. Lance ta première partie, ou ouvre le Tuto (bouton « ? ») pour aller plus loin.",
+      before: () => goTo("home"),
+    },
+  ];
   const [loginPrompt, setLoginPrompt] = useState(false);
   const loginPromptShown = useRef(false);
   useEffect(() => {
     if (loginPromptShown.current || account || news || updateRequired || screen !== "home") return;
     if (unread || window.location.hash.startsWith("#auth=") || !shouldPromptLogin()) return;
+    // The tour comes first: its last steps show where to sign in
+    if (tourOffer || tour || !tourDecided()) return;
     loginPromptShown.current = true;
     const t = setTimeout(() => setLoginPrompt(true), 800);
     return () => clearTimeout(t);
-  }, [account, news, updateRequired, screen, unread]);
+  }, [account, news, updateRequired, screen, unread, tourOffer, tour]);
   // ------------------------------------------------------------------ Friends
   const [social, setSocial] = useState<SocialState | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
@@ -2235,6 +2347,23 @@ export function App() {
           }}
         />
       )}
+      {tourOffer && !updateRequired && (
+        <TourOffer
+          onStart={() => {
+            rememberTour({ done: true });
+            startTour();
+          }}
+          onLater={() => {
+            rememberTour({ laterAt: Date.now() });
+            setTourOffer(false);
+          }}
+          onNever={() => {
+            rememberTour({ done: true });
+            setTourOffer(false);
+          }}
+        />
+      )}
+      {tour && <Tour steps={tourSteps} onClose={() => setTour(false)} />}
       {accountGate && !updateRequired && (
         <LoginPrompt
           serverUrl={serverUrl}
@@ -2320,6 +2449,7 @@ export function App() {
                 key={id}
                 type="button"
                 title={label}
+                data-nav={id}
                 onClick={() => goTo(id)}
                 className={`flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-sm transition ${
                   active ? "bg-zinc-800 text-white font-semibold" : "text-zinc-400 hover:text-white"
@@ -2459,7 +2589,7 @@ export function App() {
           <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
 
           <div className="grid lg:grid-cols-2 gap-5 items-start">
-            <Card className="space-y-4">
+            <Card className="space-y-4" tour="bot">
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Bot className="w-6 h-6 text-amber-400" /> Contre un bot
               </h2>
@@ -2538,7 +2668,7 @@ export function App() {
               <SaveMode onSave={(name) => saveMode("bot", name)} />
             </Card>
 
-            <Card className="space-y-4">
+            <Card className="space-y-4" tour="friend">
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Users className="w-6 h-6 text-emerald-400" /> Avec un ami
               </h2>
@@ -2617,7 +2747,7 @@ export function App() {
             onSave={(p, kind) => update({ customModes: [...settings.customModes, presetMode(p, kind, settings)] })}
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2" data-tour="recent">
             <h2 className="font-display text-2xl text-white">Dernières parties</h2>
             <div className="flex gap-2">
               <Btn onClick={() => fileInputRef.current?.click()}>
@@ -2751,6 +2881,10 @@ export function App() {
         <SettingsScreen
           key={settingsTab}
           initialTab={settingsTab}
+          onStartTour={() => {
+            rememberTour({ done: true });
+            startTour();
+          }}
           settings={settings}
           update={update}
           serverUrl={serverUrl}
@@ -2789,7 +2923,7 @@ export function App() {
               </span>
             </button>
           )}
-          <div className="grid md:grid-cols-3 gap-3">
+          <div className="grid md:grid-cols-3 gap-3" data-tour="analysis-home">
             <button
               type="button"
               onClick={() => {
@@ -3225,6 +3359,7 @@ export function App() {
             <button
               key={id}
               type="button"
+              data-nav={id}
               onClick={() => goTo(id)}
               aria-current={screen === id}
               className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${

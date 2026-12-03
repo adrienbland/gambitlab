@@ -26,7 +26,9 @@ export function SettingsScreen({
   setByokApiKey,
   onGamesChanged,
   initialTab,
+  onStartTour,
 }: {
+  onStartTour?: () => void;
   /** Opens on this tab (the help button opens the Tuto) */
   initialTab?: string;
   settings: AppSettings;
@@ -301,7 +303,7 @@ export function SettingsScreen({
             {message && <p className="text-sm text-amber-300">{message}</p>}
           </div>
         )}
-        {tab === "Tuto" && <TutorialGuides />}
+        {tab === "Tuto" && <TutorialGuides onStartTour={onStartTour} />}
       </Card>
     </div>
   );

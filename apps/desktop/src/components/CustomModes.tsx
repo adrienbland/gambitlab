@@ -285,7 +285,7 @@ export function ModeIdeas({
   const [saved, setSaved] = useState<string | null>(null);
   const shown = all ? MODE_PRESETS : MODE_PRESETS.slice(0, PRESETS_SHOWN);
   return (
-    <section className="space-y-3">
+    <section className="space-y-3" data-tour="ideas">
       <div>
         <h2 className="font-display text-2xl text-white">Idées de modes</h2>
         <p className="text-sm text-zinc-400">Des variantes connues pour changer des parties habituelles.</p>

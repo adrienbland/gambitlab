@@ -55,6 +55,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
             ],
           },
           { tip: "Le bouton « Retour » en haut à gauche ramène toujours à l'écran précédent." },
+          { tip: "Envie de voir tout ça en vrai ? « Lancer la visite », en haut de cet onglet, fait le tour de l'app pas à pas sur les vrais écrans." },
         ],
       },
       {

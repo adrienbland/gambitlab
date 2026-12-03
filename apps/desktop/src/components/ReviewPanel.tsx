@@ -180,7 +180,7 @@ export function ReviewPanel(p: ReviewPanelProps) {
       )}
 
       <Card className="!p-4 space-y-3">
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-zinc-950 p-1">
+        <div data-tour="review-tabs" className="grid grid-cols-4 gap-1 rounded-xl bg-zinc-950 p-1">
           {(
             [
               ["summary", "Bilan"],

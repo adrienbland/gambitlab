@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Lightbulb, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Compass, Lightbulb, X } from "lucide-react";
 import { ALL_GUIDES, GUIDE_CATEGORIES, type GuideBlock } from "./guides";
 
 const imgUrl = (name: string) => `${import.meta.env.BASE_URL}tuto/${name}.webp`;
@@ -49,7 +49,7 @@ function Block({ b, onZoom }: { b: GuideBlock; onZoom: (img: string, caption: st
  * The Tuto tab of the settings: a written guide per feature, by category, with screenshots.
  * "Suivant" walks through every guide in order, so the whole app can be reviewed at once.
  */
-export function TutorialGuides({ initial }: { initial?: string }) {
+export function TutorialGuides({ initial, onStartTour }: { initial?: string; onStartTour?: () => void }) {
   const [id, setId] = useState(initial && ALL_GUIDES.some((g) => g.id === initial) ? initial : ALL_GUIDES[0]!.id);
   const [zoom, setZoom] = useState<{ img: string; caption: string } | null>(null);
   const index = ALL_GUIDES.findIndex((g) => g.id === id);
@@ -64,6 +64,17 @@ export function TutorialGuides({ initial }: { initial?: string }) {
 
   return (
     <div className="space-y-4" ref={top}>
+      {onStartTour && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3">
+          <Compass className="w-6 h-6 text-amber-400 shrink-0" />
+          <p className="text-sm text-zinc-200 flex-1 min-w-[12rem]">
+            <strong className="text-white">Visite guidée</strong> : fais le tour de l'app pas à pas, directement sur les vrais écrans.
+          </p>
+          <button type="button" onClick={onStartTour} className="px-3 py-2 rounded-xl bg-amber-500 text-zinc-950 text-sm font-bold hover:bg-amber-400">
+            Lancer la visite
+          </button>
+        </div>
+      )}
       {/* Categories */}
       <div className="flex flex-wrap gap-2">
         {GUIDE_CATEGORIES.map((c) => (

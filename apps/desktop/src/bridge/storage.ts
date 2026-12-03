@@ -169,7 +169,7 @@ let writes: Promise<void> = Promise.resolve();
 export async function loadNativeStore(): Promise<void> {
   if (!isDesktop) return;
   readChannel(await nativeRead(CHANNEL_KEY).catch(() => null));
-  for (const name of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1", "gambitlab_seen_version_v1", "gambitlab_account_v1", "gambitlab_login_prompt_v1", "gambitlab_reviews_v1"]) {
+  for (const name of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1", "gambitlab_seen_version_v1", "gambitlab_account_v1", "gambitlab_login_prompt_v1", "gambitlab_reviews_v1", "gambitlab_tour_v1"]) {
     const key = scoped(name);
     try {
       const raw = await nativeRead(key);
