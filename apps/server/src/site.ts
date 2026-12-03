@@ -36,10 +36,12 @@ function layout(title: string, body: string): string {
 <meta name="description" content="GambitLab, studio d'échecs gratuit pour Windows et Linux.">
 <link rel="icon" href="/site/icon.png"><link rel="stylesheet" href="/site/style.css"></head>
 <body><header class="top"><a class="brand" href="/"><img src="/site/icon.png" alt="" width="32" height="32">GambitLab</a>
-<nav><a href="/nouveautes">Nouveautés</a><a href="/aide">Aide</a><a class="btn top-dl" href="/#telecharger" data-download-top>Télécharger</a></nav></header>
+<nav><a href="/nouveautes">Nouveautés</a><a href="/aide">Aide</a><a class="btn top-dl" href="/#telecharger" data-download-top>Télécharger</a>
+<a class="account-btn" href="/compte" data-account title="Se connecter ou créer un compte" aria-label="Se connecter ou créer un compte"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span data-initial></span></a></nav></header>
 <main>${body}</main>
 <footer><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a>
-<a href="/conditions">Conditions</a><a href="/contact">Contact</a><a href="/licences">Licences</a></footer></body></html>`;
+<a href="/conditions">Conditions</a><a href="/contact">Contact</a><a href="/licences">Licences</a><a href="/signature-du-code">Signature du code</a></footer>
+<script type="module" src="/site/account.js"></script></body></html>`;
 }
 
 /** Minimal Markdown for CHANGELOG.md: headings, lists and paragraphs. */
@@ -72,7 +74,7 @@ export function renderChangelog(md: string): string {
 export function registerSiteRoutes(
   app: FastifyInstance,
   { test, updatesDir, siteDir, webDir, changelog }: { test: boolean; updatesDir: string; siteDir: string; webDir: string; changelog: string },
-): void {
+): { page: (reply: FastifyReply, title: string, body: string) => FastifyReply } {
   const readManifest = (dir = updatesDir): Manifest | null => {
     try {
       return JSON.parse(fs.readFileSync(path.join(dir, "latest.json"), "utf8")) as Manifest;
@@ -142,6 +144,7 @@ export function registerSiteRoutes(
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".png": "image/png",
+    ".webp": "image/webp",
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
     ".webmanifest": "application/manifest+json",
@@ -149,7 +152,7 @@ export function registerSiteRoutes(
   const webFile = (name: string, reply: FastifyReply) => {
     const type = WEB_TYPES[path.extname(name)];
     const file = path.join(webDir, name);
-    if (!type || !/^(assets\/)?[A-Za-z0-9_.-]+$/.test(name) || name.includes("..") || !fs.existsSync(file)) {
+    if (!type || !/^((assets|tuto)\/)?[A-Za-z0-9_.-]+$/.test(name) || name.includes("..") || !fs.existsSync(file)) {
       return reply.status(404).send({ error: "Introuvable." });
     }
     return reply
@@ -210,7 +213,7 @@ ${p.sha256 ? `<details><summary>Empreinte SHA-256</summary><code>${esc(p.sha256)
       "GambitLab, studio d'échecs gratuit",
       `<section class="hero"><div class="hero-text"><p class="eyebrow">Studio d'échecs, sur ordinateur et téléphone</p>
 <h1>Comprends enfin <em>pourquoi</em> tu perds.</h1>
-<p class="lead">Joue contre des bots qui ont du caractère, défie tes amis, puis laisse GambitLab t'expliquer chaque coup en français. Gratuit, sans publicité, sans compte.</p>
+<p class="lead">Joue contre des bots qui ont du caractère, défie tes amis, puis laisse GambitLab t'expliquer chaque coup en français. Gratuit et sans publicité.</p>
 <div class="cta"><a class="btn" href="#telecharger" data-download>${available ? "Télécharger" : "Bientôt disponible"}</a><a class="btn ghost" href="/app/">Jouer dans le navigateur</a></div></div>
 <div class="stage"><div class="tilt"><div class="evalbar" aria-hidden="true"><i id="heroEval"></i></div><div class="board" id="heroBoard" role="img" aria-label="Partie jouée par Paul Morphy à Paris en 1858, rejouée coup par coup"></div></div>
 <div class="caption"><div><strong id="heroMove">Morphy, Paris, 1858</strong><span id="heroWords">position équilibrée</span></div><button id="heroToggle" class="icon" aria-label="Mettre en pause">Pause</button></div></div></section>
@@ -238,12 +241,17 @@ ${p.sha256 ? `<details><summary>Empreinte SHA-256</summary><code>${esc(p.sha256)
 <article><h3>Même sans réseau</h3><p>Bots, analyses et historique vivent sur ton ordinateur.</p></article>
 <article class="full"><div><h3>Un adversaire qui te répond</h3><p>De 400 à 3000 Elo, avec indices, reprise de coup et questions au coach pendant la partie.</p></div><img src="/site/img/match.webp" alt="Partie contre un bot dans GambitLab" loading="lazy"></article></div></section>
 
-<section class="promise reveal"><p>Tes parties t'appartiennent.</p><span>Sur tes appareils, ou synchronisées et chiffrées si tu le choisis. Pas de publicité, pas de revente, pas de compte. <a href="/confidentialite">Ce que le serveur voit exactement</a></span></section>
+<section class="account-teaser reveal"><div><h2>Joue avec tes amis.</h2>
+<p class="lead">Un compte GambitLab gratuit et sans mot de passe : joue contre les bots, crée des salles, ajoute tes amis, discute et invite-les à une partie en un clic.</p></div>
+<a class="btn" href="/compte">Créer mon compte</a></section>
+
+<section class="promise reveal"><p>Tes parties t'appartiennent.</p><span>Sur tes appareils, ou synchronisées et chiffrées si tu le choisis. Pas de publicité, pas de revente. <a href="/confidentialite">Ce que le serveur voit exactement</a></span></section>
 
 <section id="telecharger" class="download reveal"><h2>${available ? "À toi de jouer." : "Bientôt entre tes mains."}</h2>
 <p class="lead">${m ? `Version ${esc(m.version)}, publiée le ${date(m.pub_date)}.` : "La première version publique arrive."}</p>
 <div class="grid">${card("windows-x86_64", "Windows", "Windows 10 ou 11, 64 bits")}${card("linux-x86_64", "Linux", "AppImage, 64 bits")}</div>
 <p class="lead">iPhone, iPad ou Android ? <a href="/app/">Ouvre la version web</a>, puis ajoute-la à ton écran d'accueil.</p>
+<p class="muted">Signature du code de l'installeur Windows : gratuite, fournie par <a href="https://signpath.io">SignPath.io</a>, certificat de <a href="https://signpath.org">SignPath Foundation</a> (en cours de mise en place). <a href="/signature-du-code">En savoir plus</a></p>
 <p class="muted">Les mises à jour suivantes arrivent dans l'app. <a href="/aide">Aide à l'installation</a> · <a href="/nouveautes">Notes de version</a></p>
 ${m ? `<details class="notes"><summary>Nouveautés de la version ${esc(m.version)}</summary><pre>${esc(m.notes)}</pre></details>` : ""}</section>
 <script type="module" src="/site/home.js"></script>`,
@@ -299,12 +307,17 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Coups joués en multijoueur</td><td>Faire fonctionner la partie</td><td>Durée de la salle</td></tr>
 <tr><td>Questions au coach</td><td>Répondre, avec une IA installée sur le serveur</td><td>Non enregistrées</td></tr>
 <tr><td>Synchronisation, seulement si tu l'actives : une copie chiffrée de tes parties, de ton profil et de tes réglages. La clé reste sur tes appareils, le serveur ne peut pas la lire</td><td>Retrouver tes données sur tes appareils</td><td>Jusqu'à ce que tu l'effaces, ou ${SYNC_KEEP_DAYS} jours sans utilisation</td></tr>
+<tr><td>Compte GambitLab, seulement si tu en crées un : identifiant et nom d'utilisateur chez le fournisseur de connexion (GitHub), ton pseudo, les dates de création et de dernière connexion, et pour chaque appareil connecté son type (app Windows, app Linux, navigateur) et ses dates. Aucun mot de passe : la connexion passe par le fournisseur, qui ne nous transmet que ton identifiant et ton nom d'utilisateur</td><td>Te reconnaître et gérer tes connexions</td><td>Jusqu'à la suppression du compte ; une connexion expire après 90 jours sans utilisation</td></tr>
+<tr><td>Si tu as un compte : ton code ami, tes amis, les demandes en cours et les joueurs que tu as bloqués</td><td>Faire fonctionner la liste d'amis</td><td>Jusqu'à ce que tu les retires ou que tu supprimes ton compte</td></tr>
+<tr><td>Si tu as un compte : ta présence (en ligne, en partie, dernière activité), visible par tes amis seulement</td><td>Montrer à tes amis si tu es disponible</td><td>En mémoire du serveur, effacée à son redémarrage</td></tr>
+<tr><td>Messages échangés avec tes amis</td><td>Les transmettre</td><td>30 jours. Un message signalé est lu par l'administrateur et gardé un an au plus pour traiter l'abus</td></tr>
+<tr><td>Invitations à une partie</td><td>Prévenir ton ami</td><td>10 minutes, ou jusqu'à la fin de la salle</td></tr>
 <tr><td>Pseudo Chess.com recherché</td><td>Interroger l'API publique de Chess.com</td><td>Non enregistré, sauf dans le profil montré à l'adversaire</td></tr></tbody></table></div>
 <p>L'adresse IP publique, quand le serveur la reçoit, est associée à l'identifiant d'installation pendant ${RETENTION_DAYS} jours pour la sécurité. En cas de blocage pour abus, l'identifiant, le pseudo, l'adresse IP et la raison sont conservés jusqu'au déblocage. Les messages du formulaire de contact sont conservés un an au plus.</p>
 <h2>Base légale</h2><p>Le fonctionnement du service que tu demandes, et l'intérêt légitime à le protéger des abus.</p>
 <h2>Destinataires</h2><p>L'éditeur seul. Aucune donnée n'est vendue, ni transmise à des fins publicitaires. Si tu choisis d'utiliser ta propre clé d'IA, tes questions vont directement à ce fournisseur.</p>
-<h2>Cookies</h2><p>Aucun pour les visiteurs. Un seul cookie, strictement nécessaire, sert à la connexion de l'administrateur.</p>
-<h2>Tes droits</h2><p>Tu peux demander l'accès, la rectification, l'effacement ou la limitation de tes données, et t'opposer à leur traitement, en écrivant au contact ci-dessus. Tu peux aussi saisir la CNIL (www.cnil.fr).</p>`,
+<h2>Cookies</h2><p>Aucun pour suivre les visiteurs. Deux cookies strictement nécessaires seulement : un pendant 10 minutes quand tu te connectes à ton compte depuis le site (il vérifie que c'est bien ton navigateur qui revient de la connexion), et celui de la connexion de l'administrateur. Ta session de compte est gardée dans ton navigateur, pas dans un cookie.</p>
+<h2>Tes droits</h2><p>Si tu as un compte, tu peux depuis ton profil, à tout moment : télécharger les données qu'il contient, déconnecter tous tes appareils, et le supprimer définitivement (effacement immédiat).</p><p>Tu peux aussi demander l'accès, la rectification, l'effacement ou la limitation de tes données, et t'opposer à leur traitement, en écrivant au contact ci-dessus. Tu peux aussi saisir la CNIL (www.cnil.fr).</p>`,
     );
   });
 
@@ -334,6 +347,41 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
     ),
   );
 
+  // Sign in or create an account from the website: the same session as the game's web version
+  app.get("/compte", async (_request, reply) =>
+    html(
+      reply,
+      "Mon compte",
+      `<section class="auth" data-account-page><h1>Ton compte GambitLab</h1>
+<p>Gratuit. Avec un compte, joue contre les bots, crée des salles, ajoute tes amis et invite-les à jouer. Sans compte, tu peux rejoindre la salle d'un ami avec son code.</p>
+<p class="muted">Pas de mot de passe : tu te connectes avec un compte que tu as déjà. Si c'est ta première fois, ton compte GambitLab est créé à ce moment. Tes parties restent sur ton appareil.</p>
+<div class="auth-providers" data-providers><p class="muted">Chargement...</p></div>
+<p class="muted">En continuant, tu acceptes les <a href="/conditions">conditions</a>. Ce que nous gardons : <a href="/confidentialite">confidentialité</a>.</p></section>`,
+    ),
+  );
+
+  // Code signing policy, required by the SignPath Foundation
+  app.get("/signature-du-code", async (_request, reply) =>
+    html(
+      reply,
+      "Signature du code",
+      `<h1>Signature du code</h1>
+<p><strong>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</strong></p>
+<p>La signature du code de GambitLab est fournie gratuitement par SignPath.io, avec un certificat de la SignPath Foundation (mise en place en cours). Elle permet à Windows de vérifier que l'installeur vient bien de ce projet et n'a pas été modifié.</p>
+<h2>Ce qui est signé</h2>
+<p>L'installeur Windows de GambitLab et le programme qu'il installe. Ils sont construits automatiquement par GitHub Actions, à partir du code public du dépôt <a href="https://github.com/adrienbland/gambitlab">adrienbland/gambitlab</a>, pour chaque version publiée. Aucun fichier construit à la main n'est signé.</p>
+<h2>Rôles</h2>
+<div class="table"><table><thead><tr><th>Rôle</th><th>Membres</th></tr></thead><tbody>
+<tr><td>Auteurs et relecteurs (committers and reviewers)</td><td><a href="https://github.com/adrienbland">adrienbland</a></td></tr>
+<tr><td>Approbation des signatures (approvers)</td><td><a href="https://github.com/adrienbland">adrienbland</a></td></tr></tbody></table></div>
+<h2>Confidentialité</h2>
+<p>GambitLab n'échange des données qu'avec son propre serveur, gambitlab.fr, pour ses fonctions en ligne (multijoueur, coach, synchro chiffrée, diagnostic Chess.com) et la recherche de mises à jour, sauf si tu choisis toi-même un autre service d'IA dans les réglages (ta propre clé API ou ton Ollama). Le détail : <a href="/confidentialite">politique de confidentialité</a>.</p>
+<p lang="en">This program only exchanges data with the GambitLab server (gambitlab.fr), for its online features and update checks, as described in the privacy policy. It does not transfer any information to other networked systems, unless the user configures their own AI provider in the settings.</p>
+<h2>Vérifier la signature</h2>
+<p>Sous Windows : clic droit sur l'installeur, Propriétés, onglet « Signatures numériques ».</p>`,
+    ),
+  );
+
   app.get("/licences", async (_request, reply) => {
     const m = readManifest();
     const l = legal();
@@ -359,4 +407,5 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       }</p>`,
     );
   });
+  return { page: html };
 }

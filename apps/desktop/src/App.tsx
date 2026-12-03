@@ -14,11 +14,13 @@ import {
   Play,
   Radar,
   RotateCcw,
+  Loader2,
   Settings as SettingsIcon,
   Swords,
   Undo2,
   Users,
   Sparkles,
+  CircleHelp,
   BarChart3,
   Volume2,
   VolumeX,
@@ -26,6 +28,8 @@ import {
 } from "lucide-react";
 import {
   describeMove,
+  cpToWinPercent,
+  classifyWinPercentDrop,
   describePosition,
   detectOpening,
   evalInWords,
@@ -49,13 +53,14 @@ import {
   type ServerHealthStatus,
   type ServerWsEvent,
   isOlderVersion,
+  type RoomPreview,
 } from "@gambitlab/protocol";
 import { Board2D, type BoardArrowShape } from "./components/Board2D";
 import { ChessComScannerView } from "./components/ChessComScannerView";
 import { CoachPanel, type CoachMessage } from "./components/CoachPanel";
 import { GameOver } from "./components/GameOver";
 import { EvalBar } from "./components/EvalBar";
-import { GameRow, GamesScreen } from "./components/GamesScreen";
+import { GameRow, GamesScreen, NameAvatar, OpponentAvatar } from "./components/GamesScreen";
 import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions";
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
@@ -64,7 +69,21 @@ import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { UpdateRequired } from "./components/UpdateRequired";
-import { MyModes, newMode, SaveMode, type CustomMode } from "./components/CustomModes";
+import { finishWebLogin, loadAccount, refreshAccount, type Account } from "./bridge/account";
+import { LoginPrompt, shouldPromptLogin } from "./components/AccountCard";
+import { FriendsPanel } from "./components/FriendsPanel";
+import { InviteToasts } from "./components/InviteToasts";
+import { authed } from "./bridge/account";
+import { dismissInvite, ping, sendInvite, type Activity, type SocialFriend, type SocialState } from "./bridge/social";
+import { appInBackground, askNotifyPermission, notify, showUnread } from "./bridge/notify";
+import { isDesktop } from "./bridge/native";
+import { ModeIdeas, MyModes, newMode, presetMode, SaveMode, type CustomMode } from "./components/CustomModes";
+import { resolveStartFen } from "./components/modePresets";
+import { DrillPanel, type DrillRow, type DrillStatus } from "./components/DrillPanel";
+import { EnginePanel } from "./components/EnginePanel";
+import { rememberTour, shouldOfferTour, Tour, TourOffer, type TourStep } from "./components/tutorial/Tour";
+import { GameSummary, playedLevel } from "./components/GameSummary";
+import { cacheReview, cachedReview } from "./bridge/reviewCache";
 import { hasUnread, loadSeenVersion, markSeen, RELEASES, unreadReleases, WhatsNew } from "./components/WhatsNew";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot, Toggle } from "./components/ui";
@@ -84,6 +103,7 @@ import {
   computeStats,
   deleteGameRecord,
   getTabSessionId,
+  loadDeleted,
   loadSavedGames,
   loadSettings,
   saveGameRecords,
@@ -101,6 +121,7 @@ type ScreenMode =
   | "bot_match"
   | "multiplayer_match"
   | "analysis"
+  | "game_summary"
   | "chesscom_scanner"
   | "profile"
   | "settings";
@@ -161,6 +182,7 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   bot_match: "Contre un bot",
   multiplayer_match: "Avec un ami",
   analysis: "Analyse",
+  game_summary: "Résumé de partie",
   chesscom_scanner: "Diagnostic",
   profile: "Profil",
   settings: "Paramètres",
@@ -194,15 +216,19 @@ export function App() {
   const depthRef = useRef(0);
   const hasMatch = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const summaryRecordRef = useRef<SavedGameRecord | null>(null);
   const show = useCallback((s: ScreenMode, d: number) => {
     screenRef.current = s;
     depthRef.current = d;
     setScreen(s);
     setDepth(d);
   }, []);
+  /** Screen left by the last navigation: "Retour" from an analysis depends on it */
+  const prevScreen = useRef<ScreenMode>("home");
   const navigate = useCallback(
     (s: ScreenMode) => {
       if (s === screenRef.current) return;
+      prevScreen.current = screenRef.current;
       const d = depthRef.current + 1;
       window.history.pushState({ screen: s, depth: d }, "", window.location.pathname);
       show(s, d);
@@ -221,9 +247,22 @@ export function App() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [show]);
-  // Every screen opens at its top
+  // Lists come back where they were left (home, games, diagnostic); other screens open at their top
+  const scrollMemo = useRef<Record<string, number>>({});
+  const KEEP_SCROLL: ScreenMode[] = ["home", "games", "chesscom_scanner", "game_summary"];
+  /** One position per screen, and per game for summaries */
+  const scrollKey = useRef("home");
   useLayoutEffect(() => {
-    scrollRef.current?.scrollTo(0, 0);
+    const el = scrollRef.current;
+    if (!el) return;
+    scrollKey.current = screen === "game_summary" ? `game_summary:${summaryRecordRef.current?.id ?? ""}` : screen;
+    el.scrollTo(0, KEEP_SCROLL.includes(screen) ? (scrollMemo.current[scrollKey.current] ?? 0) : 0);
+    const onScroll = () => {
+      scrollMemo.current[scrollKey.current] = el.scrollTop;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
   const [orientation, setOrientation] = useState<Side>("white");
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
@@ -239,6 +278,35 @@ export function App() {
   }, []);
   const serverUrl = channel().test ? channel().url : (settings.serverUrl ?? resolveDefaultServerUrl());
   const [byokApiKey, setByokApiKey] = useState("");
+  /** Optional account (sign-in through GitHub...) */
+  const [account, setAccount] = useState<Account | null>(() => loadAccount()?.account ?? null);
+
+  // Bots and creating rooms need an account: ask, then carry on with what was asked
+  const accountRef = useRef<Account | null>(account);
+  accountRef.current = account;
+  const [accountGate, setAccountGate] = useState<{ reason: string; then: () => void } | null>(null);
+  const needAccount = (reason: string, then: () => void) => setAccountGate({ reason, then });
+  /** Message for the account card, e.g. a provider already linked elsewhere */
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
+  useEffect(() => {
+    // Website version, back from the browser sign-in: finish it and show the profile
+    if (window.location.hash.startsWith("#auth=")) {
+      void finishWebLogin(serverUrl).then(
+        (a) => {
+          if (a) {
+            setAccount(a);
+            navigate("profile"); // through the app's navigation, so "Retour" works
+          }
+        },
+        (err) => {
+          setAccountNotice(err instanceof Error ? err.message : String(err));
+          navigate("profile");
+        },
+      );
+    } else {
+      void refreshAccount(serverUrl).then(setAccount);
+    }
+  }, [serverUrl]);
   const [health, setHealth] = useState<ServerHealthStatus | null>(null);
   const [games, setGames] = useState<SavedGameRecord[]>(loadSavedGames);
   const [seenVersion, setSeenVersion] = useState<string | null>(() => {
@@ -297,7 +365,32 @@ export function App() {
   const [previewing, setPreviewing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [live, setLive] = useState<EngineAnalyzeResponse | null>(null);
+  /** Replaying a lost position from the diagnostic (exercise mode of the analysis screen) */
+  const [drill, setDrill] = useState<{
+    list: CriticalBlunderPuzzle[];
+    index: number;
+    status: DrillStatus;
+    hint: 0 | 1 | 2;
+    tries: number;
+    message: string | null;
+    shapes: BoardArrowShape[];
+    line: string[];
+    /** The move played in the real game, and what it gave */
+    gameUci: string | null;
+    gameEval: string | null;
+    rows: DrillRow[];
+    /** Verdict mark over the piece on the board */
+    badge: { square: string; kind: string } | null;
+    /** Stockfish's line from the position (UCI), to replay on the board */
+    pv: string[];
+  } | null>(null);
+  /** Step of that line shown on the board (0 = the exercise itself) */
+  const [drillStep, setDrillStep] = useState(0);
   const [pgnInput, setPgnInput] = useState("");
+  /** Tab the settings open on: the help button opens the Tuto */
+  const [settingsTab, setSettingsTab] = useState("Échiquier");
+  /** Analyser tab: choose what to analyse before the board */
+  const [analysisHome, setAnalysisHome] = useState(false);
   const lastEval = useRef<BarEval>(EVEN);
 
   // Coach
@@ -320,6 +413,8 @@ export function App() {
   const ensureWsRef = useRef<() => Promise<WebSocket>>(() => Promise.reject(new Error("init")));
   const joinMessage = useRef<(code: string) => string>(() => "");
   const [roomCodeInput, setRoomCodeInput] = useState("");
+  /** Rules of the room whose code is being typed, before joining it */
+  const [roomPreview, setRoomPreview] = useState<RoomPreview | { error: string } | null>(null);
   const [room, setRoom] = useState<(RoomStatePayload & { receivedAt: number }) | null>(null);
   const [wsError, setWsError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
@@ -364,7 +459,8 @@ export function App() {
   const syncChessCom = useCallback(
     async (username: string): Promise<number> => {
       const p = await fetchChessComProfile(serverUrl, username, 50);
-      const known = new Set(loadSavedGames().map((g) => g.id));
+      // Games already there, or deleted by the player: never brought back
+      const known = new Set([...loadSavedGames().map((g) => g.id), ...Object.keys(loadDeleted())]);
       const fresh = p.recentGames
         .map(
           (g): SavedGameRecord => ({
@@ -498,6 +594,13 @@ export function App() {
             inProgress: !finished,
             openingName: detectOpening(state.movesSan)?.name,
             accuracy: known?.accuracy,
+            opponentAvatar:
+              state.yourColor === "white" || state.yourColor === "black"
+                ? (() => {
+                    const p = state.profiles?.[state.yourColor === "white" ? "black" : "white"];
+                    return p ? { avatar: p.avatar, color: p.color } : known?.opponentAvatar;
+                  })()
+                : known?.opponentAvatar,
             pgn: tree.toPgn(),
           });
         }
@@ -547,15 +650,38 @@ export function App() {
   };
 
   const createRoom = (modeName?: string) => {
+    if (!accountRef.current) {
+      needAccount("Créer une salle demande un compte. Sans compte, tu peux rejoindre la salle d'un ami avec son code.", () => createRoom(modeName));
+      return;
+    }
     void openRoom({
       type: "create_room",
       initialSeconds: settings.mpMinutes * 60,
       incrementSeconds: settings.mpIncrement,
       preferredColor: settings.mpColor,
-      startFen: settings.mpFen.trim() || undefined,
+      startFen: resolveStartFen(settings.mpFen) || undefined,
       modeName,
+      authToken: loadAccount()?.token,
     });
   };
+  useEffect(() => {
+    const code = roomCodeInput.trim().toUpperCase().replace(/^GL-?/, "");
+    if (!/^\d{4}$/.test(code)) {
+      setRoomPreview(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      apiFetch(`${serverUrl.replace(/\/$/, "")}/api/rooms/${code}`, { signal: controller.signal })
+        .then(async (res) => setRoomPreview((await res.json()) as RoomPreview | { error: string }))
+        .catch(() => {});
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [roomCodeInput, serverUrl]);
+
   const joinRoom = (raw: string) => {
     const code = raw.trim().toUpperCase();
     if (code) void openRoom({ type: "join_room", roomCode: code });
@@ -617,12 +743,14 @@ export function App() {
     return c && c.fenAfter === fen ? c : null;
   }, [screen, review, node.ply, fen]);
 
-  useEffect(() => setPreviewing(false), [fen, screen]);
+  useEffect(() => {
+    setPreviewing(false);
+  }, [fen, screen]);
 
   // During a bot match, only evaluate when it is the human's turn: the bar then moves once per
   // full exchange instead of bouncing between the two half-moves.
   const shouldEvaluate =
-    screen === "analysis" ||
+    (screen === "analysis" && !drill) ||
     (screen === "bot_match" && match !== null && !matchEnd && status.turn === match.humanColor);
 
   useEffect(() => {
@@ -638,6 +766,64 @@ export function App() {
   }, [shouldEvaluate, screen, serverUrl, fen]);
 
   const liveHere = live && live.fen === fen ? live : null;
+  useEffect(() => {
+    if (!(review || drill || reviewLoading)) return;
+    // Opened from the Analyser choices: "Retour" comes back to them
+    if (analysisHome) prevScreen.current = "analysis";
+    setAnalysisHome(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [review, drill, reviewLoading]);
+
+  // ---------------------------------------------------------- Variations
+  /** Evaluations already seen, to judge each move of a variation from the one before it */
+  /** Engine line under the mouse, drawn on the board */
+  const [engineShapes, setEngineShapes] = useState<BoardArrowShape[] | null>(null);
+  /** The other side's best moves if it could play now: its threats */
+  const [threat, setThreat] = useState<EngineAnalyzeResponse | null>(null);
+  const threatFen = (() => {
+    const f = fen.split(" ");
+    f[1] = f[1] === "w" ? "b" : "w";
+    f[3] = "-";
+    return f.join(" ");
+  })();
+  useEffect(() => {
+    setEngineShapes(null);
+    if (screen !== "analysis" || drill || status.isCheck) return;
+    const controller = new AbortController();
+    // After the main analysis: one engine at a time
+    const t = window.setTimeout(() => {
+      fetchEngineAnalysis(serverUrl, threatFen, [], 11, 3, controller.signal)
+        .then(setThreat)
+        .catch(() => {});
+    }, 600);
+    return () => {
+      window.clearTimeout(t);
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen, screen, drill, serverUrl]);
+  const evalSeen = useRef(new Map<string, { cp: number; mate: number | null }>());
+  useEffect(() => {
+    const top = live?.lines[0];
+    if (live && top) evalSeen.current.set(live.fen, { cp: top.evalCpWhite, mate: top.mateWhite });
+  }, [live]);
+  const mainIds = new Set(tree.getMainlineNodes().map((n) => n.id));
+  /** On a move the game did not have: the player is exploring */
+  const inVariant = screen === "analysis" && !drill && node.ply > 0 && analysisTree.current.root.children.length > 0 && !mainIds.has(node.id);
+  const variantKind = (() => {
+    if (!inVariant || !node.uci) return null;
+    const before = evalSeen.current.get(path[path.length - 2]?.fen ?? tree.root.fen);
+    const after = liveHere?.lines[0];
+    if (!before || !after) return null;
+    const mover = (path[path.length - 2]?.fen ?? tree.root.fen).split(" ")[1] === "b" ? -1 : 1;
+    return classifyWinPercentDrop(cpToWinPercent(before.cp * mover), cpToWinPercent(after.evalCpWhite * mover));
+  })();
+  const backToGame = () => {
+    // Up to where the variation left the game
+    const t = analysisTree.current;
+    while (t.current.parentId && !mainIds.has(t.current.id)) t.goBack();
+    bumpTree();
+  };
 
   const barEval = useMemo((): BarEval => {
     let next: BarEval | null = null;
@@ -738,6 +924,10 @@ export function App() {
     color: Side | "random",
     opts: { fen?: string; resume?: SavedGameRecord } = {},
   ) => {
+    if (!accountRef.current) {
+      needAccount("Jouer contre les bots demande un compte.", () => startMatch(color, opts));
+      return;
+    }
     const saved = opts.resume;
     const humanColor: Side =
       saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
@@ -756,7 +946,8 @@ export function App() {
       coach: settings.botCoach,
     };
     hasMatch.current = true;
-    matchTree.current = new GameTree(opts.fen ?? (settings.botFen.trim() || INITIAL_FEN));
+    // Chess960 draws a new position for each game
+    matchTree.current = new GameTree(opts.fen ?? (resolveStartFen(settings.botFen) || INITIAL_FEN));
     if (saved) matchTree.current.loadPgnMoves(saved.pgn);
     const ms = m.minutes * 60_000 || null;
     const resumedClocks = saved?.clocks && matchTree.current.root.children.length > 0;
@@ -840,25 +1031,30 @@ export function App() {
 
   // ----------------------------------------------------------------- Analysis
   const openReview = useCallback(
-    async (pgn: string, record?: SavedGameRecord) => {
+    async (pgn: string, record?: SavedGameRecord, color?: "white" | "black", summary = false) => {
       const fresh = new GameTree();
       const loaded = fresh.loadPgnMoves(pgn);
       fresh.goToStart();
       analysisTree.current = fresh;
       lastEval.current = EVEN;
-      setOrientation(record?.playerColor ?? "white");
+      setOrientation(record?.playerColor ?? color ?? "white");
       resetCoach();
       setReview(null);
       setNotice(null);
       setReviewError(loaded === 0 ? "Fichier illisible : aucun coup valide trouvé." : null);
-      navigate("analysis");
+      setSummaryRecord(record ?? null);
+      // From the home screen and the game list: the summary first, the board one click away
+      navigate(summary ? "game_summary" : "analysis");
       bumpTree();
       if (loaded === 0) return;
 
-      setReviewLoading(true);
+      // Already analysed on this device: instant
+      const kept = cachedReview(pgn);
+      setReviewLoading(!kept);
       try {
-        const res = await fetchFullGameReview(serverUrl, pgn);
+        const res = kept ?? (await fetchFullGameReview(serverUrl, pgn));
         if (analysisTree.current !== fresh) return; // another game was opened meanwhile
+        if (!kept) cacheReview(pgn, res);
         setReview(res);
         if (record) {
           upsertGame({
@@ -900,17 +1096,310 @@ export function App() {
     void openReview(text, record);
   };
 
-  const practiceBlunder = (p: CriticalBlunderPuzzle) => {
+  // ------------------------------------------------------------- Exercises
+  /** Stockfish's best line from the exercise position, asked for once */
+  const drillBest = useRef<{ fen: string; line: EngineAnalyzeResponse["lines"][number] } | null>(null);
+  const drillPuzzle = drill ? drill.list[drill.index]! : null;
+
+  const pieceOf = (fen: string, uci: string) => /^(L[ea] [^ ]+ [a-h][1-8])/.exec(describeMove(fen, uci))?.[1] ?? "ta pièce";
+  /** A line of moves from a position, in plain words */
+  const lineInWords = (fen: string, pvUci: string[], plies = 5) => {
+    const t = new GameTree(fen);
+    const out: string[] = [];
+    for (const uci of pvUci.slice(0, plies)) {
+      const before = t.current.fen;
+      if (!t.playUci(uci)) break;
+      out.push(describeMove(before, uci));
+    }
+    return out;
+  };
+  const bestFor = async (fen: string) => {
+    if (drillBest.current?.fen === fen) return drillBest.current.line;
+    const r = await fetchEngineAnalysis(serverUrl, fen, [], 14, 1);
+    const line = r.lines[0]!;
+    drillBest.current = { fen, line };
+    return line;
+  };
+
+  /** "Ton coup dans la partie" row, and its arrow, shown from the start */
+  const gameRow = (d: { gameUci: string | null; gameEval: string | null }, p: CriticalBlunderPuzzle): DrillRow[] =>
+    d.gameUci
+      ? [{ tone: "game", kind: gameKind(p), label: "Ton coup dans la partie", move: describeMove(p.fenBefore, d.gameUci), eval: d.gameEval ?? undefined }]
+      : [];
+  const gameKind = (p: CriticalBlunderPuzzle) => (p.evalDropPawns >= 3 ? "blunder" : "mistake");
+  const gameArrow = (d: { gameUci: string | null }): BoardArrowShape[] => (d.gameUci ? [arrowOf(d.gameUci, "paleRed")] : []);
+  const gameBadge = (d: { gameUci: string | null }, p: CriticalBlunderPuzzle) => (d.gameUci ? { square: d.gameUci.slice(2, 4), kind: gameKind(p) } : null);
+
+  /** Where the exercises came from, to go back to the game review */
+  const drillReturn = useRef<{ pgn: string; review: GameReviewResponse; ply: number; orientation: Side; screen: ScreenMode } | null>(null);
+  const [summaryRecord, setSummaryRecord] = useState<SavedGameRecord | null>(null);
+  summaryRecordRef.current = summaryRecord;
+  // The summary fills in once its review is there: put it back where it was then
+  useLayoutEffect(() => {
+    if (screen === "game_summary" && review) scrollRef.current?.scrollTo(0, scrollMemo.current[scrollKey.current] ?? 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [review, screen]);
+
+  // The player's mistakes in the reviewed game, as exercises (side at the bottom of the board)
+  const reviewDrills = useMemo(() => {
+    if (!review) return [];
+    // Bot games have no names in their PGN: "Dans cette partie" then
+    const named = review.headers.white && review.headers.black && !(review.headers.white === "Blancs" && review.headers.black === "Noirs");
+    const label = named ? `${review.headers.white} - ${review.headers.black}` : "";
+    return review.plies
+      .filter((pl) => pl.mover === orientation && (pl.classification === "mistake" || pl.classification === "blunder" || pl.classification === "missed_win"))
+      .map((pl) => {
+        const prev = review.plies[pl.ply - 2]?.evalCpWhite ?? 0;
+        const sign = pl.mover === "white" ? 1 : -1;
+        const drop = Math.round(Math.min(20, Math.max(0, ((prev - pl.evalCpWhite) * sign) / 100)) * 10) / 10;
+        const moveNumber = Math.ceil(pl.ply / 2);
+        let material = 0;
+        for (const c of pl.fenBefore.split(" ")[0]!) material += ({ q: 9, r: 5, b: 3, n: 3 } as Record<string, number>)[c.toLowerCase()] ?? 0;
+        const puzzle: CriticalBlunderPuzzle = {
+          gameLabel: label,
+          moveNumber,
+          playerColor: pl.mover,
+          fenBefore: pl.fenBefore,
+          playedSan: pl.san,
+          playedUci: pl.uci,
+          winBefore: Math.round(pl.mover === "white" ? (review.plies[review.plies.indexOf(pl) - 1]?.winPercentWhite ?? 50) : 100 - (review.plies[review.plies.indexOf(pl) - 1]?.winPercentWhite ?? 50)),
+          winAfter: Math.round(pl.mover === "white" ? pl.winPercentWhite : 100 - pl.winPercentWhite),
+          bestSan: pl.bestSan,
+          bestUci: pl.bestUci,
+          evalDropPawns: drop,
+          phase: material <= 26 ? "endgame" : moveNumber <= 10 ? "opening" : "middlegame",
+        };
+        // What happened, in words: only from the moves themselves
+        const idx = review.plies.indexOf(pl);
+        const next = review.plies[idx + 1];
+        const themes: string[] = [];
+        if (pl.classification === "missed_win") themes.push("Gain manqué");
+        if (pl.bestSan.includes("#")) themes.push("Mat manqué");
+        else if (pl.bestSan.includes("=")) themes.push("Promotion manquée");
+        else if (pl.bestSan.includes("x") && !pl.san.includes("x")) themes.push("Prise manquée");
+        else if (pl.bestSan.includes("+") && !pl.san.includes("+")) themes.push("Échec manqué");
+        if (next?.san.includes("x") && next.uci.slice(2, 4) === pl.uci.slice(2, 4)) themes.push("Pièce laissée en prise");
+        else if (next?.san.includes("#")) themes.push("Mat subi");
+        else if (next?.san.includes("x")) themes.push("Prise adverse ensuite");
+        const myWin = (w: number) => Math.round(pl.mover === "white" ? w : 100 - w);
+        const before = myWin(review.plies[idx - 1]?.winPercentWhite ?? 50);
+        return {
+          puzzle,
+          row: {
+            ply: pl.ply,
+            kind: pl.classification,
+            moveNumber,
+            played: pl.playedText,
+            best: pl.bestText,
+            drop,
+            fen: pl.fenBefore,
+            playedUci: pl.uci,
+            bestUci: pl.bestUci,
+            phase: puzzle.phase,
+            before,
+            after: myWin(pl.winPercentWhite),
+            themes,
+          },
+        };
+      });
+  }, [review, orientation, showSan]);
+
+  // Back on a summary whose review was set aside (exercises, history): reopen it, instantly from the device
+  useEffect(() => {
+    if (screen !== "game_summary" || review || reviewLoading || reviewError || !summaryRecord) return;
+    void openReview(summaryRecord.pgn, summaryRecord, undefined, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, review, reviewLoading, reviewError, summaryRecord]);
+
+  const drillFromReview = (index: number) => {
+    if (!review) return;
+    drillReturn.current = { pgn: analysisTree.current.toPgn(), review, ply: node.ply, orientation, screen };
+    startDrill(reviewDrills.map((d) => d.puzzle), index);
+  };
+  const exitDrill = () => {
+    const back = drillReturn.current;
+    drillReturn.current = null;
+    setDrill(null);
+    if (!back) return;
+    const t = new GameTree();
+    t.loadPgnMoves(back.pgn);
+    t.goToStart();
+    for (let i = 0; i < back.ply; i++) t.goForward(0);
+    analysisTree.current = t;
+    setOrientation(back.orientation);
+    setReview(back.review);
+    bumpTree();
+    if (back.screen === "game_summary") navigate("game_summary");
+  };
+
+  const startDrill = (list: CriticalBlunderPuzzle[], index: number) => {
+    const p = list[index]!;
     analysisTree.current = new GameTree(p.fenBefore);
     lastEval.current = EVEN;
     setOrientation(p.playerColor);
     setReview(null);
     setReviewError(null);
     resetCoach();
-    setNotice(`${p.gameLabel}, coup ${p.moveNumber}. À toi de trouver mieux que ${showSan(p.playedSan)}.`);
-    navigate("analysis");
+    setNotice(null);
+    resetCoach();
+    const gameNode = new GameTree(p.fenBefore).playSan(p.playedSan);
+    const gameUci = gameNode?.uci ?? null;
+    const base = { gameUci, gameEval: null };
+    setDrill({ list, index, status: "solving", hint: 0, tries: 0, message: null, shapes: gameArrow(base), line: [], pv: [], ...base, rows: gameRow(base, p), badge: gameBadge(base, p) });
+    void bestFor(p.fenBefore).catch(() => {});
+    // What the game move gave, to compare with every try
+    if (gameNode) {
+      void fetchEngineAnalysis(serverUrl, gameNode.fen, [], 12, 1).then(
+        (r) => {
+          const top = r.lines[0];
+          if (!top) return;
+          const gameEval = evalText(top.evalCpWhite, top.mateWhite);
+          setDrill((d) => (d && d.gameUci === gameUci && d.list[d.index] === p ? { ...d, gameEval, rows: d.rows.map((row) => (row.tone === "game" ? { ...row, eval: gameEval } : row)) } : d));
+        },
+        () => {},
+      );
+    }
+    if (screen !== "analysis") navigate("analysis");
     bumpTree();
   };
+  const practiceBlunder = (p: CriticalBlunderPuzzle, list: CriticalBlunderPuzzle[] = [p]) => {
+    drillReturn.current = null;
+    startDrill(list, Math.max(0, list.indexOf(p)));
+  };
+
+  /** "avantage décisif aux Blancs (+8,0)" / "mat en 3 pour les Noirs" */
+  const evalText = (cp: number, mate: number | null) => {
+    const words = evalInWords(cp, mate);
+    const lower = words.charAt(0).toLowerCase() + words.slice(1);
+    return mate !== null ? lower : `${cp >= 0 ? "+" : ""}${(cp / 100).toFixed(1).replace(".", ",")} · ${lower}`;
+  };
+  const arrowOf = (uci: string, brush: BoardArrowShape["brush"]): BoardArrowShape => ({ orig: uci.slice(0, 2), dest: uci.slice(2, 4), brush });
+
+  /** A try in the exercise: Stockfish compares it with the best move and with the game move. */
+  const checkDrillMove = async (uci: string) => {
+    if (!drill || !drillPuzzle) return;
+    const p = drillPuzzle;
+    const sign = p.playerColor === "white" ? 1 : -1;
+    setDrill((d) => d && { ...d, status: "checking", tries: d.tries + 1, shapes: gameArrow(d), message: null });
+    try {
+      const best = await bestFor(p.fenBefore);
+      const after = analysisTree.current.current.fen;
+      const exact = uci === best.bestUci || uci === p.bestUci;
+      const mine = exact ? null : (await fetchEngineAnalysis(serverUrl, after, [], 12, 1)).lines[0];
+      const winBest = cpToWinPercent(best.evalCpWhite * sign);
+      const winMine = mine ? cpToWinPercent(mine.evalCpWhite * sign) : winBest;
+      const lost = mine ? Math.abs(best.evalCpWhite - mine.evalCpWhite) / 100 : 0;
+      const tryRow = (tone: DrillRow["tone"], label: string): DrillRow => ({
+        tone,
+        label,
+        move: describeMove(p.fenBefore, uci),
+        eval: mine ? evalText(mine.evalCpWhite, mine.mateWhite) : evalText(best.evalCpWhite, best.mateWhite),
+      });
+      const bestRow: DrillRow = { tone: "best", kind: "best", label: "Le meilleur coup", move: describeMove(p.fenBefore, best.bestUci), eval: evalText(best.evalCpWhite, best.mateWhite) };
+      if (!mine || winBest - winMine <= 4 || winMine >= 90) {
+        const close = mine && winBest - winMine <= 4;
+        setDrill((d) =>
+          d && {
+            ...d,
+            status: "right",
+            rows: [
+              ...gameRow(d, p),
+              { ...tryRow("ok", exact ? "Ton coup : le meilleur" : close ? "Ton coup : presque aussi fort" : "Ton coup : bon, tu restes gagnant"), kind: exact ? "best" : close ? "great" : "good" },
+              ...(exact ? [] : [{ ...bestRow, label: close ? "Le choix de Stockfish" : `Encore plus fort (${lost.toFixed(1).replace(".", ",")} de mieux)` }]),
+            ],
+            shapes: [...gameArrow(d), arrowOf(uci, "green"), ...(exact ? [] : [arrowOf(best.bestUci, "paleGreen")])],
+            badge: { square: uci.slice(2, 4), kind: exact ? "best" : close ? "great" : "good" },
+            line: lineInWords(p.fenBefore, best.pvUci, 8),
+            pv: best.pvUci.slice(0, 8),
+          },
+        );
+        return;
+      }
+      // Wrong: how much it costs, and what the opponent would answer
+      const reply = mine.bestUci;
+      setDrill((d) =>
+        d && {
+          ...d,
+          status: "wrong",
+          rows: [
+            ...gameRow(d, p),
+            { ...tryRow("bad", "Ton essai"), kind: lost >= 3 ? "blunder" : lost >= 1 ? "mistake" : "inaccuracy", detail: `${lost.toFixed(1).replace(".", ",")} de moins que le meilleur coup` },
+            ...(reply ? [{ tone: "reply" as const, label: "La réponse de l'adversaire", move: describeMove(after, reply) }] : []),
+          ],
+          shapes: [...gameArrow(d), arrowOf(uci, "red"), ...(reply ? [arrowOf(reply, "blue")] : [])],
+          badge: { square: uci.slice(2, 4), kind: lost >= 3 ? "blunder" : lost >= 1 ? "mistake" : "inaccuracy" },
+          line: [],
+        },
+      );
+    } catch (err) {
+      setDrill((d) => d && { ...d, status: "solving", message: `Vérification impossible : ${err instanceof Error ? err.message : String(err)}` });
+    }
+  };
+  const retryDrill = () => {
+    if (!drill || !drillPuzzle) return;
+    analysisTree.current = new GameTree(drillPuzzle.fenBefore);
+    setDrill({ ...drill, status: "solving", message: null, shapes: gameArrow(drill), rows: gameRow(drill, drillPuzzle), line: [], pv: [], badge: gameBadge(drill, drillPuzzle) });
+    bumpTree();
+  };
+  const hintDrill = async () => {
+    if (!drill || !drillPuzzle) return;
+    const p = drillPuzzle;
+    const best = await bestFor(p.fenBefore).catch(() => null);
+    const uci = best?.bestUci ?? p.bestUci;
+    const level = drill.hint === 0 ? 1 : 2;
+    setDrill((d) =>
+      d && {
+        ...d,
+        hint: level,
+        message:
+          level === 1
+            ? `Indice : regarde ${pieceOf(p.fenBefore, uci).replace(/^L/, "l")} (cercle jaune).`
+            : `Indice : ${describeMove(p.fenBefore, uci).toLowerCase()} (flèche jaune).`,
+        shapes: [...gameArrow(d), level === 1 ? { orig: uci.slice(0, 2), brush: "yellow" } : arrowOf(uci, "yellow")],
+      },
+    );
+  };
+  const revealDrill = async () => {
+    if (!drill || !drillPuzzle) return;
+    const p = drillPuzzle;
+    analysisTree.current = new GameTree(p.fenBefore);
+    bumpTree();
+    try {
+      const best = await bestFor(p.fenBefore);
+      setDrill((d) =>
+        d && {
+          ...d,
+          status: "revealed",
+          message: null,
+          rows: [...gameRow(d, p), { tone: "best", kind: "best", label: "Le meilleur coup", move: describeMove(p.fenBefore, best.bestUci), eval: evalText(best.evalCpWhite, best.mateWhite) }],
+          shapes: [...gameArrow(d), arrowOf(best.bestUci, "green")],
+          badge: { square: best.bestUci.slice(2, 4), kind: "best" },
+          line: lineInWords(p.fenBefore, best.pvUci, 8),
+          pv: best.pvUci.slice(0, 8),
+        },
+      );
+    } catch (err) {
+      setDrill((d) => d && { ...d, message: `Solution indisponible : ${err instanceof Error ? err.message : String(err)}` });
+    }
+  };
+  useEffect(() => setDrillStep(0), [drill?.index, drill?.status, drill?.list]);
+  /** Positions along Stockfish's line, for stepping through it */
+  const lineFens = useMemo(() => {
+    if (!drill || !drillPuzzle || !drill.pv.length) return [];
+    const t = new GameTree(drillPuzzle.fenBefore);
+    const out = [drillPuzzle.fenBefore];
+    for (const uci of drill.pv) {
+      if (!t.playUci(uci)) break;
+      out.push(t.current.fen);
+    }
+    return out;
+  }, [drill, drillPuzzle]);
+  const stepping = Boolean(drill && drillStep > 0 && lineFens[drillStep]);
+
+  // Leaving the analysis screen ends the exercise
+  useEffect(() => {
+    if (screen !== "analysis") setDrill(null);
+  }, [screen]);
 
   const nav = useCallback(
     (where: "start" | "back" | "forward" | "end") => {
@@ -978,14 +1467,16 @@ export function App() {
         if (played) afterMatchMove(match, mover, played);
         return;
       }
+      if (drill && drill.status !== "solving") return;
       const played = analysisTree.current.playUci(uci);
       if (!played) return;
       const st = analysisTree.current.getStatus();
       playMoveSound(st.isCheckmate, st.isCheck, played.isCapture, played.isCastle);
       bumpTree();
+      if (drill) void checkDrillMove(played.uci ?? uci);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [screen, room, match, matchEnd, afterMatchMove, playMoveSound, bumpTree],
+    [screen, room, match, matchEnd, afterMatchMove, playMoveSound, bumpTree, drill],
   );
 
   const movableColor: Side | "both" | "none" =
@@ -1000,22 +1491,55 @@ export function App() {
           : "none"
         : previewing
           ? "none"
-          : "both";
+          : drill && drillPuzzle
+            ? drill.status === "solving" && !stepping
+              ? drillPuzzle.playerColor
+              : "none"
+            : "both";
 
-  const boardFen = previewing && matched ? matched.fenBefore : fen;
+  const boardFen = stepping ? lineFens[drillStep]! : previewing && matched ? matched.fenBefore : fen;
   const shapes = useMemo((): BoardArrowShape[] => {
+    if (screen === "analysis" && drill && stepping) {
+      // The player's moves in green, the opponent's in blue
+      return [{ orig: drill.pv[drillStep - 1]!.slice(0, 2), dest: drill.pv[drillStep - 1]!.slice(2, 4), brush: drillStep % 2 === 1 ? "green" : "blue" }];
+    }
+    if (screen === "analysis" && drill)
+      return coachShapes && coachShapes.fen === boardFen
+        ? [...drill.shapes.filter((d) => !coachShapes.shapes.some((c) => c.orig === d.orig && c.dest === d.dest)), ...coachShapes.shapes]
+        : drill.shapes;
     if (coachShapes && coachShapes.fen === boardFen) return coachShapes.shapes;
-    const arrow = (uci: string, brush: "green" | "red"): BoardArrowShape => ({
+    const arrow = (uci: string, brush: BoardArrowShape["brush"]): BoardArrowShape => ({
       orig: uci.slice(0, 2),
       dest: uci.slice(2, 4),
       brush,
     });
     if (screen === "analysis") {
       if (previewing && matched) return [arrow(matched.uci, "red"), arrow(matched.bestUci, "green")];
+      // The move that led here, in the colour of its verdict (pale blue for a free move or a variation)
+      const played: BoardArrowShape[] =
+        settings.moveArrows && node.uci
+          ? [
+              {
+                ...arrow(node.uci, "green"),
+                brush: !matched
+                  ? variantKind === "inaccuracy"
+                    ? "yellow"
+                    : variantKind === "mistake" || variantKind === "blunder"
+                      ? "red"
+                      : variantKind
+                        ? "green"
+                        : "paleBlue"
+                  : matched.classification === "inaccuracy"
+                    ? "yellow"
+                    : matched.classification === "mistake" || matched.classification === "blunder" || matched.classification === "missed_win"
+                      ? "red"
+                      : "green",
+              },
+            ]
+          : [];
+      if (engineShapes) return [...played, ...engineShapes];
       const best = liveHere?.lines[0];
-      return !review && settings.showEngineArrows && best && node.ply > 0
-        ? [arrow(best.bestUci, "green")]
-        : [];
+      return !review && settings.showEngineArrows && best && node.ply > 0 ? [...played, arrow(best.bestUci, "paleGreen")] : played;
     }
     const best = liveHere?.lines[0];
     if (screen === "bot_match" && best && hintStage > 0) {
@@ -1024,7 +1548,7 @@ export function App() {
         : [arrow(best.bestUci, "green")];
     }
     return [];
-  }, [screen, previewing, matched, liveHere, review, settings.showEngineArrows, node.ply, hintStage, coachShapes, boardFen]);
+  }, [screen, previewing, matched, liveHere, review, settings.showEngineArrows, settings.moveArrows, node.ply, node.uci, hintStage, coachShapes, boardFen, drill, stepping, drillStep, variantKind, engineShapes]);
 
   const lastMove = useMemo(
     (): [string, string] | undefined =>
@@ -1066,6 +1590,80 @@ export function App() {
       if (epoch === coachEpoch.current) setCoachMessages((m) => [...m, { role: "coach", text }]);
     };
     try {
+      // Exercise: the coach talks about the exercise position, the game move and the best one
+      if (drill && drillPuzzle) {
+        const p = drillPuzzle;
+        const best = await bestFor(p.fenBefore).catch(() => null);
+        const cur = analysisTree.current.current;
+        const tryUci = cur.ply === 1 && cur.uci ? cur.uci : null;
+        const known: Array<{ fenBefore: string; uci: string }> = [];
+        if (drill.gameUci) known.push({ fenBefore: p.fenBefore, uci: drill.gameUci });
+        if (tryUci) known.push({ fenBefore: p.fenBefore, uci: tryUci });
+        const planText: string[] = [];
+        if (best) {
+          const line = new GameTree(p.fenBefore);
+          for (const uci of best.pvUci.slice(0, 4)) {
+            const at = line.current.fen;
+            if (!line.playUci(uci)) break;
+            known.push({ fenBefore: at, uci });
+            planText.push(describeMove(at, uci));
+          }
+        }
+        const facts = [
+          ...(drill.gameUci ? [`Dans sa partie, le joueur a joué : ${describeMove(p.fenBefore, drill.gameUci)}. C'était une erreur.`] : []),
+          ...(drill.gameEval ? [`Après ce coup de la partie : ${drill.gameEval}.`] : []),
+          ...(tryUci ? [`À l'exercice, il vient d'essayer : ${describeMove(p.fenBefore, tryUci)}.`] : []),
+          ...(best ? [`Avec le meilleur coup : ${evalInWords(best.evalCpWhite, best.mateWhite)}.`] : []),
+          ...positionFacts(p.fenBefore, p.playerColor),
+        ];
+        const req = (q: string) =>
+          askCoach(
+            {
+              fen: p.fenBefore,
+              boardText: describePosition(p.fenBefore),
+              facts,
+              planText,
+              lastMoveText: drill.gameUci ? describeMove(p.fenBefore, drill.gameUci) : undefined,
+              bestMoveSan: best?.bestSan,
+              bestMoveText: best ? describeMove(p.fenBefore, best.bestUci) : undefined,
+              classification: p.evalDropPawns >= 3 ? "blunder" : "mistake",
+              playerColor: p.playerColor,
+              history: history.map((h) => ({ ...h, text: h.text.slice(0, 1500) })),
+              question: q.slice(0, 1000),
+            },
+            {
+              mode: settings.aiMode,
+              serverBaseUrl: serverUrl,
+              headers: clientHeaders(),
+              localOllamaUrl: settings.localOllamaUrl,
+              localModel: settings.localModel,
+              byokBaseUrl: settings.byokBaseUrl,
+              byokModel: settings.byokModel,
+              byokApiKey,
+            },
+          );
+        let res = await req(question);
+        let errors = findCoachErrors(res.explanation, p.fenBefore, known);
+        if (errors.length > 0) {
+          res = await req(`${question}\n(Ta réponse précédente citait des éléments faux : ${errors.join(", ")}. Recommence sans eux.)`);
+          errors = findCoachErrors(res.explanation, p.fenBefore, known);
+        }
+        if (!errors.length && settings.coachArrows && epoch === coachEpoch.current) {
+          // Arrows for what the coach talks about; the solution only once it is found or shown
+          const mv = (uci: string, brush: BoardArrowShape["brush"]): BoardArrowShape => ({ orig: uci.slice(0, 2), dest: uci.slice(2, 4), brush });
+          const solved = drill.status === "right" || drill.status === "revealed";
+          const arrows = [
+            ...(drill.gameUci ? [mv(drill.gameUci, "paleRed" as BoardArrowShape["brush"])] : []),
+            ...(solved && best ? [mv(best.bestUci, "green")] : []),
+            ...(solved && best?.pvUci[1] ? [mv(best.pvUci[1], "blue")] : []),
+          ];
+          const used = new Set(arrows.flatMap((a) => [a.orig, a.dest]));
+          const cited = [...new Set(res.explanation.match(/\b[a-h][1-8]\b/g) ?? [])].filter((sq) => !used.has(sq)).slice(0, 4);
+          setCoachShapes({ fen: p.fenBefore, shapes: [...arrows, ...cited.map((orig) => ({ orig, brush: "yellow" as const }))] });
+        }
+        reply(errors.length ? "Je préfère ne pas affirmer quelque chose de faux sur cette position : regarde la suite prévue par Stockfish, ou repose ta question autrement." : res.explanation);
+        return;
+      }
       // On a reviewed move, talk about the decision (position before it); otherwise about the board
       const top = matched ? undefined : (await analysisHere())?.lines[0];
       const before = path[path.length - 2]?.fen ?? tree.root.fen;
@@ -1161,7 +1759,7 @@ export function App() {
   };
 
   // ------------------------------------------------------------------- Players
-  const material = useMemo(() => getMaterialSummary(boardFen), [boardFen]);
+  const material = useMemo(() => getMaterialSummary(boardFen, tree.root.fen), [boardFen, tree]);
   const myAvatar = <Avatar avatar={settings.avatar} color={settings.avatarColor} />;
 
   const renderPlayer = (side: Side) => {
@@ -1230,9 +1828,25 @@ export function App() {
     return (
       <PlayerBar
         {...common}
-        name={(side === "white" ? headers?.white : headers?.black) ?? sideLabel(side)}
-        subtitle={summary ? `${summary.accuracy}%` : undefined}
-        avatar={<Avatar avatar="knight" color={side === "white" ? "amber" : "slate"} />}
+        name={(summaryRecord ? (side === "white" ? summaryRecord.whiteName : summaryRecord.blackName) : side === "white" ? headers?.white : headers?.black) ?? sideLabel(side)}
+        subtitle={
+          review && summary
+            ? (() => {
+                const l = playedLevel(review.plies, side);
+                return l ? `≈ ${l.mid.toLocaleString("fr-FR")}` : `${Math.round(summary.accuracy)} %`;
+              })()
+            : undefined
+        }
+        avatar={(() => {
+          const name = (summaryRecord ? (side === "white" ? summaryRecord.whiteName : summaryRecord.blackName) : side === "white" ? headers?.white : headers?.black) ?? "";
+          const rec = summaryRecord;
+          const me = settings.name.trim().toLowerCase();
+          const cc = settings.chesscom?.username.toLowerCase();
+          const mine = rec?.playerColor ? rec.playerColor === side : !!name && (name.toLowerCase() === me || name.toLowerCase() === cc);
+          if (mine) return myAvatar;
+          if (rec) return <OpponentAvatar game={rec} size="w-9 h-9 text-sm" />;
+          return name ? <NameAvatar name={name} size="w-9 h-9 text-sm" /> : <Avatar avatar="knight" color="slate" />;
+        })()}
         baseClockMs={null}
       />
     );
@@ -1313,12 +1927,32 @@ export function App() {
 
   const resumable = games.filter((g) => g.inProgress && g.mode === "bot" && g.bot).slice(0, 1);
   const recentGames = games.filter((g) => !resumable.includes(g)).slice(0, 6);
-  const stats = useMemo(() => computeStats(games), [games]);
+  // Home banner: every game, Chess.com ones included
+  const stats = useMemo(() => computeStats(games, true), [games]);
+  const ccGames = useMemo(() => games.filter((g) => g.mode === "chesscom" && g.playerResult).length, [games]);
+  /** Empty board, no game loaded */
+  const freshBoard = () => {
+    analysisTree.current = new GameTree();
+    lastEval.current = EVEN;
+    setReview(null);
+    setNotice(null);
+    setReviewError(null);
+    setReviewLoading(false);
+    setSummaryRecord(null);
+    bumpTree();
+  };
+  /** Leaves the Analyser choices for the board; "Retour" will come back to them */
+  const leaveAnalysisHome = () => {
+    prevScreen.current = "analysis";
+    setAnalysisHome(false);
+  };
   const boardScreen =
-    screen === "bot_match" || screen === "multiplayer_match" || screen === "analysis";
+    screen === "bot_match" || screen === "multiplayer_match" || (screen === "analysis" && !analysisHome);
 
   const goTo = (s: ScreenMode) => {
     if (s === "analysis" && !review) resetCoach();
+    // The Analyser tab always opens on its choices; the game in progress is one of them
+    if (s === "analysis") setAnalysisHome(!drill);
     navigate(s);
   };
 
@@ -1395,6 +2029,8 @@ export function App() {
           : null;
 
   const updateRequired = health && isOlderVersion(APP_VERSION, health.version) ? health.version : null;
+  /** Served by the website under /app/ (not the installed app, not the dev preview) */
+  const webVersion = !isDesktop && window.location.pathname.startsWith("/app");
 
   // ------------------------------------------------------------- Custom modes
   const saveMode = (kind: CustomMode["kind"], name: string) =>
@@ -1422,6 +2058,252 @@ export function App() {
     newsShown.current = true;
     if (unreadReleases(seenVersion).length > 0) setNews("unread");
   }, [screen, updateRequired, unread, seenVersion]);
+  // Sign-in offer on arrival: once "Quoi de neuf" is out of the way, home screen only
+  // ---------------------------------------------------------- Guided tour
+  const [tour, setTour] = useState(false);
+  const [tourOffer, setTourOffer] = useState(false);
+  const tourOffered = useRef(false);
+  /** The arrival window is the welcome one (tour + account) for players without an account */
+  const [welcome, setWelcome] = useState(false);
+  /** Signed in from the welcome window: the tour is offered once back */
+  const tourAfterLogin = useRef(false);
+  useEffect(() => {
+    // Once per launch, on the home screen, after "Quoi de neuf"; it replaces the sign-in window
+    if (tourOffered.current || tour || news || updateRequired || unread || screen !== "home" || !shouldOfferTour()) return;
+    if (window.location.hash.startsWith("#auth=")) return;
+    loginPromptShown.current = true;
+    // Marked as offered only once shown: a refresh of the account in between restarts the wait
+    const t = setTimeout(() => {
+      tourOffered.current = true;
+      setWelcome(!accountRef.current && shouldPromptLogin());
+      setTourOffer(true);
+    }, 900);
+    return () => clearTimeout(t);
+  }, [tour, news, updateRequired, unread, screen, account]);
+  const startTour = () => {
+    setTourOffer(false);
+    // Never two windows in one launch: the tour itself ends on the account
+    loginPromptShown.current = true;
+    setFriendsOpen(false);
+    goTo("home");
+    setTour(true);
+  };
+  const tourSteps: TourStep[] = [
+    {
+      title: "Bienvenue sur GambitLab",
+      text: "Voici les endroits importants de l'app, un par un. Le cadre orange montre de quoi on parle. Tu peux arrêter à tout moment avec la croix.",
+    },
+    {
+      title: "Ton bilan",
+      text: "Ton avatar, ton pseudo et tes résultats. Clique sur l'avatar pour modifier ton profil.",
+      target: ".home-hero",
+      before: () => goTo("home"),
+    },
+    {
+      title: "Jouer contre un bot",
+      text: "Choisis sa force en Elo, son style de jeu, la cadence et ta couleur, puis « Jouer ». « Plus de réglages » ajoute les indices, la reprise de coup, le coach ou une position de départ à toi.",
+      target: '[data-tour="bot"]',
+      before: () => goTo("home"),
+    },
+    {
+      title: "Jouer avec un ami",
+      text: "« Créer une salle » donne un code à 4 chiffres à envoyer à ton ami. Pour rejoindre la salle d'un ami, entre son code dans « Rejoindre » : pas besoin de compte pour ça.",
+      target: '[data-tour="friend"]',
+    },
+    {
+      title: "Des idées de modes",
+      text: "Des variantes connues pour changer : Chess960, Révolte paysanne, parties à avantage... Contre le bot ou avec un ami, et tu peux les garder dans « Mes modes ».",
+      target: '[data-tour="ideas"] > div:first-child',
+    },
+    {
+      title: "Tes dernières parties",
+      text: "Un clic sur une partie ouvre son résumé : ton niveau joué, tes meilleurs moments, et tes erreurs à rejouer comme des exercices.",
+      target: '[data-tour="recent"]',
+    },
+    {
+      title: "Analyser",
+      text: "Ici, tu revois une partie avec Stockfish, tu ouvres un PGN, ou tu explores un plateau libre.",
+      target: '[data-tour="analysis-home"]',
+      before: () => goTo("analysis"),
+    },
+    {
+      title: "Essaie : joue un coup",
+      text: "Voici un plateau libre. Glisse une pièce blanche, par exemple le pion e2 en e4 : Stockfish juge ton coup aussitôt.",
+      target: ".cg-wrap",
+      before: () => {
+        goTo("analysis");
+        freshBoard();
+        leaveAnalysisHome();
+      },
+      waitFor: () => analysisTree.current.root.children.length > 0,
+      waitText: "En attente de ton coup...",
+    },
+    {
+      title: "Bien joué !",
+      text: "La marque sur la pièce donne le verdict du coup. Tu peux jouer les deux camps pour tester tes idées. Les onglets en dessous : Coups (la liste), Coach (pose une question), Moteur (les meilleurs coups des deux camps).",
+      target: '[data-tour="review-tabs"]',
+    },
+    {
+      title: "Mes parties",
+      text: "Tout ton historique : parties contre le bot, entre amis, importées ou venues de Chess.com, avec des filtres.",
+      target: '[data-nav="games"]',
+      before: () => goTo("games"),
+    },
+    {
+      title: "Le diagnostic",
+      text: "Entre un pseudo Chess.com : Stockfish analyse ses dernières parties et donne ses points forts, ses points faibles et des exercices. Le tien, ou celui de ton prochain adversaire.",
+      target: '[data-nav="chesscom_scanner"]',
+      before: () => goTo("chesscom_scanner"),
+    },
+    {
+      title: "Tes amis",
+      text: "Ajoute des amis avec leur code, écris-leur et invite-les à jouer. Le chiffre orange compte ce qui t'attend.",
+      target: 'header button[title="Amis"]',
+      before: () => goTo("home"),
+    },
+    {
+      title: "Le tuto",
+      text: "Ce bouton ouvre le Tuto : un guide illustré pour chaque fonctionnalité, et cette visite à relancer quand tu veux.",
+      target: 'header button[title^="Tuto"]',
+    },
+    {
+      title: "Ton profil et ton compte",
+      text: account
+        ? "Ton profil : pseudo, avatar, compte Chess.com et tes appareils."
+        : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour jouer contre les bots, créer une salle et avoir des amis.",
+      target: 'header button[title^="Mon profil"]',
+      ...(account
+        ? {}
+        : {
+            action: {
+              label: "Créer mon compte",
+              run: () => {
+                setTour(false);
+                setLoginPrompt(true);
+              },
+            },
+          }),
+    },
+    {
+      title: "À toi de jouer !",
+      text: "C'est fini. Lance ta première partie, ou ouvre le Tuto (bouton « ? ») pour aller plus loin.",
+      before: () => goTo("home"),
+    },
+  ];
+  const [loginPrompt, setLoginPrompt] = useState(false);
+  const loginPromptShown = useRef(false);
+  useEffect(() => {
+    if (loginPromptShown.current || account || news || updateRequired || screen !== "home") return;
+    if (unread || window.location.hash.startsWith("#auth=") || !shouldPromptLogin()) return;
+    // The arrival window (welcome or tour) replaces this one for the launch
+    if (tourOffer || tour) return;
+    loginPromptShown.current = true;
+    const t = setTimeout(() => setLoginPrompt(true), 800);
+    return () => clearTimeout(t);
+  }, [account, news, updateRequired, screen, unread, tourOffer, tour]);
+  // ------------------------------------------------------------------ Friends
+  const [social, setSocial] = useState<SocialState | null>(null);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const activity: Activity =
+    screen === "bot_match" ? "bot" : screen === "multiplayer_match" ? "room" : screen === "analysis" ? "analysis" : "home";
+  const activityRef = useRef(activity);
+  activityRef.current = activity;
+  useEffect(() => {
+    if (!account) {
+      setSocial(null);
+      return;
+    }
+    let stop = false;
+    // Presence and news in one call; faster while the panel is open
+    const tick = () =>
+      void ping(serverUrl, activityRef.current).then(
+        (st) => !stop && setSocial(st),
+        () => {},
+      );
+    tick();
+    const id = setInterval(tick, friendsOpen ? 5000 : 15000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [account, serverUrl, friendsOpen]);
+  // Something new from friends while the app is in the background: a system notification
+  const prevSocial = useRef<SocialState | null>(null);
+  useEffect(() => {
+    const before = prevSocial.current;
+    prevSocial.current = social;
+    if (!social || !before) return;
+    if (!appInBackground()) {
+      // In the app: a small card for a new message, unless the conversation panel is open
+      if (friendsOpen) return;
+      const f = social.friends.find((x) => x.unread > (before.friends.find((y) => y.id === x.id)?.unread ?? 0));
+      if (f) setMsgToast({ id: f.id, name: f.name, avatar: f.avatar, color: f.color, count: f.unread });
+      return;
+    }
+    for (const f of social.friends) {
+      const was = before.friends.find((x) => x.id === f.id)?.unread ?? 0;
+      if (f.unread > was) void notify(`Message de ${f.name}`, f.unread - was > 1 ? `${f.unread - was} nouveaux messages` : "Nouveau message");
+    }
+    for (const i of social.invites) {
+      if (!before.invites.some((x) => x.id === i.id)) void notify(`${i.from.name} t'invite à jouer`, i.modeName ? `Mode ${i.modeName}` : `Salle ${i.roomCode}`);
+    }
+    for (const p of social.incoming) {
+      if (!before.incoming.some((x) => x.id === p.id)) void notify("Demande d'ami", `${p.name} veut être ton ami`);
+    }
+  }, [social]);
+  const socialBadge = social
+    ? social.incoming.length + social.invites.length + social.friends.reduce((n, f) => n + f.unread, 0)
+    : 0;
+  const [msgToast, setMsgToast] = useState<{ id: string; name: string; avatar: string; color: string; count: number } | null>(null);
+  const [chatTarget, setChatTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!msgToast) return;
+    const t = setTimeout(() => setMsgToast(null), 7000);
+    return () => clearTimeout(t);
+  }, [msgToast]);
+  // Unread count on the window and the taskbar; it flashes only when the number goes up
+  const lastBadge = useRef(0);
+  useEffect(() => {
+    void showUnread(socialBadge, socialBadge > lastBadge.current && appInBackground());
+    lastBadge.current = socialBadge;
+  }, [socialBadge]);
+  // What friends see: pseudo and avatar follow the profile
+  useEffect(() => {
+    if (!account) return;
+    const t = setTimeout(() => {
+      void authed(serverUrl, "/api/me", {
+        method: "PATCH",
+        body: JSON.stringify({ name: settings.name, avatar: settings.avatar, color: settings.avatarColor }),
+      }).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [account?.id, serverUrl, settings.name, settings.avatar, settings.avatarColor]);
+  /** Friend to invite as soon as the room exists */
+  const inviting = useRef<SocialFriend | null>(null);
+  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
+  const inviteFriend = (f: SocialFriend) => {
+    setFriendsOpen(false);
+    if (room && room.status === "waiting" && screen === "multiplayer_match") {
+      void sendInvite(serverUrl, f.id, room.roomCode).then(
+        () => setInviteNotice(`Invitation envoyée à ${f.name}.`),
+        (err) => setInviteNotice(err instanceof Error ? err.message : String(err)),
+      );
+      return;
+    }
+    inviting.current = f;
+    setInviteNotice(null);
+    createRoom();
+  };
+  useEffect(() => {
+    const f = inviting.current;
+    if (!f || !room?.roomCode) return;
+    inviting.current = null;
+    void sendInvite(serverUrl, f.id, room.roomCode).then(
+      () => setInviteNotice(`Invitation envoyée à ${f.name}. La partie commence dès qu'il rejoint.`),
+      (err) => setInviteNotice(err instanceof Error ? err.message : String(err)),
+    );
+  }, [room?.roomCode, serverUrl]);
+
   const closeNews = () => {
     setNews(null);
     markSeen();
@@ -1433,6 +2315,118 @@ export function App() {
       className={`app-shell flex flex-col text-zinc-100 ${settings.pieceSet === "net" ? "pieces-net" : ""} ${phone ? "is-phone" : ""}`}
     >
       {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
+      {friendsOpen && (
+        <FriendsPanel
+          openChat={chatTarget}
+          serverUrl={serverUrl}
+          signedIn={Boolean(account)}
+          state={social}
+          onState={setSocial}
+          onClose={() => {
+            setFriendsOpen(false);
+            setChatTarget(null);
+          }}
+          onSignIn={() => {
+            setFriendsOpen(false);
+            setLoginPrompt(true);
+          }}
+          onInvite={inviteFriend}
+        />
+      )}
+      {msgToast && !friendsOpen && !updateRequired && (
+        <button
+          type="button"
+          onClick={() => {
+            setChatTarget(msgToast.id);
+            setMsgToast(null);
+            setFriendsOpen(true);
+          }}
+          className="fixed z-[60] top-16 right-3 w-72 text-left rounded-2xl bg-zinc-900 border border-sky-500/40 shadow-2xl p-3 flex items-center gap-2.5 hover:border-sky-400 transition"
+        >
+          <Avatar avatar={msgToast.avatar} color={msgToast.color} size="w-9 h-9" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm text-white truncate">
+              <strong>{msgToast.name}</strong> t'a écrit
+            </span>
+            <span className="block text-xs text-zinc-400">
+              {msgToast.count > 1 ? `${msgToast.count} messages non lus` : "Nouveau message"} · clique pour répondre
+            </span>
+          </span>
+          <span className="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0" />
+        </button>
+      )}
+      {social && !updateRequired && (
+        <InviteToasts
+          invites={social.invites}
+          onDecline={(i) => {
+            setSocial({ ...social, invites: social.invites.filter((x) => x.id !== i.id) });
+            void dismissInvite(serverUrl, i.id).catch(() => {});
+          }}
+          onJoin={(i) => {
+            setSocial({ ...social, invites: social.invites.filter((x) => x.id !== i.id) });
+            void dismissInvite(serverUrl, i.id).catch(() => {});
+            joinRoom(i.roomCode);
+          }}
+        />
+      )}
+      {tourOffer && !updateRequired && (
+        <TourOffer
+          onStart={() => {
+            rememberTour({ done: true });
+            startTour();
+          }}
+          onLater={() => {
+            rememberTour({ laterAt: Date.now() });
+            setTourOffer(false);
+          }}
+          onAccount={
+            welcome
+              ? () => {
+                  setTourOffer(false);
+                  tourAfterLogin.current = true;
+                  setLoginPrompt(true);
+                }
+              : undefined
+          }
+          onNever={() => {
+            rememberTour({ done: true });
+            setTourOffer(false);
+          }}
+        />
+      )}
+      {tour && <Tour steps={tourSteps} onClose={() => setTour(false)} />}
+      {accountGate && !updateRequired && (
+        <LoginPrompt
+          serverUrl={serverUrl}
+          name={settings.name}
+          reason={accountGate.reason}
+          onClose={() => setAccountGate(null)}
+          onSignedIn={(a) => {
+            const then = accountGate.then;
+            accountRef.current = a;
+            setAccount(a);
+            setAccountGate(null);
+            then();
+          }}
+        />
+      )}
+      {loginPrompt && !account && !updateRequired && (
+        <LoginPrompt
+          serverUrl={serverUrl}
+          name={settings.name}
+          onClose={() => setLoginPrompt(false)}
+          onSignedIn={(a) => {
+            setLoginPrompt(false);
+            setAccount(a);
+            // Came from the welcome window: now the tour
+            if (tourAfterLogin.current && shouldOfferTour()) {
+              tourAfterLogin.current = false;
+              setWelcome(false);
+              setTourOffer(true);
+            }
+          }}
+        />
+      )}
       {news && !updateRequired && (
         <WhatsNew
           title={news === "unread" ? "Quoi de neuf ?" : "Toutes les versions"}
@@ -1457,14 +2451,27 @@ export function App() {
         {screen !== "home" && (
           <button
             type="button"
-            onClick={goBack}
+            onClick={() => {
+              // From the board of a free analysis: back to the Analyser choices, never stuck on one game
+              if (screen === "analysis" && !analysisHome && !drill && prevScreen.current !== "game_summary" && prevScreen.current !== "games") {
+                setAnalysisHome(true);
+                return;
+              }
+              goBack();
+            }}
             title={depth > 0 ? "Revenir à l'écran précédent" : "Revenir à l'accueil"}
             className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 transition"
           >
             <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">Retour</span>
           </button>
         )}
-        <button type="button" onClick={() => goTo("home")} className={`${screen === "home" ? "flex" : "hidden sm:flex"} items-center gap-2 sm:mr-2`}>
+        <button
+          type="button"
+          title={webVersion ? "Retour au site GambitLab" : "Accueil"}
+          // The web version lives under the site: its logo leads back to the site, as on any website
+          onClick={() => (webVersion ? window.location.assign("/") : goTo("home"))}
+          className={`${screen === "home" || webVersion ? "flex" : "hidden sm:flex"} items-center gap-2 sm:mr-2`}
+        >
           <span className="w-8 h-8 rounded-lg bg-amber-500 text-zinc-950 flex items-center justify-center">
             <ChessKnight className="w-5 h-5" />
           </span>
@@ -1479,6 +2486,7 @@ export function App() {
                 key={id}
                 type="button"
                 title={label}
+                data-nav={id}
                 onClick={() => goTo(id)}
                 className={`flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-sm transition ${
                   active ? "bg-zinc-800 text-white font-semibold" : "text-zinc-400 hover:text-white"
@@ -1509,15 +2517,51 @@ export function App() {
           >
             {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </Btn>
+          <Btn
+            kind="ghost"
+            className="!p-2 relative"
+            title="Amis"
+            onClick={() => {
+              setFriendsOpen(true);
+              // Asked from a click: notifications when the app is in the background
+              if (account) void askNotifyPermission();
+            }}
+          >
+            <Users className="w-4 h-4" />
+            {socialBadge > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center">
+                {socialBadge}
+              </span>
+            )}
+          </Btn>
+          <Btn
+            kind="ghost"
+            className="!p-2"
+            title="Tuto : comment marche GambitLab"
+            onClick={() => {
+              setSettingsTab("Tuto");
+              goTo("settings");
+            }}
+          >
+            <CircleHelp className="w-4 h-4" />
+          </Btn>
           <Btn kind="ghost" className="!p-2 relative" title="Nouveautés" onClick={() => setNews(unread ? "unread" : "all")}>
             <Sparkles className="w-4 h-4" />
             {unread && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" />}
           </Btn>
-          <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => goTo("settings")}>
+          <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => (setSettingsTab("Échiquier"), goTo("settings"))}>
             <SettingsIcon className="w-4 h-4" />
           </Btn>
-          <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
+          <button
+            type="button"
+            title={account ? `Mon profil · connecté (${account.name})` : "Mon profil"}
+            onClick={() => goTo("profile")}
+            className="relative"
+          >
             <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-8 h-8" />
+            {account && (
+              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-zinc-950" />
+            )}
           </button>
         </div>
       </header>
@@ -1535,7 +2579,9 @@ export function App() {
               <p className="text-zinc-400 mt-1">
                 {stats.games === 0
                   ? "Ta première partie t'attend."
-                  : `${stats.wins} victoire${stats.wins > 1 ? "s" : ""} en ${stats.games} partie${stats.games > 1 ? "s" : ""}.`}
+                  : `${stats.wins} victoire${stats.wins > 1 ? "s" : ""} en ${stats.games} partie${stats.games > 1 ? "s" : ""}${
+                      ccGames ? `, dont ${ccGames} sur Chess.com` : ""
+                    }.`}
               </p>
             </div>
             <div className="flex gap-3">
@@ -1580,7 +2626,7 @@ export function App() {
           <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
 
           <div className="grid lg:grid-cols-2 gap-5 items-start">
-            <Card className="space-y-4">
+            <Card className="space-y-4" tour="bot">
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Bot className="w-6 h-6 text-amber-400" /> Contre un bot
               </h2>
@@ -1622,6 +2668,7 @@ export function App() {
                   color: settings.botColor,
                   fen: settings.botFen,
                 }}
+                boardTheme={settings.boardTheme}
                 onChange={(p) =>
                   update({
                     ...(p.minutes !== undefined && { botMinutes: p.minutes }),
@@ -1658,7 +2705,7 @@ export function App() {
               <SaveMode onSave={(name) => saveMode("bot", name)} />
             </Card>
 
-            <Card className="space-y-4">
+            <Card className="space-y-4" tour="friend">
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Users className="w-6 h-6 text-emerald-400" /> Avec un ami
               </h2>
@@ -1669,6 +2716,7 @@ export function App() {
                   color: settings.mpColor,
                   fen: settings.mpFen,
                 }}
+                boardTheme={settings.boardTheme}
                 onChange={(p) =>
                   update({
                     ...(p.minutes !== undefined && { mpMinutes: p.minutes }),
@@ -1699,10 +2747,44 @@ export function App() {
                 />
                 <Btn onClick={() => joinRoom(roomCodeInput)}>Rejoindre</Btn>
               </div>
+              {roomPreview && (
+                <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-sm space-y-1" aria-live="polite">
+                  {"error" in roomPreview ? (
+                    <p className="text-red-300">{roomPreview.error}</p>
+                  ) : (
+                    <>
+                      <p className="text-white font-semibold">
+                        Salle {roomPreview.roomCode}
+                        {roomPreview.modeName && <> · mode « {roomPreview.modeName} »</>}
+                      </p>
+                      <p className="text-zinc-300">
+                        {clockLabel(roomPreview.initialSeconds / 60, roomPreview.incrementSeconds)}
+                        {roomPreview.customStart ? ", position de départ personnalisée" : ""}
+                      </p>
+                      <p className="text-zinc-400">
+                        {[roomPreview.players.white && `${roomPreview.players.white} (Blancs)`, roomPreview.players.black && `${roomPreview.players.black} (Noirs)`]
+                          .filter(Boolean)
+                          .join(" contre ") || "Personne pour l'instant"}
+                        {roomPreview.seatFree
+                          ? roomPreview.status === "waiting"
+                            ? " · une place libre"
+                            : ""
+                          : " · complète : tu regarderas la partie"}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
             </Card>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <ModeIdeas
+            boardTheme={settings.boardTheme}
+            onLaunch={(p, kind) => launchMode(presetMode(p, kind, settings))}
+            onSave={(p, kind) => update({ customModes: [...settings.customModes, presetMode(p, kind, settings)] })}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2" data-tour="recent">
             <h2 className="font-display text-2xl text-white">Dernières parties</h2>
             <div className="flex gap-2">
               <Btn onClick={() => fileInputRef.current?.click()}>
@@ -1737,13 +2819,16 @@ export function App() {
                 <button
                   key={g.id}
                   type="button"
-                  title="Analyser cette partie"
-                  onClick={() => void openReview(g.pgn, g)}
-                  className="text-left rounded-2xl border border-white/10 bg-zinc-900/60 hover:border-amber-500/50 transition p-2.5"
+                  title="Voir le résumé de cette partie"
+                  onClick={() => void openReview(g.pgn, g, undefined, true)}
+                  className={`text-left rounded-2xl border-2 bg-zinc-900/60 hover:brightness-110 transition p-2.5 ${
+                    g.playerResult === "win" ? "border-emerald-500/70" : g.playerResult === "loss" ? "border-red-500/70" : g.playerResult === "draw" ? "border-zinc-400/60" : "border-white/10"
+                  }`}
                 >
                   <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
-                  <span className="block mt-2 text-sm font-semibold text-zinc-100 truncate">
-                    {g.playerColor === "black" ? g.whiteName : g.blackName}
+                  <span className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-zinc-100 min-w-0">
+                    <OpponentAvatar game={g} size="w-5 h-5 text-[10px]" />
+                    <span className="truncate">{g.playerColor === "black" ? g.whiteName : g.blackName}</span>
                   </span>
                   <span
                     className={`block text-xs truncate ${
@@ -1767,7 +2852,10 @@ export function App() {
       {screen === "games" && (
         <GamesScreen
           games={games}
-          onReview={(g) => void openReview(g.pgn, g)}
+          onReview={(g) => void openReview(g.pgn, g, undefined, true)}
+          boardTheme={settings.boardTheme}
+          finalFen={finalFen}
+          usualElo={settings.chesscom?.ratings.rapid ?? settings.chesscom?.ratings.blitz ?? null}
           onResume={resumeGame}
           onDelete={(g) => {
             if (window.confirm("Supprimer cette partie ?")) {
@@ -1782,9 +2870,33 @@ export function App() {
         <ChessComScannerView
           serverUrl={serverUrl}
           initialUsername={settings.chesscom?.username}
-          onOpenGameReview={(pgn) => void openReview(pgn, games.find((g) => g.pgn === pgn))}
-          onPracticeBlunder={practiceBlunder}
+          onOpenGameReview={(pgn, color) => void openReview(pgn, games.find((g) => g.pgn === pgn), color)}
+          onPracticeBlunder={(p, list) => practiceBlunder(p, list)}
           boardTheme={settings.boardTheme}
+        />
+      )}
+
+      {screen === "game_summary" && (
+        <GameSummary
+          review={review}
+          loading={reviewLoading}
+          error={reviewError}
+          record={summaryRecord}
+          me={orientation}
+          drills={reviewDrills.map((d) => d.row)}
+          san={showSan}
+          boardTheme={settings.boardTheme}
+          onBack={goBack}
+          onOpenPly={(ply) => {
+            goToPly(ply);
+            navigate("analysis");
+          }}
+          onDrill={drillFromReview}
+          avatars={summaryRecord ? { me: myAvatar, opp: <OpponentAvatar game={summaryRecord} size="w-9 h-9 text-sm" /> } : undefined}
+          usualElo={(() => {
+            const r = settings.chesscom?.ratings;
+            return r?.rapid ? { value: r.rapid, label: "Rapide Chess.com" } : r?.blitz ? { value: r.blitz, label: "Blitz Chess.com" } : r?.bullet ? { value: r.bullet, label: "Bullet Chess.com" } : null;
+          })()}
         />
       )}
 
@@ -1796,11 +2908,20 @@ export function App() {
           onSync={syncChessCom}
           serverUrl={serverUrl}
           onDeviceSync={runSync}
+          account={account}
+          onAccountChange={setAccount}
+          accountNotice={accountNotice}
         />
       )}
 
       {screen === "settings" && (
         <SettingsScreen
+          key={settingsTab}
+          initialTab={settingsTab}
+          onStartTour={() => {
+            rememberTour({ done: true });
+            startTour();
+          }}
           settings={settings}
           update={update}
           serverUrl={serverUrl}
@@ -1813,12 +2934,95 @@ export function App() {
         />
       )}
 
+      {screen === "analysis" && analysisHome && (
+        <main className="max-w-5xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
+          <div>
+            <h1 className="font-display text-3xl text-white">Analyser</h1>
+            <p className="text-sm text-zinc-400">Revois une partie avec Stockfish, ou explore librement une position.</p>
+          </div>
+          {(review || analysisTree.current.root.children.length > 0) && (
+            <button
+              type="button"
+              onClick={leaveAnalysisHome}
+              className="w-full text-left rounded-2xl border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/15 p-4 flex items-center gap-3 transition"
+            >
+              <Play className="w-6 h-6 text-amber-400 shrink-0" />
+              <span className="min-w-0">
+                <span className="block font-semibold text-white truncate">
+                  Reprendre :{" "}
+                  {summaryRecord
+                    ? `${summaryRecord.whiteName} contre ${summaryRecord.blackName}`
+                    : review
+                      ? `${review.headers.white} contre ${review.headers.black}`
+                      : "ton analyse libre"}
+                </span>
+                <span className="block text-xs text-zinc-400">Retrouve la position où tu en étais.</span>
+              </span>
+            </button>
+          )}
+          <div className="grid md:grid-cols-3 gap-3" data-tour="analysis-home">
+            <button
+              type="button"
+              onClick={() => {
+                freshBoard();
+                leaveAnalysisHome();
+              }}
+              className="text-left rounded-2xl border border-white/10 bg-zinc-900/70 hover:border-amber-500/60 p-4 space-y-1 transition"
+            >
+              <FlaskConical className="w-6 h-6 text-amber-400" />
+              <p className="font-semibold text-white">Plateau libre</p>
+              <p className="text-xs text-zinc-400">Un échiquier vide de partie : joue les coups des deux camps, Stockfish juge chaque coup en direct.</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-left rounded-2xl border border-white/10 bg-zinc-900/70 hover:border-amber-500/60 p-4 space-y-1 transition"
+            >
+              <FileUp className="w-6 h-6 text-sky-400" />
+              <p className="font-semibold text-white">Ouvrir un fichier .pgn</p>
+              <p className="text-xs text-zinc-400">Une partie jouée ailleurs, exportée en PGN.</p>
+            </button>
+            <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4 space-y-2">
+              <p className="font-semibold text-white">Coller un PGN</p>
+              <textarea
+                className={`${INPUT} h-16 resize-none text-xs`}
+                placeholder="1. e4 e5 2. Cf3 ..."
+                value={pgnInput}
+                onChange={(e) => setPgnInput(e.target.value)}
+              />
+              <Btn kind="primary" className="w-full" disabled={!pgnInput.trim()} onClick={() => void openReview(pgnInput)}>
+                Analyser ce PGN
+              </Btn>
+            </div>
+          </div>
+          <section className="space-y-2">
+            <h2 className="font-display text-2xl text-white">Une de tes parties</h2>
+            {games.filter((g) => !g.inProgress).length === 0 ? (
+              <Card className="!p-4 text-sm text-zinc-400">Aucune partie enregistrée pour l'instant.</Card>
+            ) : (
+              <div className="space-y-2">
+                {games
+                  .filter((g) => !g.inProgress)
+                  .slice(0, 8)
+                  .map((g) => (
+                    <GameRow key={g.id} game={g} onReview={(x) => void openReview(x.pgn, x)} onResume={resumeGame} />
+                  ))}
+                <Btn kind="ghost" onClick={() => goTo("games")}>
+                  Toutes mes parties
+                </Btn>
+              </div>
+            )}
+          </section>
+        </main>
+      )}
+
       {boardScreen && (
         <main className="board-main flex-1 w-full max-w-[1720px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
           <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
             <div className="board-col">{renderPlayer(opposite(orientation))}</div>
             <div className="board-row relative flex items-center gap-2.5">
-              {(screen === "analysis" || (screen === "bot_match" && settings.showEvalInMatch)) && (
+              {((screen === "analysis" && (!drill || ((drill.status === "right" || drill.status === "revealed") && !stepping))) ||
+                (screen === "bot_match" && settings.showEvalInMatch)) && (
                 <EvalBar {...barEval} orientation={orientation} horizontal={phone} />
               )}
               {gameOver && <GameOver {...gameOver} />}
@@ -1830,6 +3034,23 @@ export function App() {
                 orientation={orientation}
                 dests={dests}
                 lastMove={lastMove}
+                badge={
+                  inVariant && variantKind && node.uci
+                    ? { square: node.uci.slice(2, 4), kind: variantKind }
+                    : screen === "analysis" && drill
+                    ? stepping
+                      ? undefined
+                      : drill.badge ?? undefined
+                    : screen === "analysis" && matched && !previewing && lastMove
+                    ? {
+                        // Castling is written king onto rook (e1h1): the mark goes where the king lands
+                        square: matched.san.startsWith("O-O")
+                          ? `${matched.san.startsWith("O-O-O") ? "c" : "g"}${lastMove[1][1]}`
+                          : lastMove[1],
+                        kind: matched.classification,
+                      }
+                    : undefined
+                }
                 isCheck={status.isCheck && !previewing}
                 theme={settings.boardTheme}
                 coordinates={settings.coordinates}
@@ -1997,6 +3218,7 @@ export function App() {
                         </Btn>
                       ))}
                     </div>
+                    {inviteNotice && <p className="text-sm text-emerald-300">{inviteNotice}</p>}
                     {room.modeName && (
                       <p className="text-sm text-zinc-300">
                         Mode <strong className="text-white">{room.modeName}</strong>
@@ -2060,7 +3282,30 @@ export function App() {
               </Card>
             )}
 
-            {screen === "analysis" && (
+            {screen === "analysis" && drill && drillPuzzle && (
+              <DrillPanel
+                view={{ rows: drill.rows, puzzle: drillPuzzle, index: drill.index, total: drill.list.length, status: drill.status, hint: drill.hint, tries: drill.tries, message: drill.message, line: drill.line }}
+                onHint={() => void hintDrill()}
+                onReveal={() => void revealDrill()}
+                onRetry={retryDrill}
+                onGo={(i) => startDrill(drill.list, i)}
+                step={drillStep}
+                steps={lineFens.length - 1}
+                onStep={setDrillStep}
+                san={showSan}
+                onExit={drillReturn.current ? exitDrill : undefined}
+                exitLabel={drillReturn.current?.screen === "game_summary" ? "Retour au résumé de la partie" : undefined}
+              />
+            )}
+            {screen === "analysis" && drill && (
+              <Card className="!p-4 space-y-3">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                  <MessageCircle className="w-4 h-4 text-amber-400" /> Demander au coach
+                </h3>
+                {coachPanel(["Pourquoi mon coup de la partie était mauvais ?", "Pourquoi le meilleur coup est meilleur ?", "Quel était le bon plan ici ?"])}
+              </Card>
+            )}
+            {screen === "analysis" && !drill && (
               <ReviewPanel
                 review={review}
                 loading={reviewLoading}
@@ -2083,6 +3328,11 @@ export function App() {
                 onNav={nav}
                 onSelectPly={goToPly}
                 onNextMistake={nextMistake}
+                variant={inVariant ? { kind: variantKind } : null}
+                onBackToGame={backToGame}
+                drills={reviewDrills.map((d) => d.row)}
+                drillSide={orientation}
+                onDrill={drillFromReview}
                 movesView={
                   <div className="space-y-3">
                     <div className="max-h-56 overflow-y-auto overscroll-contain rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 leading-relaxed">
@@ -2092,17 +3342,10 @@ export function App() {
                       <Btn onClick={() => startMatch(status.turn, { fen })}>
                         <Swords className="w-4 h-4" /> Jouer d'ici
                       </Btn>
-                      <Btn
-                        onClick={() => {
-                          analysisTree.current = new GameTree();
-                          lastEval.current = EVEN;
-                          setReview(null);
-                          setNotice(null);
-                          setReviewError(null);
-                          setReviewLoading(false);
-                          bumpTree();
-                        }}
-                      >
+                      <Btn className="col-span-2" onClick={() => setAnalysisHome(true)}>
+                        <FileUp className="w-4 h-4" /> Changer de partie
+                      </Btn>
+                      <Btn onClick={freshBoard}>
                         <RotateCcw className="w-4 h-4" /> Recommencer
                       </Btn>
                     </div>
@@ -2114,15 +3357,22 @@ export function App() {
                     : ["Quel est le plan ici ?", "Qui est mieux et pourquoi ?"],
                 )}
                 engineView={
-                  <div className="space-y-2">
-                    {(liveHere?.lines ?? []).map((l) => (
-                      <div key={l.multipv} className="rounded-xl bg-zinc-950 border border-zinc-800 p-2.5">
-                        <div className="text-sm text-zinc-100">{describeMove(fen, l.bestUci)}</div>
-                        <div className="text-xs text-zinc-500 truncate">
-                          {evalInWords(l.evalCpWhite, l.mateWhite)} · {l.pvSan.map(showSan).join(" ")}
-                        </div>
-                      </div>
-                    ))}
+                  <div className="space-y-3">
+                    <EnginePanel
+                      fen={fen}
+                      turn={status.turn}
+                      lines={liveHere?.lines ?? null}
+                      threatFen={threatFen}
+                      threatLines={threat && threat.fen === threatFen ? threat.lines : null}
+                      inCheck={status.isCheck}
+                      onShapes={setEngineShapes}
+                      onPlay={(ucis) => {
+                        for (const u of ucis) {
+                          if (!analysisTree.current.playUci(u)) break;
+                        }
+                        bumpTree();
+                      }}
+                    />
                     <div className="flex gap-2">
                       <input
                         className={INPUT}
@@ -2146,6 +3396,7 @@ export function App() {
             <button
               key={id}
               type="button"
+              data-nav={id}
               onClick={() => goTo(id)}
               aria-current={screen === id}
               className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${

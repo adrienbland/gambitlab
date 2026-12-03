@@ -22,14 +22,6 @@ export interface MaterialSummary {
   netWhite: number;
 }
 
-const STARTING_COUNTS: Record<PieceRole, number> = {
-  queen: 1,
-  rook: 2,
-  bishop: 2,
-  knight: 2,
-  pawn: 8,
-};
-
 const ROLE_VALUE: Record<PieceRole, number> = {
   queen: 9,
   rook: 5,
@@ -38,8 +30,10 @@ const ROLE_VALUE: Record<PieceRole, number> = {
   pawn: 1,
 };
 
-export function getMaterialSummary(fen: string): MaterialSummary {
+/** Captured pieces, counted from the game's own starting position (variants, handicaps). */
+export function getMaterialSummary(fen: string, startFen: string = INITIAL_FEN): MaterialSummary {
   const pos = positionFromFen(fen);
+  const start = positionFromFen(startFen);
   const roles: PieceRole[] = ["queen", "rook", "bishop", "knight", "pawn"];
   const capturedByWhite: PieceRole[] = [];
   const capturedByBlack: PieceRole[] = [];
@@ -52,10 +46,12 @@ export function getMaterialSummary(fen: string): MaterialSummary {
     whiteMat += wCount * ROLE_VALUE[role];
     blackMat += bCount * ROLE_VALUE[role];
 
-    const missingBlack = Math.max(0, STARTING_COUNTS[role] - bCount);
+    const startW = start.board[role].intersect(start.board.white).size();
+    const startB = start.board[role].intersect(start.board.black).size();
+    const missingBlack = Math.max(0, startB - bCount);
     for (let i = 0; i < missingBlack; i++) capturedByWhite.push(role);
 
-    const missingWhite = Math.max(0, STARTING_COUNTS[role] - wCount);
+    const missingWhite = Math.max(0, startW - wCount);
     for (let i = 0; i < missingWhite; i++) capturedByBlack.push(role);
   }
 

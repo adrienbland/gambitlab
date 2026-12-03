@@ -27,6 +27,8 @@ export interface SavedGameRecord {
   playerColor?: "white" | "black";
   inProgress?: boolean;
   bot?: { elo: number; playstyle: BotPlaystyle };
+  /** Online opponent's profile picture (icon and colour), since 0.7.7 */
+  opponentAvatar?: { avatar: string; color: string };
   /** Time left after the last move, to resume a game with its clocks */
   clocks?: { minutes: number; increment: number; whiteMs: number; blackMs: number };
   accuracy?: { white: number; black: number };
@@ -79,6 +81,8 @@ export interface AppSettings {
   // Analysis
   showEngineArrows: boolean;
   coachArrows: boolean;
+  /** Analysis: an arrow for the move played, in the colour of its verdict */
+  moveArrows: boolean;
   // Sound
   muted: boolean;
   volume: number;
@@ -128,6 +132,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customModes: [],
   showEngineArrows: true,
   coachArrows: true,
+  moveArrows: true,
   muted: false,
   volume: 0.8,
   serverUrl: null,
@@ -164,7 +169,7 @@ let writes: Promise<void> = Promise.resolve();
 export async function loadNativeStore(): Promise<void> {
   if (!isDesktop) return;
   readChannel(await nativeRead(CHANNEL_KEY).catch(() => null));
-  for (const name of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1", "gambitlab_seen_version_v1"]) {
+  for (const name of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1", "gambitlab_seen_version_v1", "gambitlab_account_v1", "gambitlab_login_prompt_v1", "gambitlab_reviews_v1", "gambitlab_tour_v1"]) {
     const key = scoped(name);
     try {
       const raw = await nativeRead(key);
@@ -293,8 +298,9 @@ export function deleteGameRecord(id: string): SavedGameRecord[] {
   return next;
 }
 
-export function computeStats(games: SavedGameRecord[]): PlayerProfile["stats"] {
-  const done = games.filter((g) => g.playerResult && g.mode !== "chesscom");
+/** Results; Chess.com games left out by default (the profile shows their ratings apart). */
+export function computeStats(games: SavedGameRecord[], withChessCom = false): PlayerProfile["stats"] {
+  const done = games.filter((g) => g.playerResult && (withChessCom || g.mode !== "chesscom"));
   const count = (r: PlayerResult) => done.filter((g) => g.playerResult === r).length;
   return { games: done.length, wins: count("win"), draws: count("draw"), losses: count("loss") };
 }

@@ -21,7 +21,10 @@ export function clientId(): string {
 
 export const clientHeaders = (): Record<string, string> => {
   const name = loadSettings().name.trim().slice(0, 32);
+  // Signed in: the session goes with every call (bots and rooms need an account)
+  const token = loadJson<{ token?: string }>("gambitlab_account_v1")?.token;
   return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     "X-GL-Client": clientId(),
     "X-GL-Version": APP_VERSION,
     // Headers are ASCII only: accents and emoji travel encoded

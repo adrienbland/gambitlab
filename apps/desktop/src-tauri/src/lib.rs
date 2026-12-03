@@ -189,6 +189,10 @@ fn fit_to_screen(window: &tauri::WebviewWindow) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Sign-in opens the system browser
+        .plugin(tauri_plugin_opener::init())
+        // Friends: new message, invite or request while the app is in the background
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 fit_to_screen(&window);

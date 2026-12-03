@@ -3,6 +3,8 @@ import { Link2, RefreshCw, Unlink } from "lucide-react";
 import type { AppSettings, SavedGameRecord } from "../bridge/storage";
 import { computeStats } from "../bridge/storage";
 import { SyncCard } from "./SyncCard";
+import { AccountCard } from "./AccountCard";
+import type { Account } from "../bridge/account";
 import { Avatar, AVATAR_COLORS, AVATARS, Btn, Card, Field, INPUT, Toggle } from "./ui";
 
 export function ProfileScreen({
@@ -12,7 +14,13 @@ export function ProfileScreen({
   onSync,
   serverUrl,
   onDeviceSync,
+  account,
+  onAccountChange,
+  accountNotice,
 }: {
+  accountNotice?: string | null;
+  account: Account | null;
+  onAccountChange: (a: Account | null) => void;
   settings: AppSettings;
   update: (patch: Partial<AppSettings>) => void;
   games: SavedGameRecord[];
@@ -139,6 +147,8 @@ export function ProfileScreen({
             <p className="text-sm text-zinc-400 mt-3">Réussite : {winRate} %</p>
           )}
         </Card>
+
+        <AccountCard serverUrl={serverUrl} name={settings.name} account={account} onChange={onAccountChange} notice={accountNotice} />
 
         <SyncCard serverUrl={serverUrl} onSync={onDeviceSync} />
 

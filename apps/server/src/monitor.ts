@@ -21,7 +21,9 @@ export interface MonitorEvent {
     | "unblocked"
     | "release"
     | "admin_login"
-    | "admin_login_failed";
+    | "admin_login_failed"
+    | "engine_failure"
+    | "message_report";
   client?: string;
   name?: string;
   version?: string;

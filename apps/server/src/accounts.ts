@@ -1,0 +1,491 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import Database from "better-sqlite3";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+
+/**
+ * Optional player accounts. Sign-in goes through a provider (GitHub for now): GambitLab never
+ * holds a password. The app and the website get a session token, of which only a hash is kept.
+ * Games stay on the player's devices (or in the encrypted sync): an account does not see them.
+ */
+
+const SESSION_DAYS = 90;
+const REQUEST_MINUTES = 10;
+const MAX_REQUESTS = 2_000;
+
+type Provider = "github" | "discord" | "google";
+interface ProviderConfig {
+  label: string;
+  clientId: string;
+  clientSecret: string;
+  authorizeUrl: string;
+  /** Only who the player is: never their e-mail, contacts or anything else */
+  scope: string;
+  /** Exchanges the code, then returns who signed in */
+  identify: (code: string, redirectUri: string, cfg: ProviderConfig) => Promise<{ subject: string; login: string }>;
+}
+
+const providers = (): Partial<Record<Provider, ProviderConfig>> => {
+  const out: Partial<Record<Provider, ProviderConfig>> = {};
+  if (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET) {
+    out.github = {
+      label: "GitHub",
+      clientId: process.env.GITHUB_CLIENT_ID,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET,
+      authorizeUrl: "https://github.com/login/oauth/authorize",
+      scope: "read:user",
+      identify: async (code, redirectUri, cfg) => {
+        const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ client_id: cfg.clientId, client_secret: cfg.clientSecret, code, redirect_uri: redirectUri }),
+        });
+        const token = (await tokenRes.json()) as { access_token?: string; error_description?: string };
+        if (!token.access_token) throw new Error(token.error_description ?? "GitHub a refusé la connexion.");
+        const userRes = await fetch("https://api.github.com/user", {
+          headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/vnd.github+json", "User-Agent": "GambitLab" },
+        });
+        if (!userRes.ok) throw new Error("Profil GitHub illisible.");
+        const user = (await userRes.json()) as { id: number; login: string };
+        return { subject: String(user.id), login: user.login };
+      },
+    };
+  }
+  if (process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) {
+    out.discord = {
+      label: "Discord",
+      clientId: process.env.DISCORD_CLIENT_ID,
+      clientSecret: process.env.DISCORD_CLIENT_SECRET,
+      authorizeUrl: "https://discord.com/oauth2/authorize",
+      scope: "identify",
+      identify: async (code, redirectUri, cfg) => {
+        const accessToken = await exchangeForm("https://discord.com/api/oauth2/token", code, redirectUri, cfg);
+        const res = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!res.ok) throw new Error("Profil Discord illisible.");
+        const user = (await res.json()) as { id: string; username: string; global_name?: string | null };
+        return { subject: user.id, login: user.global_name || user.username };
+      },
+    };
+  }
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    out.google = {
+      label: "Google",
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+      scope: "openid profile",
+      identify: async (code, redirectUri, cfg) => {
+        const accessToken = await exchangeForm("https://oauth2.googleapis.com/token", code, redirectUri, cfg);
+        const res = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!res.ok) throw new Error("Profil Google illisible.");
+        const user = (await res.json()) as { sub: string; name?: string; given_name?: string };
+        return { subject: user.sub, login: user.name || user.given_name || "Compte Google" };
+      },
+    };
+  }
+  return out;
+};
+
+/** Standard OAuth code exchange (form encoded), as Discord and Google expect it. */
+async function exchangeForm(url: string, code: string, redirectUri: string, cfg: ProviderConfig): Promise<string> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+    }).toString(),
+  });
+  const data = (await res.json()) as { access_token?: string; error_description?: string; error?: string };
+  if (!data.access_token) throw new Error(data.error_description ?? data.error ?? `${cfg.label} a refusé la connexion.`);
+  return data.access_token;
+}
+
+/** A sign-in started from the app: the app polls it until the player has confirmed in the browser. */
+interface LoginRequest {
+  id: string;
+  provider: Provider;
+  pollHash: Buffer;
+  /** Shown in the app and in the browser: the player checks both match */
+  code: string;
+  /** Pseudo of the app, used for a new account */
+  name: string;
+  web: boolean;
+  /** Website sign-in: hash of a cookie of the browser that started it */
+  browserHash?: Buffer;
+  createdAt: number;
+  state?: string;
+  confirmNonce?: string;
+  identity?: { subject: string; login: string };
+  token?: string;
+  /** Adds this provider to an account already signed in, instead of signing in */
+  linkUserId?: string;
+  done?: boolean;
+  error?: string;
+}
+
+const sha256 = (s: string) => createHash("sha256").update(s).digest();
+const LOGIN_COOKIE = "gl_login";
+const cookieOf = (request: FastifyRequest, name: string) =>
+  String(request.headers.cookie ?? "")
+    .split(";")
+    .map((c) => c.trim().split("="))
+    .find(([k]) => k === name)?.[1];
+const random = (bytes = 32) => randomBytes(bytes).toString("base64url");
+const cleanName = (raw: unknown) =>
+  typeof raw === "string" ? [...raw.replace(/[\p{Cc}\p{Cf}]/gu, "").trim()].slice(0, 32).join("").trim() : "";
+const displayCode = () => {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const pick = () => Array.from(randomBytes(4), (b) => letters[b % letters.length]).join("");
+  return `${pick()}-${pick()}`;
+};
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export interface AccountUser {
+  id: string;
+  name: string;
+  avatar: string;
+  color: string;
+  createdAt: number;
+  identities: { provider: string; login: string }[];
+}
+
+export function registerAccountRoutes(
+  app: FastifyInstance,
+  { dbFile, page }: { dbFile: string; page: (reply: FastifyReply, title: string, body: string) => FastifyReply },
+): AccountsApi {
+  const db = new Database(dbFile);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS identities (
+      provider TEXT NOT NULL, subject TEXT NOT NULL, login TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (provider, subject)
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash BLOB PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      device TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+    );
+  `);
+
+  // Avatar shown to friends (added after the first version of the table)
+  const columns = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("avatar")) db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT 'knight'");
+  if (!columns.includes("color")) db.exec("ALTER TABLE users ADD COLUMN color TEXT NOT NULL DEFAULT 'amber'");
+
+  const q = {
+    identity: db.prepare("SELECT user_id FROM identities WHERE provider = ? AND subject = ?"),
+    addUser: db.prepare("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)"),
+    addIdentity: db.prepare("INSERT INTO identities (provider, subject, login, user_id) VALUES (?, ?, ?, ?)"),
+    updateLogin: db.prepare("UPDATE identities SET login = ? WHERE provider = ? AND subject = ?"),
+    addSession: db.prepare("INSERT INTO sessions (token_hash, user_id, device, created_at, expires_at) VALUES (?, ?, ?, ?, ?)"),
+    session: db.prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?"),
+    touchSession: db.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?"),
+    touchUser: db.prepare("UPDATE users SET last_seen = ? WHERE id = ?"),
+    user: db.prepare("SELECT id, name, avatar, color, created_at FROM users WHERE id = ?"),
+    identities: db.prepare("SELECT provider, login FROM identities WHERE user_id = ?"),
+    sessions: db.prepare("SELECT device, created_at, expires_at FROM sessions WHERE user_id = ?"),
+    rename: db.prepare("UPDATE users SET name = ?, avatar = ?, color = ? WHERE id = ?"),
+    logout: db.prepare("DELETE FROM sessions WHERE token_hash = ?"),
+    logoutAll: db.prepare("DELETE FROM sessions WHERE user_id = ?"),
+    deleteUser: db.prepare("DELETE FROM users WHERE id = ?"),
+    purge: db.prepare("DELETE FROM sessions WHERE expires_at < ?"),
+    unlink: db.prepare("DELETE FROM identities WHERE user_id = ? AND provider = ?"),
+  };
+  q.purge.run(Date.now());
+
+  const requests = new Map<string, LoginRequest>();
+  const sweep = () => {
+    const limit = Date.now() - REQUEST_MINUTES * 60_000;
+    for (const [id, r] of requests) if (r.createdAt < limit) requests.delete(id);
+  };
+  const byState = (state: string) => [...requests.values()].find((r) => r.state === state);
+
+  /** Address that answered (domain, old domain, Tailscale): the provider must send the player back there. */
+  const origin = (request: FastifyRequest) => {
+    const proto = request.headers["x-forwarded-proto"] === "https" ? "https" : request.protocol;
+    return `${proto}://${request.host}`;
+  };
+
+  const userOf = (id: string): AccountUser | null => {
+    const u = q.user.get(id) as { id: string; name: string; avatar: string; color: string; created_at: number } | undefined;
+    if (!u) return null;
+    return {
+      id: u.id,
+      name: u.name,
+      avatar: u.avatar,
+      color: u.color,
+      createdAt: u.created_at,
+      identities: q.identities.all(id) as AccountUser["identities"],
+    };
+  };
+
+  /** The signed-in player, from "Authorization: Bearer <token>"; extends the session on use. */
+  const authenticate = (request: FastifyRequest): { userId: string; tokenHash: Buffer } | null => {
+    const header = request.headers.authorization;
+    if (!header?.startsWith("Bearer ")) return null;
+    const tokenHash = sha256(header.slice(7).trim());
+    const row = q.session.get(tokenHash) as { user_id: string; expires_at: number } | undefined;
+    if (!row || row.expires_at < Date.now()) return null;
+    const now = Date.now();
+    q.touchSession.run(now + SESSION_DAYS * 86_400_000, tokenHash);
+    q.touchUser.run(now, row.user_id);
+    return { userId: row.user_id, tokenHash };
+  };
+
+  const signIn = db.transaction((r: LoginRequest, device: string): string => {
+    const identity = r.identity!;
+    const now = Date.now();
+    let userId = (q.identity.get(r.provider, identity.subject) as { user_id: string } | undefined)?.user_id;
+    if (r.linkUserId) {
+      if (!q.user.get(r.linkUserId)) throw new Error("Ce compte GambitLab n'existe plus.");
+      if (userId && userId !== r.linkUserId) {
+        throw new Error(`Ce compte ${providers()[r.provider]?.label ?? r.provider} est déjà lié à un autre compte GambitLab. Connecte-toi avec lui pour le délier d'abord.`);
+      }
+      if (userId) q.updateLogin.run(identity.login, r.provider, identity.subject);
+      else q.addIdentity.run(r.provider, identity.subject, identity.login, r.linkUserId);
+      r.done = true;
+      return "";
+    }
+    if (userId) {
+      q.updateLogin.run(identity.login, r.provider, identity.subject);
+    } else {
+      userId = randomUUID();
+      q.addUser.run(userId, r.name || identity.login, now, now);
+      q.addIdentity.run(r.provider, identity.subject, identity.login, userId);
+    }
+    const token = random();
+    q.addSession.run(sha256(token), userId, device, now, now + SESSION_DAYS * 86_400_000);
+    return token;
+  });
+
+  // Forms of the confirmation page
+  if (!app.hasContentTypeParser("application/x-www-form-urlencoded")) {
+    app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 2048 }, (_req, body, done) =>
+      done(null, Object.fromEntries(new URLSearchParams(String(body)))),
+    );
+  }
+
+  const failPage = (reply: FastifyReply, text: string) =>
+    page(reply.status(400), "Connexion impossible", `<section class="auth"><h1>Connexion impossible</h1><p>${esc(text)}</p><p class="muted">Retourne dans GambitLab et recommence.</p><p><a class="btn ghost" href="/app/">Revenir au jeu</a></p></section>`);
+
+  app.get("/api/auth/providers", async () =>
+    Object.entries(providers()).map(([id, p]) => ({ id, label: p!.label })),
+  );
+
+  app.post("/api/auth/requests", { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } }, async (request, reply) => {
+    const body = (request.body ?? {}) as { provider?: string; name?: unknown; web?: unknown; link?: unknown };
+    const provider = body.provider as Provider;
+    if (!providers()[provider]) return reply.status(400).send({ error: "Ce mode de connexion n'est pas disponible." });
+    const linking = body.link === true ? authenticate(request) : null;
+    if (body.link === true && !linking) return reply.status(401).send({ error: "Connexion expirée : reconnecte-toi." });
+    sweep();
+    if (requests.size >= MAX_REQUESTS) return reply.status(503).send({ error: "Trop de connexions en cours, réessaie dans une minute." });
+    const pollSecret = random();
+    const r: LoginRequest = {
+      id: random(16),
+      provider,
+      pollHash: sha256(pollSecret),
+      code: displayCode(),
+      name: cleanName(body.name),
+      web: body.web === true,
+      createdAt: Date.now(),
+      linkUserId: linking?.userId,
+    };
+    requests.set(r.id, r);
+    if (r.web) {
+      // Proves on the way back that the same browser started the sign-in
+      const browserSecret = random();
+      r.browserHash = sha256(browserSecret);
+      const secure = origin(request).startsWith("https:") ? "; Secure" : "";
+      reply.header("Set-Cookie", `${LOGIN_COOKIE}=${browserSecret}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=${REQUEST_MINUTES * 60}${secure}`);
+    }
+    return { requestId: r.id, pollSecret, code: r.code, url: `${origin(request)}/auth/${provider}/start?r=${r.id}` };
+  });
+
+  app.post("/api/auth/requests/poll", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const { requestId, pollSecret } = (request.body ?? {}) as { requestId?: string; pollSecret?: string };
+    const r = typeof requestId === "string" ? requests.get(requestId) : undefined;
+    if (!r || typeof pollSecret !== "string") return reply.status(404).send({ error: "Connexion expirée : recommence." });
+    const given = sha256(pollSecret);
+    if (!timingSafeEqual(given, r.pollHash)) return reply.status(404).send({ error: "Connexion expirée : recommence." });
+    if (r.error) {
+      requests.delete(r.id);
+      return reply.status(409).send({ error: r.error });
+    }
+    if (r.done && r.linkUserId) {
+      requests.delete(r.id);
+      return { status: "done", linked: true, user: userOf(r.linkUserId) };
+    }
+    if (!r.token) return { status: "pending" };
+    requests.delete(r.id);
+    const auth = q.session.get(sha256(r.token)) as { user_id: string };
+    return { status: "done", token: r.token, user: userOf(auth.user_id) };
+  });
+
+  app.get<{ Params: { provider: string }; Querystring: { r?: string } }>("/auth/:provider/start", async (request, reply) => {
+    const r = request.query.r ? requests.get(request.query.r) : undefined;
+    const cfg = providers()[request.params.provider as Provider];
+    if (!r || !cfg || r.provider !== request.params.provider) return failPage(reply, "Ce lien de connexion a expiré.");
+    r.state = random();
+    const url = new URL(cfg.authorizeUrl);
+    url.searchParams.set("client_id", cfg.clientId);
+    url.searchParams.set("redirect_uri", `${origin(request)}/auth/${r.provider}/callback`);
+    url.searchParams.set("scope", cfg.scope);
+    url.searchParams.set("state", r.state);
+    url.searchParams.set("response_type", "code");
+    if (r.provider === "github") url.searchParams.set("allow_signup", "true");
+    if (r.provider === "google") url.searchParams.set("prompt", "select_account");
+    return reply.redirect(url.toString());
+  });
+
+  app.get<{ Params: { provider: string }; Querystring: { code?: string; state?: string; error?: string } }>(
+    "/auth/:provider/callback",
+    async (request, reply) => {
+      const r = request.query.state ? byState(request.query.state) : undefined;
+      const cfg = providers()[request.params.provider as Provider];
+      if (!r || !cfg) return failPage(reply, "Cette connexion a expiré.");
+      if (request.query.error || !request.query.code) return failPage(reply, "La connexion a été annulée.");
+      r.state = undefined; // one use only
+      try {
+        r.identity = await cfg.identify(request.query.code, `${origin(request)}/auth/${r.provider}/callback`, cfg);
+      } catch (err) {
+        request.log.warn({ err }, "sign-in failed");
+        return failPage(reply, err instanceof Error ? err.message : "Le fournisseur n'a pas répondu.");
+      }
+      if (r.web) {
+        // Same browser as the one that clicked "Se connecter": straight back to the game
+        const cookie = cookieOf(request, LOGIN_COOKIE);
+        if (!cookie || !r.browserHash || !timingSafeEqual(sha256(cookie), r.browserHash)) {
+          requests.delete(r.id);
+          return failPage(reply, "Cette connexion a été lancée depuis un autre navigateur. Clique « Se connecter » dans le jeu, sur ce navigateur.");
+        }
+        try {
+          r.token = signIn(r, "Navigateur");
+        } catch (err) {
+          r.error = err instanceof Error ? err.message : String(err);
+        }
+        return reply
+          .header("Set-Cookie", `${LOGIN_COOKIE}=; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=0`)
+          .redirect(`/app/#auth=${encodeURIComponent(r.id)}`);
+      }
+      r.confirmNonce = random();
+      // Last check before linking: someone could have sent this link to the player
+      return page(
+        reply.header("Cache-Control", "no-store"),
+        "Confirmer la connexion",
+        `<section class="auth"><h1>Connexion à GambitLab</h1>
+<p>Compte ${esc(cfg.label)} : <strong>${esc(r.identity.login)}</strong></p>
+<p>L'app GambitLab doit afficher ce code :</p><p class="auth-code">${esc(r.code)}</p>
+<p class="muted">Si tu ne vois pas ce code dans ton app, ou si tu n'as pas lancé cette connexion toi-même, ferme cette page : quelqu'un essaie peut-être d'accéder à ton compte.</p>
+<form method="post" action="/auth/confirm"><input type="hidden" name="r" value="${esc(r.id)}"><input type="hidden" name="n" value="${esc(r.confirmNonce)}">
+<button class="btn" type="submit">C'est le même code, me connecter</button></form></section>`,
+      );
+    },
+  );
+
+  app.post("/auth/confirm", async (request, reply) => {
+    const { r: id, n } = (request.body ?? {}) as { r?: string; n?: string };
+    const r = id ? requests.get(id) : undefined;
+    if (!r || !r.identity || !r.confirmNonce || n !== r.confirmNonce) return failPage(reply, "Cette connexion a expiré.");
+    r.confirmNonce = undefined;
+    const ua = String(request.headers["user-agent"] ?? "");
+    const device = r.web ? "Navigateur" : /Windows/i.test(ua) ? "App Windows" : /Linux/i.test(ua) ? "App Linux" : "App";
+    try {
+      r.token = signIn(r, device);
+    } catch (err) {
+      r.error = err instanceof Error ? err.message : String(err);
+      return failPage(reply, r.error);
+    }
+    return page(
+      reply.header("Cache-Control", "no-store"),
+      "Connecté",
+      `<section class="auth"><h1>C'est fait !</h1><p>${r.linkUserId ? `Ton compte ${esc(providers()[r.provider]?.label ?? "")} est lié à GambitLab.` : "Tu es connecté."} Retourne dans l'app GambitLab : elle se met à jour toute seule.</p><p class="muted">Tu peux fermer cette page.</p></section>`,
+    );
+  });
+
+  // ------------------------------------------------------------------ The account
+  const requireUser = async (request: FastifyRequest, reply: FastifyReply) => {
+    const auth = authenticate(request);
+    if (!auth) return reply.status(401).send({ error: "Connexion expirée : reconnecte-toi." });
+    (request as FastifyRequest & { auth?: typeof auth }).auth = auth;
+  };
+  const authOf = (request: FastifyRequest) => (request as FastifyRequest & { auth: { userId: string; tokenHash: Buffer } }).auth;
+
+  app.get("/api/me", { preHandler: requireUser }, async (request) => userOf(authOf(request).userId));
+
+  // The profile friends see: pseudo and avatar, kept in step with the app
+  app.patch("/api/me", { preHandler: requireUser }, async (request, reply) => {
+    const body = (request.body ?? {}) as { name?: unknown; avatar?: unknown; color?: unknown };
+    const current = userOf(authOf(request).userId)!;
+    const name = body.name === undefined ? current.name : cleanName(body.name);
+    if (!name) return reply.status(400).send({ error: "Pseudo vide." });
+    const word = (v: unknown, fallback: string) => (typeof v === "string" && /^[a-z]{2,16}$/.test(v) ? v : fallback);
+    q.rename.run(name, word(body.avatar, current.avatar), word(body.color, current.color), current.id);
+    return userOf(current.id);
+  });
+
+  // Unlinks a provider; at least one way to sign in must remain
+  app.delete<{ Params: { provider: string } }>("/api/me/identities/:provider", { preHandler: requireUser }, async (request, reply) => {
+    const id = authOf(request).userId;
+    const linked = q.identities.all(id) as { provider: string }[];
+    if (!linked.some((i) => i.provider === request.params.provider)) return reply.status(404).send({ error: "Ce compte n'est pas lié." });
+    if (linked.length < 2) return reply.status(400).send({ error: "Garde au moins un moyen de connexion, ou supprime ton compte." });
+    q.unlink.run(id, request.params.provider);
+    return userOf(id);
+  });
+
+  app.post("/api/auth/logout", { preHandler: requireUser }, async (request) => {
+    q.logout.run(authOf(request).tokenHash);
+    return { ok: true };
+  });
+
+  app.post("/api/auth/logout-all", { preHandler: requireUser }, async (request) => {
+    q.logoutAll.run(authOf(request).userId);
+    return { ok: true };
+  });
+
+  // Everything the server holds about the account (RGPD)
+  app.get("/api/me/export", { preHandler: requireUser }, async (request) => {
+    const id = authOf(request).userId;
+    return { account: userOf(id), sessions: q.sessions.all(id), exportedAt: new Date().toISOString() };
+  });
+
+  app.delete("/api/me", { preHandler: requireUser }, async (request) => {
+    q.deleteUser.run(authOf(request).userId); // identities and sessions follow (ON DELETE CASCADE)
+    return { ok: true };
+  });
+
+  /** The signed-in player of a raw token (multiplayer socket), or null */
+  const userIdOfToken = (token: unknown): string | null => {
+    if (typeof token !== "string" || token.length > 200) return null;
+    const row = q.session.get(sha256(token)) as { user_id: string; expires_at: number } | undefined;
+    return row && row.expires_at >= Date.now() ? row.user_id : null;
+  };
+
+  return {
+    db,
+    requireUser,
+    userIdOf: (request) => authOf(request).userId,
+    userOf,
+    signedIn: (request) => authenticate(request)?.userId ?? null,
+    userIdOfToken,
+  };
+}
+
+export interface AccountsApi {
+  db: Database.Database;
+  /** preHandler: 401 unless signed in */
+  requireUser: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
+  userIdOf: (request: FastifyRequest) => string;
+  userOf: (id: string) => AccountUser | null;
+  /** Signed-in player of a request ("Authorization: Bearer"), or null */
+  signedIn: (request: FastifyRequest) => string | null;
+  userIdOfToken: (token: unknown) => string | null;
+}

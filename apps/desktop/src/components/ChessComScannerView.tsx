@@ -1,453 +1,533 @@
-import { MiniBoard } from "./MiniBoard";
-import type { BoardTheme } from "./Board2D";
-import { useState } from "react";
-import {
-  Award,
-  Clock,
-  Radar,
-  Search,
-  Sparkles,
-  Swords,
-  Target,
-  TrendingDown,
-  TrendingUp,
-} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ExternalLink, Loader2, Pencil, Radar, Search, Swords } from "lucide-react";
 import type {
   BatchScanResponse,
   ChessComProfileResponse,
   CriticalBlunderPuzzle,
+  ScanGame,
+  ScanPhase,
+  ScanSplit,
 } from "@gambitlab/protocol";
-import { LAST_SCAN_KEY, loadJson, saveJson } from "../bridge/storage";
-import { ChessKnight } from "./ui";
-import { describeMove } from "@gambitlab/chess-core";
+import { describeMove, frenchSan } from "@gambitlab/chess-core";
 import { fetchChessComProfile, runChessComBatchScan } from "../bridge/engine";
+import { LAST_SCAN_KEY, loadJson, saveJson } from "../bridge/storage";
+import type { BoardTheme } from "./Board2D";
+import { MiniBoard } from "./MiniBoard";
+import { costOf, playedTextOf, playedUciOf } from "../bridge/puzzle";
+import { Btn, Card, ChessKnight, INPUT, SideDot } from "./ui";
 
 export interface ChessComScannerViewProps {
   serverUrl: string;
+  /** Chess.com account linked in the profile: analysed without asking */
   initialUsername?: string;
-  onOpenGameReview: (pgn: string) => void;
-  onPracticeBlunder: (puzzle: CriticalBlunderPuzzle) => void;
+  /** With the player's colour, so the board faces them */
+  onOpenGameReview: (pgn: string, color?: "white" | "black") => void;
+  /** One position, and all of them so the exercises follow each other */
+  onPracticeBlunder: (puzzle: CriticalBlunderPuzzle, all: CriticalBlunderPuzzle[]) => void;
   boardTheme: BoardTheme;
 }
 
+const COUNTS = [10, 20, 50] as const;
 const PHASE = { opening: "Ouverture", middlegame: "Milieu de partie", endgame: "Finale" } as const;
+const RESULT = {
+  win: { label: "Victoire", bar: "bg-emerald-500", text: "text-emerald-400" },
+  draw: { label: "Nulle", bar: "bg-zinc-400", text: "text-zinc-300" },
+  loss: { label: "Défaite", bar: "bg-red-500", text: "text-red-400" },
+} as const;
+const END: Record<string, string> = {
+  checkmated: "mat",
+  timeout: "au temps",
+  resigned: "abandon",
+  abandoned: "partie quittée",
+  agreed: "nulle acceptée",
+  repetition: "répétition",
+  stalemate: "pat",
+  insufficient: "matériel insuffisant",
+  timevsinsufficient: "temps contre matériel insuffisant",
+  "50move": "règle des 50 coups",
+};
+const pawns = (cp: number) => `${cp >= 0 ? "+" : ""}${(cp / 100).toFixed(1).replace(".", ",")}`;
+const pct = (n: number) => `${String(n).replace(".", ",")} %`;
+const num = (n: number) => String(n).replace(".", ",");
+const date = (s: number) => new Date(s * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
-export function ChessComScannerView({
-  serverUrl,
-  initialUsername = "",
-  onOpenGameReview,
-  onPracticeBlunder,
-  boardTheme,
-}: ChessComScannerViewProps) {
-  const [username, setUsername] = useState(initialUsername);
-  const [scanCount, setScanCount] = useState<number>(20);
-  const [profile, setProfile] = useState<ChessComProfileResponse | null>(null);
-  const [loadingProfile, setLoadingProfile] = useState(false);
-  const [scanning, setScanning] = useState(false);
-  const [scanReport, setScanReport] = useState<BatchScanResponse | null>(() =>
-    loadJson<BatchScanResponse>(LAST_SCAN_KEY),
+function Section({ id, title, hint, children }: { id?: string; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section id={id} className="space-y-3 scroll-mt-20">
+      <div>
+        <h2 className="font-display text-2xl text-white">{title}</h2>
+        {hint && <p className="text-sm text-zinc-400">{hint}</p>}
+      </div>
+      {children}
+    </section>
   );
+}
+
+function Kpi({ label, value, sub, tone = "text-white" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: string }) {
+  return (
+    <Card className="!p-4 space-y-1">
+      <p className="text-xs uppercase tracking-wide text-zinc-500">{label}</p>
+      <p className={`text-3xl font-black ${tone}`}>{value}</p>
+      {sub && <p className="text-xs text-zinc-400">{sub}</p>}
+    </Card>
+  );
+}
+
+/** Share of points, as a bar: easy to compare rows. */
+function ScoreBar({ value }: { value: number }) {
+  return (
+    <span className="inline-flex items-center gap-2 w-full">
+      <span className="h-2 flex-1 rounded-full bg-zinc-800 overflow-hidden">
+        <span className={`block h-full rounded-full ${value >= 55 ? "bg-emerald-500" : value >= 45 ? "bg-zinc-400" : "bg-red-500"}`} style={{ width: `${value}%` }} />
+      </span>
+      <span className="w-12 text-right tabular-nums">{value} %</span>
+    </span>
+  );
+}
+
+function SplitTable({ rows }: { rows: [ReactNode, ScanSplit][] }) {
+  return (
+    <div className="space-y-2">
+      {rows.map(([label, s], i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,1.4fr)_4.5rem] items-center gap-3 text-sm">
+          <span className="text-zinc-200 truncate inline-flex items-center gap-2">{label}</span>
+          <span className="text-zinc-400 tabular-nums">{s.games} partie{s.games > 1 ? "s" : ""}</span>
+          <ScoreBar value={s.scorePct} />
+          <span className="text-zinc-400 tabular-nums text-right">{pct(s.accuracy)}</span>
+        </div>
+      ))}
+      <p className="text-xs text-zinc-500">Points marqués (victoire 1, nulle ½) et précision moyenne.</p>
+    </div>
+  );
+}
+
+function PhaseCard({ name, p, worst }: { name: string; p: ScanPhase; worst: boolean }) {
+  return (
+    <Card className={`!p-4 space-y-2 ${worst ? "!border-red-500/50" : ""}`}>
+      <div className="flex items-center justify-between">
+        <p className="font-bold text-white">{name}</p>
+        {worst && <span className="text-xs px-2 py-0.5 rounded-md bg-red-500/15 text-red-300">Point faible</span>}
+      </div>
+      {p.moves === 0 ? (
+        <p className="text-sm text-zinc-500">Pas assez de coups joués dans cette phase.</p>
+      ) : (
+        <>
+          <p className="text-3xl font-black text-white">{pct(p.accuracy)}</p>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <p>
+              <span className="block text-zinc-500 text-xs">Grosses erreurs</span>
+              <span className="text-red-300 font-semibold">{num(p.blundersPerGame)}</span> <span className="text-zinc-500">/ partie</span>
+            </p>
+            <p>
+              <span className="block text-zinc-500 text-xs">Erreurs</span>
+              <span className="text-orange-300 font-semibold">{num(p.mistakesPerGame)}</span> <span className="text-zinc-500">/ partie</span>
+            </p>
+          </div>
+          <p className="text-xs text-zinc-500">{p.moves} coups analysés</p>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** One bar per game, oldest first: height = accuracy, colour = result. A click opens the game. */
+function AccuracyChart({ games, onOpen }: { games: ScanGame[]; onOpen: (g: ScanGame) => void }) {
+  return (
+    <Card className="!p-4 space-y-3">
+      <div className="flex items-end gap-1 h-40">
+        {games.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            onClick={() => onOpen(g)}
+            title={`${date(g.endTime)} · ${RESULT[g.result].label} contre ${g.opponent} (${g.opponentRating}) · précision ${num(g.accuracy)} % · ${g.counts.blunder} grosse(s) erreur(s)`}
+            className="flex-1 min-w-[6px] h-full flex flex-col justify-end group"
+          >
+            <span className={`block w-full rounded-t ${RESULT[g.result].bar} opacity-80 group-hover:opacity-100 transition`} style={{ height: `${Math.max(4, g.accuracy)}%` }} />
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-400">
+        {(["win", "draw", "loss"] as const).map((r) => (
+          <span key={r} className="inline-flex items-center gap-1.5">
+            <span className={`w-2.5 h-2.5 rounded-sm ${RESULT[r].bar}`} /> {RESULT[r].label}
+          </span>
+        ))}
+        <span className="ml-auto">De la plus ancienne à la plus récente · clique une barre pour voir le bilan</span>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The player's diagnostic: their recent Chess.com games analysed by Stockfish, with only figures
+ * that can be checked, the priorities that follow from them, and the positions to replay.
+ */
+export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGameReview, onPracticeBlunder, boardTheme }: ChessComScannerViewProps) {
+  const stored = loadJson<BatchScanResponse>(LAST_SCAN_KEY);
+  const [report, setReport] = useState<BatchScanResponse | null>(stored?.version === 2 ? stored : null);
+  const [username, setUsername] = useState(initialUsername || report?.username || "");
+  const [editing, setEditing] = useState(!initialUsername && !report);
+  const [draft, setDraft] = useState(username);
+  const [profile, setProfile] = useState<ChessComProfileResponse | null>(null);
+  const [count, setCount] = useState<(typeof COUNTS)[number]>(20);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleLoadProfile = async () => {
-    if (!username.trim()) return;
-    setLoadingProfile(true);
-    setError(null);
-    setScanReport(null);
-    try {
-      const data = await fetchChessComProfile(serverUrl, username, 25);
-      setProfile(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de charger ce profil Chess.com.");
-    } finally {
-      setLoadingProfile(false);
-    }
-  };
+  // Known player: show them right away, no need to type the name again
+  useEffect(() => {
+    if (!username) return;
+    let stop = false;
+    fetchChessComProfile(serverUrl, username, 5).then(
+      (p) => !stop && setProfile(p),
+      (err) => !stop && setError(err instanceof Error ? err.message : String(err)),
+    );
+    return () => {
+      stop = true;
+    };
+  }, [serverUrl, username]);
 
-  const handleRunScan = async () => {
-    const target = profile?.username ?? username.trim();
-    if (!target) return;
+  const run = async () => {
+    if (!username) return;
     setScanning(true);
     setError(null);
     try {
-      const report = await runChessComBatchScan(serverUrl, target, scanCount);
-      setScanReport(report);
-      saveJson(LAST_SCAN_KEY, report);
+      const r = await runChessComBatchScan(serverUrl, username, count);
+      setReport(r);
+      saveJson(LAST_SCAN_KEY, r);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Échec du diagnostic multi-parties.");
+      setError(err instanceof Error ? err.message : "Le diagnostic a échoué.");
     } finally {
       setScanning(false);
     }
   };
 
+  const shown = report && report.username.toLowerCase() === username.toLowerCase() ? report : null;
+  const worstPhase = shown
+    ? (Object.keys(shown.phases) as (keyof typeof PHASE)[])
+        .filter((p) => shown.phases[p].moves >= 10)
+        .sort((a, b) => shown.phases[b].blundersPerGame - shown.phases[a].blundersPerGame)[0]
+    : undefined;
+  const openGame = (g: ScanGame) => onOpenGameReview(g.pgn, g.color);
+
   return (
-    <div className="flex-1 max-w-6xl w-full mx-auto px-4 lg:px-8 py-6 space-y-6">
-      {/* Top Search & Link Bar */}
-      <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <Radar className="w-5 h-5 text-emerald-400" /> Liaison Chess.com & Diagnostic
-              Multi-Parties
-            </h1>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Entre ton pseudo Chess.com (ou celui d'un ami / futur adversaire) pour charger ses
-              parties en 1 clic ou analyser ses forces et faiblesses récurrentes avec Stockfish.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void handleLoadProfile();
-              }}
-              placeholder="Pseudo Chess.com (ex: Hikaru, MagnusCarlsen, ton pseudo...)"
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <button
-            type="button"
-            disabled={loadingProfile}
-            onClick={() => void handleLoadProfile()}
-            className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-bold text-xs transition shrink-0"
-          >
-            {loadingProfile ? "Chargement..." : "Charger le Profil & Parties"}
-          </button>
-        </div>
-
-        {error && (
-          <div className="p-3 rounded-xl bg-red-950/60 border border-red-800 text-xs text-red-200">
-            {error}
-          </div>
-        )}
-      </div>
-
-      {/* Loaded Profile Header + Batch Scanner Trigger */}
-      {profile && (
-        <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            {profile.avatar ? (
-              <img
-                src={profile.avatar}
-                alt={profile.username}
-                className="w-14 h-14 rounded-xl object-cover border border-white/15"
-              />
+    <div className="flex-1 max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-8">
+      {/* Who, and the button */}
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            {profile?.avatar ? (
+              <img src={profile.avatar} alt="" className="w-14 h-14 rounded-xl object-cover border border-white/15" />
             ) : (
-              <div className="w-14 h-14 rounded-xl bg-zinc-800 flex items-center justify-center text-2xl">
-                <ChessKnight className="w-7 h-7" />
+              <div className="w-14 h-14 rounded-xl bg-zinc-800 flex items-center justify-center">
+                <Radar className="w-7 h-7 text-emerald-400" />
               </div>
             )}
-
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                {profile.title && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[11px]">
-                    {profile.title}
-                  </span>
-                )}
-                <span className="text-lg font-extrabold text-white">{profile.username}</span>
-                {profile.country && (
-                  <span className="text-xs text-zinc-400 uppercase">({profile.country})</span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-2 text-xs">
-                <RatingPill label="Bullet" rating={profile.ratings.bullet} />
-                <RatingPill label="Blitz" rating={profile.ratings.blitz} />
-                <RatingPill label="Rapide" rating={profile.ratings.rapid} />
-              </div>
+            <div className="min-w-0">
+              <p className="text-xs uppercase tracking-wide text-zinc-500">Diagnostic de tes parties Chess.com</p>
+              {username && !editing ? (
+                <p className="flex items-center gap-2 min-w-0">
+                  {profile?.title && <span className="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[11px]">{profile.title}</span>}
+                  <span className="text-xl font-extrabold text-white truncate">{profile?.username ?? username}</span>
+                  <button type="button" title="Analyser un autre joueur" className="p-1 rounded text-zinc-500 hover:text-white" onClick={() => (setDraft(username), setEditing(true))}>
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                </p>
+              ) : (
+                <p className="text-sm text-zinc-300">Entre un pseudo Chess.com : le tien, ou celui de ton prochain adversaire.</p>
+              )}
+              {profile && !editing && (
+                <p className="text-xs text-zinc-400 flex flex-wrap gap-x-3">
+                  {profile.ratings.bullet && <span>Bullet {profile.ratings.bullet}</span>}
+                  {profile.ratings.blitz && <span>Blitz {profile.ratings.blitz}</span>}
+                  {profile.ratings.rapid && <span>Rapide {profile.ratings.rapid}</span>}
+                </p>
+              )}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-            <select
-              value={scanCount}
-              onChange={(e) => setScanCount(Number(e.target.value))}
-              className="rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-xs text-zinc-200"
-            >
-              <option value={10}>10 dernières parties (~3s)</option>
-              <option value={25}>25 dernières parties (~7s)</option>
-              <option value={50}>50 dernières parties (~15s)</option>
-            </select>
-
-            <button
-              type="button"
-              disabled={scanning}
-              onClick={() => void handleRunScan()}
-              className="flex-1 lg:flex-initial px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-            >
-              <Sparkles className="w-4 h-4" />
-              {scanning
-                ? `Analyse Stockfish de ${scanCount} parties en cours...`
-                : `Lancer le Diagnostic (${scanCount} parties)`}
-            </button>
-          </div>
+          {username && !editing && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex gap-1 rounded-xl bg-zinc-950 p-1" role="group" aria-label="Nombre de parties">
+                {COUNTS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={count === n}
+                    onClick={() => setCount(n)}
+                    className={`px-3 py-1.5 rounded-lg text-sm ${count === n ? "bg-zinc-800 text-white font-semibold" : "text-zinc-400"}`}
+                  >
+                    {n} parties
+                  </button>
+                ))}
+              </div>
+              <Btn kind="primary" disabled={scanning} onClick={() => void run()}>
+                {scanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Radar className="w-4 h-4" />}
+                {scanning ? `Analyse de ${count} parties...` : shown ? "Refaire le diagnostic" : "Lancer le diagnostic"}
+              </Btn>
+            </div>
+          )}
         </div>
+        {editing && (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!draft.trim()) return;
+              setUsername(draft.trim());
+              setProfile(null);
+              setEditing(false);
+            }}
+          >
+            <label className="relative flex-1">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input autoFocus className={`${INPUT} !pl-9`} placeholder="Pseudo Chess.com" value={draft} onChange={(e) => setDraft(e.target.value)} />
+            </label>
+            <Btn kind="primary" onClick={() => draft.trim() && (setUsername(draft.trim()), setProfile(null), setEditing(false))}>
+              Valider
+            </Btn>
+            {username && (
+              <Btn kind="ghost" onClick={() => setEditing(false)}>
+                Annuler
+              </Btn>
+            )}
+          </form>
+        )}
+        {shown && !scanning && (
+          <p className="text-xs text-zinc-500">
+            Dernier diagnostic le {new Date(shown.analyzedAt).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}, sur{" "}
+            {shown.gamesAnalyzed} parties{shown.gamesSkipped ? ` (${shown.gamesSkipped} mise${shown.gamesSkipped > 1 ? "s" : ""} de côté : trop courte${shown.gamesSkipped > 1 ? "s" : ""} ou position trop inhabituelle pour Stockfish)` : ""}. Chaque position est analysée par Stockfish.
+          </p>
+        )}
+        {error && <p className="text-sm text-red-300">{error}</p>}
+      </Card>
+
+      {!shown && !scanning && username && (
+        <p className="text-center text-zinc-400">Lance le diagnostic : en quelques secondes, tes points forts et ce qui te coûte des parties.</p>
       )}
 
-      {/* Diagnostic Report Dashboard */}
-      {scanReport && (
-        <div className="space-y-5">
-          {/* Coach Synthesis & 3 Priorities */}
-          <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-zinc-900 to-zinc-950 border border-amber-500/40 p-5 space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-base font-bold text-amber-300 flex items-center gap-2">
-                <Target className="w-5 h-5" /> Bilan & Plan d'Entraînement ({scanReport.gamesAnalyzed}{" "}
-                parties analysées • {scanReport.overallWinRatePct}% de réussite • Précision moyenne{" "}
-                {scanReport.overallAccuracy}%)
-              </h2>
-            </div>
-
-            {scanReport.coachSynthesis && (
-              <p className="text-xs sm:text-sm text-zinc-100 bg-zinc-950/70 border border-white/10 rounded-xl p-3.5 leading-relaxed">
-                <strong>Synthèse du Coach :</strong> {scanReport.coachSynthesis}
-              </p>
-            )}
-
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                Tes 3 Priorités Concrètes :
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {scanReport.trainingPriorities.map((prio, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-xl bg-zinc-950/90 border border-zinc-800 text-xs text-zinc-200 leading-relaxed"
-                  >
-                    <span className="inline-block px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold mb-1.5">
-                      Priorité #{idx + 1}
-                    </span>
-                    <p>{prio}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+      {shown && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <Kpi
+              label="Résultats"
+              value={pct(shown.summary.scorePct)}
+              sub={
+                <span>
+                  <span className="text-emerald-400">{shown.summary.wins} V</span> · {shown.summary.draws} N ·{" "}
+                  <span className="text-red-400">{shown.summary.losses} D</span>
+                </span>
+              }
+            />
+            <Kpi label="Précision moyenne" value={pct(shown.summary.accuracy)} sub="Calcul de Lichess" />
+            <Kpi label="Grosses erreurs" value={num(shown.summary.blundersPerGame)} sub="par partie" tone="text-red-300" />
+            <Kpi label="Erreurs" value={num(shown.summary.mistakesPerGame)} sub="par partie" tone="text-orange-300" />
+            <Kpi label="Défaites au temps" value={shown.time.timeLosses} sub={`sur ${shown.summary.losses} défaite${shown.summary.losses > 1 ? "s" : ""}`} />
           </div>
 
-          {/* Phase Accuracy + Time Management + Openings */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-4 space-y-3">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-sky-400" /> Précision par Phase de Jeu
-              </h3>
-              <PhaseGauge
-                label="Ouverture (coups 1–10)"
-                accuracy={scanReport.phaseAccuracy.opening}
-                blunders={scanReport.phaseBlunders.opening}
-              />
-              <PhaseGauge
-                label="Milieu de jeu (coups 11–26)"
-                accuracy={scanReport.phaseAccuracy.middlegame}
-                blunders={scanReport.phaseBlunders.middlegame}
-              />
-              <PhaseGauge
-                label="Finales (coup 27+)"
-                accuracy={scanReport.phaseAccuracy.endgame}
-                blunders={scanReport.phaseBlunders.endgame}
-              />
-            </div>
-
-            <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-4 space-y-3">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-emerald-400" /> Ouvertures Rentables vs Fragiles
-              </h3>
-              <div className="space-y-1.5 text-xs">
-                <div className="text-[11px] text-emerald-400 font-semibold">Points forts :</div>
-                {scanReport.bestOpenings.map((o) => (
-                  <div
-                    key={`best-${o.eco}-${o.name}`}
-                    className="flex justify-between p-2 rounded-lg bg-zinc-950 border border-zinc-800"
-                  >
-                    <span className="truncate pr-2 text-zinc-200">
-                      {o.eco} {o.name} ({o.games}p)
-                    </span>
-                    <span className="font-bold text-emerald-400 shrink-0">{o.winRatePct}%</span>
-                  </div>
-                ))}
-
-                <div className="text-[11px] text-red-400 font-semibold pt-1 flex items-center gap-1">
-                  <TrendingDown className="w-3.5 h-3.5" /> À retravailler :
-                </div>
-                {scanReport.weakestOpenings.map((o) => (
-                  <div
-                    key={`weak-${o.eco}-${o.name}`}
-                    className="flex justify-between p-2 rounded-lg bg-zinc-950 border border-zinc-800"
-                  >
-                    <span className="truncate pr-2 text-zinc-200">
-                      {o.eco} {o.name} ({o.games}p)
-                    </span>
-                    <span className="font-bold text-amber-400 shrink-0">{o.winRatePct}%</span>
-                  </div>
+          {shown.priorities.length > 0 && (
+            <Section title="À travailler en priorité" hint="Tiré uniquement des chiffres ci-dessous, du plus important au moins important.">
+              <div className="grid md:grid-cols-3 gap-3">
+                {shown.priorities.map((p, i) => (
+                  <a key={p.title} href={`#diag-${p.section}`} className="rounded-2xl border border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 p-4 space-y-1.5 transition block">
+                    <p className="text-xs font-bold text-amber-400">Priorité {i + 1}</p>
+                    <p className="font-bold text-white">{p.title}</p>
+                    <p className="text-sm text-zinc-300">{p.detail}</p>
+                  </a>
                 ))}
               </div>
-            </div>
+            </Section>
+          )}
 
-            <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-4 space-y-3">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-amber-400" /> Psychologie & Gestion du Temps
-              </h3>
-              <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
-                <div className="text-xs text-zinc-400">Gaffes d'impulsivité (&lt; 2,5s)</div>
-                <div className="text-xl font-black text-amber-400">
-                  {scanReport.timeManagement.impulsiveBlunders}
-                </div>
-                <p className="text-[11px] text-zinc-500">
-                  Coups joués trop vite alors qu'il restait plus d'une minute au chrono.
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
-                <div className="text-xs text-zinc-400">Gaffes en Zeitnot (&lt; 20s)</div>
-                <div className="text-xl font-black text-red-400">
-                  {scanReport.timeManagement.timeTroubleBlunders}
-                </div>
-                <p className="text-[11px] text-zinc-500">
-                  Erreurs commises sous pression extrême de la pendule.
-                </p>
-              </div>
+          <Section title="Partie par partie" hint="Ta précision dans chaque partie analysée.">
+            <AccuracyChart games={shown.games} onOpen={openGame} />
+          </Section>
+
+          <Section id="diag-phases" title="Par phase de jeu" hint="Ouverture : les 10 premiers coups. Finale : quand il reste peu de pièces.">
+            <div className="grid sm:grid-cols-3 gap-3">
+              {(Object.keys(PHASE) as (keyof typeof PHASE)[]).map((p) => (
+                <PhaseCard key={p} name={PHASE[p]} p={shown.phases[p]} worst={p === worstPhase && shown.phases[p].blundersPerGame >= 0.3} />
+              ))}
             </div>
+          </Section>
+
+          <div id="diag-colors" className="grid lg:grid-cols-2 gap-6 scroll-mt-20">
+            <Section title="Avec les Blancs, avec les Noirs">
+              <Card className="!p-4">
+                <SplitTable
+                  rows={[
+                    [<><SideDot side="white" /> Blancs</>, shown.byColor.white],
+                    [<><SideDot side="black" /> Noirs</>, shown.byColor.black],
+                  ]}
+                />
+              </Card>
+            </Section>
+            <Section title="Par cadence">
+              <Card className="!p-4">
+                <SplitTable rows={Object.entries(shown.byTimeClass).map(([k, v]) => [k, v] as [ReactNode, ScanSplit])} />
+              </Card>
+            </Section>
           </div>
 
-          {/* Replay Your Own Blunders */}
-          {scanReport.criticalBlunders.length > 0 && (
-            <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-5 space-y-4">
-              <div>
-                <h3 className="font-display text-2xl text-white flex items-center gap-2">
-                  <Swords className="w-5 h-5 text-amber-400" /> Rejoue tes erreurs
-                </h3>
-                <p className="text-sm text-zinc-400">
-                  Les positions où la partie a basculé. Trouve le bon coup, la solution reste cachée.
-                </p>
-              </div>
+          <Section id="diag-openings" title="Tes ouvertures" hint="Évaluation de Stockfish après ton 10e coup : au-dessus de 0, tu sors de l'ouverture avec l'avantage.">
+            <Card className="!p-0 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-xs text-zinc-500 text-left">
+                  <tr className="border-b border-white/10">
+                    <th className="p-3 font-medium">Ouverture</th>
+                    <th className="p-3 font-medium">Parties</th>
+                    <th className="p-3 font-medium w-1/3">Points</th>
+                    <th className="p-3 font-medium text-right">Après 10 coups</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.openings.map((o) => (
+                    <tr key={`${o.color}${o.name}`} className="border-b border-white/5 last:border-0">
+                      <td className="p-3 text-zinc-200">
+                        <span className="inline-flex items-center gap-2">
+                          <SideDot side={o.color} /> {o.name}
+                        </span>
+                      </td>
+                      <td className="p-3 text-zinc-400 tabular-nums">{o.games}</td>
+                      <td className="p-3">
+                        <ScoreBar value={o.scorePct} />
+                      </td>
+                      <td className={`p-3 text-right tabular-nums font-semibold ${o.avgEvalCp >= 50 ? "text-emerald-400" : o.avgEvalCp <= -50 ? "text-red-400" : "text-zinc-300"}`}>
+                        {pawns(o.avgEvalCp)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          </Section>
+
+          <div className="grid lg:grid-cols-2 gap-6">
+            <Section id="diag-conversion" title="Transformer l'avantage">
+              <Card className="!p-4 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-3xl font-black text-red-300">{shown.conversion.missedWins}</p>
+                    <p className="text-sm text-zinc-400">parties gagnantes non gagnées</p>
+                  </div>
+                  <div>
+                    <p className="text-3xl font-black text-emerald-300">{shown.conversion.comebacks}</p>
+                    <p className="text-sm text-zinc-400">parties perdues retournées</p>
+                  </div>
+                </div>
+                <p className="text-xs text-zinc-500">Gagnante : 85 % de chances de gain ou plus selon Stockfish. Perdue : 15 % ou moins.</p>
+                {shown.games.filter((g) => g.missedWin).map((g) => (
+                  <button key={g.id} type="button" onClick={() => openGame(g)} className="w-full text-left text-sm rounded-lg bg-zinc-950 hover:bg-zinc-800 px-3 py-2 flex justify-between gap-2">
+                    <span className="truncate">
+                      {date(g.endTime)} contre {g.opponent} · {RESULT[g.result].label.toLowerCase()}
+                    </span>
+                    <span className="text-amber-400 shrink-0">Voir</span>
+                  </button>
+                ))}
+              </Card>
+            </Section>
+            <Section id="diag-time" title="La pendule">
+              <Card className="!p-4 space-y-3">
+                {shown.time.gamesWithClock === 0 ? (
+                  <p className="text-sm text-zinc-400">Pas de pendule dans ces parties (correspondance) : rien à mesurer ici.</p>
+                ) : (
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <p className="text-3xl font-black text-white">{shown.time.timeLosses}</p>
+                      <p className="text-sm text-zinc-400">défaites au temps</p>
+                    </div>
+                    <div>
+                      <p className="text-3xl font-black text-white">{shown.time.timeTroubleBlunders}</p>
+                      <p className="text-sm text-zinc-400">gaffes sous 20 s</p>
+                    </div>
+                    <div>
+                      <p className="text-3xl font-black text-white">{shown.time.fastBlunders}</p>
+                      <p className="text-sm text-zinc-400">gaffes jouées en 3 s, avec du temps</p>
+                    </div>
+                  </div>
+                )}
+                <p className="text-xs text-zinc-500">Mesuré sur {shown.time.gamesWithClock} partie(s) avec la pendule enregistrée.</p>
+              </Card>
+            </Section>
+          </div>
+
+          {shown.criticalBlunders.length > 0 && (
+            <Section id="diag-training" title="Rejoue tes erreurs" hint="Les positions où la partie a le plus basculé. Trouve le bon coup, la solution reste cachée.">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {scanReport.criticalBlunders.map((b, idx) => (
-                  <article
-                    key={idx}
-                    className="rounded-2xl bg-zinc-950 border border-zinc-800 hover:border-amber-500/50 transition overflow-hidden flex flex-col"
-                  >
-                    <button
-                      type="button"
-                      title="S'entraîner sur cette position"
-                      onClick={() => onPracticeBlunder(b)}
-                      className="block w-full"
-                    >
-                      <MiniBoard fen={b.fenBefore} theme={boardTheme} flipped={b.playerColor === "black"} />
+                {shown.criticalBlunders.map((b, idx) => (
+                  <article key={idx} className="rounded-2xl bg-zinc-950 border border-zinc-800 hover:border-amber-500/50 transition overflow-hidden flex flex-col">
+                    <button type="button" title="S'entraîner sur cette position" onClick={() => onPracticeBlunder(b, shown.criticalBlunders)} className="block w-full">
+                      <MiniBoard
+                        fen={b.fenBefore}
+                        theme={boardTheme}
+                        flipped={b.playerColor === "black"}
+                        arrows={playedUciOf(b) ? [{ uci: playedUciOf(b)!, color: "#ef4444" }] : []}
+                      />
                     </button>
                     <div className="p-3.5 space-y-2 flex-1 flex flex-col">
                       <div className="flex items-center gap-2 text-xs">
                         <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300">{PHASE[b.phase]}</span>
                         <span className="text-zinc-500">Coup {b.moveNumber}</span>
-                        <span className="ml-auto font-bold text-red-300">−{b.evalDropPawns.toFixed(1).replace(".", ",")}</span>
                       </div>
                       <p className="text-sm text-zinc-200">
-                        Tu as joué <strong className="text-red-300">{b.playedSan}</strong>, avec les{" "}
-                        {b.playerColor === "white" ? "Blancs" : "Noirs"}.
+                        Avec les {b.playerColor === "white" ? "Blancs" : "Noirs"}, tu as joué : <strong className="text-red-300">{playedTextOf(b).charAt(0).toLowerCase() + playedTextOf(b).slice(1)}</strong>.
                       </p>
+                      <p className="text-xs text-red-200/90">{costOf(b)}</p>
                       <p className="text-xs text-zinc-500 truncate">{b.gameLabel}</p>
                       <details className="text-xs text-zinc-400">
                         <summary className="cursor-pointer hover:text-zinc-200">Voir la solution</summary>
                         <span className="text-emerald-300">{describeMove(b.fenBefore, b.bestUci)}</span>
                       </details>
-                      <button
-                        type="button"
-                        onClick={() => onPracticeBlunder(b)}
-                        className="mt-auto w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-1.5 transition"
-                      >
+                      <Btn kind="primary" className="mt-auto w-full" onClick={() => onPracticeBlunder(b, shown.criticalBlunders)}>
                         <Swords className="w-4 h-4" /> S'entraîner
-                      </button>
+                      </Btn>
                     </div>
                   </article>
                 ))}
               </div>
-            </div>
+            </Section>
           )}
-        </div>
+
+          <Section title="Les parties analysées">
+            <Card className="!p-0 overflow-x-auto">
+              <table className="w-full text-sm">
+                <tbody>
+                  {[...shown.games].reverse().map((g) => (
+                    <tr key={g.id} className="border-b border-white/5 last:border-0 hover:bg-white/5">
+                      <td className="p-3 text-zinc-500 whitespace-nowrap">{date(g.endTime)}</td>
+                      <td className="p-3">
+                        <span className="inline-flex items-center gap-2 text-zinc-200">
+                          <SideDot side={g.color} /> {g.opponent} <span className="text-zinc-500">({g.opponentRating})</span>
+                        </span>
+                        <span className="block text-xs text-zinc-500 truncate max-w-[16rem]">{g.opening}</span>
+                      </td>
+                      <td className={`p-3 whitespace-nowrap ${RESULT[g.result].text}`}>
+                        {RESULT[g.result].label}
+                        {g.endReason && END[g.endReason] && <span className="block text-xs text-zinc-500">{END[g.endReason]}</span>}
+                      </td>
+                      <td className="p-3 text-zinc-300 tabular-nums whitespace-nowrap">{pct(g.accuracy)}</td>
+                      <td className="p-3 text-right whitespace-nowrap">
+                        <button type="button" onClick={() => openGame(g)} className="text-amber-400 hover:text-amber-300 text-sm font-semibold">
+                          Bilan
+                        </button>
+                        <a href={g.url} target="_blank" rel="noreferrer" title="Sur Chess.com" className="inline-block ml-2 text-zinc-500 hover:text-white align-middle">
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          </Section>
+        </>
       )}
 
-      {/* Recent Chess.com Games List (1-Click Game Review!) */}
-      {profile && profile.recentGames.length > 0 && (
-        <div className="rounded-2xl bg-zinc-900/90 border border-white/10 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-white">
-            Dernières parties de {profile.username}
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {profile.recentGames.slice(0, 12).map((g) => (
-              <div
-                key={g.id}
-                className="flex items-center justify-between p-3 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-emerald-500/40 transition"
-              >
-                <div className="min-w-0 pr-3">
-                  <div className="text-xs font-semibold text-zinc-100 truncate">
-                    {g.white} ({g.whiteRating}) <span className="text-zinc-500">contre</span>{" "}
-                    {g.black} ({g.blackRating})
-                  </div>
-                  <div className="text-[11px] text-zinc-400 flex items-center gap-2 mt-0.5">
-                    <span
-                      className={`font-bold ${
-                        g.playerWon === true
-                          ? "text-emerald-400"
-                          : g.playerWon === false
-                            ? "text-red-400"
-                            : "text-zinc-300"
-                      }`}
-                    >
-                      {g.resultText}
-                    </span>
-                    <span className="uppercase">{g.timeClass}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenGameReview(g.pgn)}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 border border-zinc-700 text-zinc-100 font-semibold text-xs shrink-0 transition"
-                >
-                  Voir le bilan
-                </button>
-              </div>
-            ))}
-          </div>
+      {!shown && !username && (
+        <div className="text-center text-zinc-500 space-y-2 py-6">
+          <ChessKnight className="w-10 h-10 mx-auto text-zinc-700" />
+          <p>Tu peux aussi lier ton compte Chess.com dans ton profil : il sera analysé directement.</p>
         </div>
       )}
-    </div>
-  );
-}
-
-function RatingPill({ label, rating }: { label: string; rating?: number }) {
-  return (
-    <span className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300">
-      {label}: <strong className="text-amber-400">{rating ?? "—"}</strong>
-    </span>
-  );
-}
-
-function PhaseGauge({
-  label,
-  accuracy,
-  blunders,
-}: {
-  label: string;
-  accuracy: number;
-  blunders: number;
-}) {
-  const color =
-    accuracy >= 80 ? "bg-emerald-500" : accuracy >= 68 ? "bg-amber-500" : "bg-red-500";
-  return (
-    <div className="space-y-1 text-xs">
-      <div className="flex justify-between">
-        <span className="text-zinc-300">{label}</span>
-        <span className="font-bold text-white">
-          {accuracy}% <span className="text-zinc-500 font-normal">({blunders} gaffes)</span>
-        </span>
-      </div>
-      <div className="h-2 rounded-full bg-zinc-950 overflow-hidden border border-zinc-800">
-        <div className={`h-full ${color} rounded-full`} style={{ width: `${accuracy}%` }} />
-      </div>
     </div>
   );
 }
