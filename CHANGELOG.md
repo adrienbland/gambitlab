@@ -2,7 +2,7 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [0.7.2] - 2026-12-03
+## [0.7.3] - 2026-12-03
 
 ### Amélioré
 - Nouvelle adresse : GambitLab passe sur gambitlab.fr. L'ancienne adresse reste active pendant la transition, rien à faire de ton côté.
