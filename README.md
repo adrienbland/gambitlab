@@ -68,7 +68,7 @@ La clé de signature (`~/.tauri/gambitlab.key`) ne va jamais sur GitHub : **la p
 
 ## Branches
 
-`dev` pour le travail courant, `main` pour les versions publiées. Commits au format [Conventional Commits](https://www.conventionalcommits.org/fr/).
+`dev` pour le travail courant. `main` contient le code de la version en production : « Passer en production » la met à jour et marque sa release comme la dernière sur GitHub. Commits au format [Conventional Commits](https://www.conventionalcommits.org/fr/).
 
 ## Licence
 

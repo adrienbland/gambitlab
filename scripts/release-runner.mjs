@@ -181,6 +181,12 @@ async function build(version) {
     fs.rmSync(src, { recursive: true, force: true });
   }
   checkStop();
+  // Not for players yet: GitHub must not offer it as the latest version
+  try {
+    run("gh", ["release", "edit", tag, "--prerelease"]);
+  } catch {
+    // shown as a normal release
+  }
   state.releases[version] = { builtAt: Date.now() };
   log(`Version ${version} prête à être testée`);
 }
@@ -257,6 +263,23 @@ async function toProd(version) {
   if (current !== version) state.previous = current;
   state.prod = version;
   log(`${version} est en production`);
+  showOnGitHub(version);
+}
+
+/** The public repository shows what players have: main holds that code and its release is "Latest". */
+function showOnGitHub(version) {
+  const tag = `v${version}`;
+  try {
+    // A merge commit keeps main's history: no force push
+    git("fetch", "-q", "origin", "main");
+    if (git("rev-parse", "origin/main^{tree}") !== git("rev-parse", `${tag}^{tree}`)) {
+      const commit = git("commit-tree", `${tag}^{tree}`, "-p", "origin/main", "-p", `${tag}^{commit}`, "-m", `chore(release): main follows the version in production (${version})`);
+      git("push", "origin", `${commit}:refs/heads/main`);
+    }
+    run("gh", ["release", "edit", tag, "--prerelease=false", "--latest"]);
+  } catch (err) {
+    log(`GitHub non mis à jour : ${err instanceof Error ? err.message.split("\n")[0] : err}`);
+  }
 }
 
 async function rollback(version) {
