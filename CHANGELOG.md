@@ -2,6 +2,14 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.8] - 2026-12-03
+
+### Nouveau
+- Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
+
+### Corrigé
+- Admin : plus de déconnexion à chaque passage en production.
+
 ## [0.7.7] - 2026-12-03
 
 ### Nouveau

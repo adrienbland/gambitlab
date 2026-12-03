@@ -7,14 +7,15 @@ import { loadJson, saveJson } from "./storage";
  * restart. Bumped when the review changes (depth, accuracy formula) so old ones are redone.
  */
 export const REVIEW_CACHE_KEY = "gambitlab_reviews_v1";
-const VERSION = 2;
+export const REVIEW_VERSION = 2;
+const VERSION = REVIEW_VERSION;
 // Browser storage is small (about 5 MB); files on disk are not
 const MAX = isDesktop ? 150 : 25;
 
 type Store = Record<string, { at: number; v: number; review: GameReviewResponse }>;
 
 /** Same moves, same key: headers and spacing do not matter. */
-function keyOf(pgn: string): string {
+export function keyOf(pgn: string): string {
   const moves = pgn.replace(/\[[^\]]*\]/g, "").replace(/\{[^}]*\}/g, "").replace(/\s+/g, " ").trim();
   let h = 0x811c9dc5;
   for (let i = 0; i < moves.length; i++) h = Math.imul(h ^ moves.charCodeAt(i), 0x01000193);
@@ -47,4 +48,20 @@ export function cacheReview(pgn: string, review: GameReviewResponse): void {
     for (const k of keys.slice(Math.floor(keys.length / 2))) delete store[k];
     saveJson(REVIEW_CACHE_KEY, store);
   }
+}
+
+/** Every review on this device, by key (for the account backup). */
+export function allCachedReviews(): Map<string, GameReviewResponse> {
+  const store = loadJson<Store>(REVIEW_CACHE_KEY) ?? {};
+  return new Map(Object.entries(store).filter(([, h]) => h.v === VERSION).map(([k, h]) => [k, h.review]));
+}
+
+/** Stores a review that came from the account, under its key. */
+export function cacheReviewByKey(key: string, review: GameReviewResponse): void {
+  const store = loadJson<Store>(REVIEW_CACHE_KEY) ?? {};
+  if (store[key]?.v === VERSION) return;
+  store[key] = { at: Date.now(), v: VERSION, review };
+  const keys = Object.keys(store).sort((a, b) => store[b]!.at - store[a]!.at);
+  for (const k of keys.slice(MAX)) delete store[k];
+  saveJson(REVIEW_CACHE_KEY, store);
 }

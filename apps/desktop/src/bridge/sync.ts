@@ -26,7 +26,7 @@ interface SyncState {
   code: string;
   syncedAt?: number;
 }
-interface Payload {
+export interface Payload {
   v: 1;
   games: SavedGameRecord[];
   deleted: Record<string, number>;
@@ -125,7 +125,7 @@ export function mergePayloads(a: Payload, b: Payload): Payload {
   };
 }
 
-const localPayload = (): Payload => ({
+export const localPayload = (): Payload => ({
   v: 1,
   games: loadSavedGames(),
   deleted: loadDeleted(),

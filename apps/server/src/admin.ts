@@ -54,8 +54,25 @@ export interface AdminDeps {
 
 export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void {
   const { accountFile, monitor } = deps;
-  // sha256(token) -> session; the password hash ties it to the current password
+  // sha256(token) -> session; the password hash ties it to the current password.
+  // Kept on disk next to the account so that a restart (a release) does not sign the admin out;
+  // only digests are written, never the cookies themselves.
+  const sessionsFile = path.join(path.dirname(accountFile), "admin-sessions.json");
   const sessions = new Map<string, { expires: number; hash: string }>();
+  try {
+    const saved = JSON.parse(fs.readFileSync(sessionsFile, "utf8")) as Record<string, { expires: number; hash: string }>;
+    for (const [k, v] of Object.entries(saved)) if (v.expires > Date.now()) sessions.set(k, v);
+  } catch {
+    // none yet
+  }
+  const saveSessions = () => {
+    try {
+      fs.writeFileSync(`${sessionsFile}.tmp`, JSON.stringify(Object.fromEntries(sessions)), { mode: 0o600 });
+      fs.renameSync(`${sessionsFile}.tmp`, sessionsFile);
+    } catch {
+      // read-only disk: sessions only last until the next restart
+    }
+  };
   const digest = (token: string) => createHash("sha256").update(token).digest("hex");
   const dummySalt = randomBytes(16).toString("hex");
 
@@ -68,7 +85,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     const session = token ? sessions.get(digest(token)) : undefined;
     const account = readAccount(accountFile);
     if (!session || !account || session.expires < Date.now() || session.hash !== account.hash) {
-      if (token) sessions.delete(digest(token));
+      if (token && sessions.delete(digest(token))) saveSessions();
       return reply.status(401).send({ error: "Connexion requise." });
     }
   };
@@ -105,6 +122,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       for (const [k, s] of sessions) if (s.expires < now) sessions.delete(k);
       const token = randomBytes(32).toString("hex");
       sessions.set(digest(token), { expires: now + SESSION_MS, hash: account.hash });
+      saveSessions();
       monitor.record({ kind: "admin_login" });
       return reply
         .header(
@@ -117,6 +135,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   app.post("/admin/api/logout", { preHandler: requireAdmin }, async (request, reply) => {
     sessions.delete(digest(tokenOf(request)!));
+    saveSessions();
     return reply
       .header("Set-Cookie", `${COOKIE}=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0`)
       .send({ ok: true });

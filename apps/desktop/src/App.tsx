@@ -99,6 +99,7 @@ import {
   fetchFullGameReview,
 } from "./bridge/engine";
 import { linkSync, loadSync, parseCode, syncNow } from "./bridge/sync";
+import { accountSyncNow, fetchReview, pushReview, syncReviews } from "./bridge/accountSync";
 import {
   computeStats,
   deleteGameRecord,
@@ -494,9 +495,22 @@ export function App() {
 
   // --------------------------------------------------------------------- Sync
   const runSync = useCallback(async () => {
-    const r = await syncNow(serverUrl);
-    setGames(r.games);
-    setSettings(r.settings);
+    // The save kept with the account, then the device link (both can be on)
+    const acc = accountRef.current;
+    if (acc) {
+      const r = await accountSyncNow(serverUrl, acc.id);
+      setGames(r.games);
+      setSettings(r.settings);
+      // Analyses in the background; new ones refresh the levels shown in Mes parties
+      void syncReviews(serverUrl)
+        .then((n) => n > 0 && setGames((g) => [...g]))
+        .catch(() => {});
+    }
+    if (loadSync()) {
+      const r = await syncNow(serverUrl);
+      setGames(r.games);
+      setSettings(r.settings);
+    }
   }, [serverUrl]);
 
   useEffect(() => {
@@ -515,7 +529,7 @@ export function App() {
       linkSync(code);
     }
     const quiet = () => {
-      if (loadSync() && document.visibilityState === "visible") void runSync().catch(() => {});
+      if ((loadSync() || accountRef.current) && document.visibilityState === "visible") void runSync().catch(() => {});
     };
     quiet();
     document.addEventListener("visibilitychange", quiet);
@@ -523,9 +537,15 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runSync]);
 
+  // Signed in (here or on another device): bring back the account's save right away
+  useEffect(() => {
+    if (account) void runSync().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.id]);
+
   // Send local changes a few seconds after the last one
   useEffect(() => {
-    if (dirty === 0 || !loadSync()) return;
+    if (dirty === 0 || (!loadSync() && !accountRef.current)) return;
     const id = setTimeout(() => void runSync().catch(() => {}), 6000);
     return () => clearTimeout(id);
   }, [dirty, runSync]);
@@ -1052,9 +1072,14 @@ export function App() {
       const kept = cachedReview(pgn);
       setReviewLoading(!kept);
       try {
-        const res = kept ?? (await fetchFullGameReview(serverUrl, pgn));
+        // Analysed on another device: from the account, else Stockfish now
+        const fromAccount = !kept && accountRef.current ? await fetchReview(serverUrl, pgn) : null;
+        const res = kept ?? fromAccount ?? (await fetchFullGameReview(serverUrl, pgn));
         if (analysisTree.current !== fresh) return; // another game was opened meanwhile
-        if (!kept) cacheReview(pgn, res);
+        if (!kept && !fromAccount) {
+          cacheReview(pgn, res);
+          if (accountRef.current) void pushReview(serverUrl, pgn, res).catch(() => {});
+        }
         setReview(res);
         if (record) {
           upsertGame({

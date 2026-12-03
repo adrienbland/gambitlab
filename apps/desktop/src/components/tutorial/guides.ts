@@ -73,6 +73,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           },
           { steps: ["Ouvre ton profil (le rond en haut à droite).", "Dans « Compte GambitLab », choisis comment te connecter.", "Accepte sur la page qui s'ouvre : tu reviens connecté dans le jeu."] },
           { p: "Une fois connecté, tu peux lier un deuxième service : si tu perds l'accès à l'un, tu te connectes avec l'autre. Tu peux aussi te déconnecter de tous tes appareils d'un coup, télécharger tes données ou supprimer ton compte." },
+          { p: "Ton compte garde aussi ta sauvegarde : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil, ou après une réinstallation : tout revient tout seul, et chaque changement est envoyé quelques secondes après." },
           { tip: "GambitLab ne garde ni mot de passe ni adresse e-mail : seulement ton pseudo et l'identifiant du service choisi." },
         ],
       },
@@ -438,7 +439,8 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         summary: "Retrouver tes parties sur un autre appareil.",
         blocks: [
           { img: "synchro", caption: "Ton profil : Mes appareils et le compte Chess.com." },
-          { p: "« Mes appareils » (dans ton profil) relie ton PC, ton téléphone ou la version web : tes parties et réglages sont copiés de l'un à l'autre, chiffrés." },
+          { p: "Le plus simple : connecte-toi avec ton compte sur chaque appareil, tes parties, ton profil et tes réglages suivent tout seuls." },
+          { p: "Sans compte, « Mes appareils » (dans ton profil) relie ton PC, ton téléphone ou la version web : tes parties et réglages sont copiés de l'un à l'autre, chiffrés." },
           {
             steps: [
               "Sur le premier appareil, active la synchronisation : une clé de secours et un QR code s'affichent. Garde la clé.",

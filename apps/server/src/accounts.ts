@@ -452,9 +452,88 @@ export function registerAccountRoutes(
   });
 
   // Everything the server holds about the account (RGPD)
+  // ------------------------------------------------- The player's save (games, profile, settings)
+  // Kept with the account so that signing in on another device brings everything back.
+  // Deleted with the account (ON DELETE CASCADE), included in the data export.
+  db.exec(`CREATE TABLE IF NOT EXISTS user_data (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL
+  )`);
+  const dataQ = {
+    get: db.prepare("SELECT version, data FROM user_data WHERE user_id = ?"),
+    put: db.prepare(
+      "INSERT INTO user_data (user_id, version, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET version = excluded.version, data = excluded.data, updated_at = excluded.updated_at",
+    ),
+  };
+  const SAVE_MAX = 6 * 1024 * 1024;
+  app.get("/api/me/data", { preHandler: requireUser, config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const row = dataQ.get.get(authOf(request).userId) as { version: number; data: string } | undefined;
+    return reply.header("Cache-Control", "no-store").send({ version: row?.version ?? 0, data: row ? (JSON.parse(row.data) as unknown) : null });
+  });
+  app.put<{ Body: { version?: unknown; data?: unknown } }>(
+    "/api/me/data",
+    { preHandler: requireUser, bodyLimit: SAVE_MAX, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const { version, data } = request.body ?? {};
+      const ok =
+        typeof version === "number" && Number.isInteger(version) && version >= 0 &&
+        typeof data === "object" && data !== null && (data as { v?: unknown }).v === 1 && Array.isArray((data as { games?: unknown }).games);
+      if (!ok) return reply.status(400).send({ error: "Données invalides." });
+      const id = authOf(request).userId;
+      // Another device wrote meanwhile: the client merges and retries
+      const row = dataQ.get.get(id) as { version: number } | undefined;
+      if ((row?.version ?? 0) !== version) return reply.status(409).send({ error: "Version dépassée." });
+      dataQ.put.run(id, version + 1, JSON.stringify(data), Date.now());
+      return { version: version + 1 };
+    },
+  );
+
+  // ------------------------------------------- Game reviews (one per game, too big for the save)
+  db.exec(`CREATE TABLE IF NOT EXISTS user_reviews (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, key)
+  )`);
+  const reviewQ = {
+    keys: db.prepare("SELECT key FROM user_reviews WHERE user_id = ?"),
+    get: db.prepare("SELECT data FROM user_reviews WHERE user_id = ? AND key = ?"),
+    put: db.prepare(
+      "INSERT INTO user_reviews (user_id, key, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+    ),
+    // Keeps the most recent ones
+    trim: db.prepare(
+      "DELETE FROM user_reviews WHERE user_id = ? AND key NOT IN (SELECT key FROM user_reviews WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?)",
+    ),
+  };
+  const REVIEWS_MAX = 400;
+  const keyParams = { params: { type: "object", properties: { key: { type: "string", pattern: "^[a-f0-9]{1,8}-[0-9]{1,6}$" } } } } as const;
+  app.get("/api/me/reviews", { preHandler: requireUser }, async (request, reply) =>
+    reply.header("Cache-Control", "no-store").send((reviewQ.keys.all(authOf(request).userId) as { key: string }[]).map((r) => r.key)),
+  );
+  app.get<{ Params: { key: string } }>("/api/me/reviews/:key", { preHandler: requireUser, schema: keyParams }, async (request, reply) => {
+    const row = reviewQ.get.get(authOf(request).userId, request.params.key) as { data: string } | undefined;
+    if (!row) return reply.status(404).send({ error: "Pas d'analyse." });
+    return reply.header("Cache-Control", "no-store").type("application/json").send(row.data);
+  });
+  app.put<{ Params: { key: string }; Body: { v?: unknown; review?: unknown } }>(
+    "/api/me/reviews/:key",
+    { preHandler: requireUser, schema: keyParams, bodyLimit: 2 * 1024 * 1024, config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const { v, review } = request.body ?? {};
+      if (typeof v !== "number" || typeof review !== "object" || review === null || !Array.isArray((review as { plies?: unknown }).plies)) {
+        return reply.status(400).send({ error: "Analyse invalide." });
+      }
+      const id = authOf(request).userId;
+      reviewQ.put.run(id, request.params.key, JSON.stringify({ v, review }), Date.now());
+      reviewQ.trim.run(id, id, REVIEWS_MAX);
+      return { ok: true };
+    },
+  );
+
   app.get("/api/me/export", { preHandler: requireUser }, async (request) => {
     const id = authOf(request).userId;
-    return { account: userOf(id), sessions: q.sessions.all(id), exportedAt: new Date().toISOString() };
+    const save = dataQ.get.get(id) as { data: string } | undefined;
+    return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, exportedAt: new Date().toISOString() };
   });
 
   app.delete("/api/me", { preHandler: requireUser }, async (request) => {
