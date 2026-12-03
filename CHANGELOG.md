@@ -2,10 +2,17 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [0.7.7] - 2026-12-03
+## [0.7.8] - 2026-12-03
 
 ### Nouveau
 - Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
+
+### Corrigé
+- Admin : plus de déconnexion à chaque passage en production.
+
+## [0.7.7] - 2026-12-03
+
+### Nouveau
 - Visite guidée à la première ouverture : l'app te montre pas à pas ses endroits importants, directement sur les vrais écrans, et te fait jouer ton premier coup d'analyse. Relançable depuis le Tuto.
 - Tuto : un nouvel onglet dans les paramètres (ou le bouton « ? » en haut) avec un guide illustré pour chaque fonctionnalité, rangé par catégorie. « Suivant » te fait faire le tour complet de l'app.
 - Moteur : les 3 meilleurs coups pour chaque camp (ceux du camp qui joue, et les menaces de l'autre). « Voir la suite en flèches » dessine la suite numérotée sur l'échiquier, et tu peux la jouer d'un clic.
@@ -48,7 +55,6 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - Bilan de partie : chaque coup porte sa marque sur l'échiquier, comme sur Chess.com (★ meilleur coup, ✓ bon coup, ?! imprécision, ? erreur, ?? grosse erreur, !! coup brillant).
 
 ### Corrigé
-- Admin : plus de déconnexion à chaque passage en production.
 - Les pièces prises affichées à côté des joueurs tiennent compte de la position de départ (variantes, parties à avantage).
 - Site : le grand roque de la partie de Morphy envoyait le roi tout à gauche.
 - Version web : le logo en haut à gauche ramène au site gambitlab.fr.
