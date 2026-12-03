@@ -365,7 +365,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.7.4",
+    version: "0.7.5",
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -807,4 +807,4 @@ setInterval(() => {
 
 restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.7.4 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.7.5 listening on http://${HOST}:${PORT}`);

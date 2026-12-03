@@ -1710,7 +1710,7 @@ export function App() {
       )}
 
       {boardScreen && (
-        <main className="board-main flex-1 w-full max-w-[1400px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
+        <main className="board-main flex-1 w-full max-w-[1720px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
           <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
             <div className="board-col">{renderPlayer(opposite(orientation))}</div>
             <div className="board-row relative flex items-center gap-2.5">

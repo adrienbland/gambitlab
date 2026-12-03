@@ -2,6 +2,14 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.5] - 2026-12-03
+
+### Amélioré
+- Échiquier plus grand : il prend toute la place libre de la fenêtre.
+- Pièces « Net » plus fines et moins massives.
+- Lettres et chiffres des cases lisibles, dans le coin de chaque case.
+- La bulle du bot s'affiche dans sa barre, sans prendre de hauteur.
+
 ## [0.7.4] - 2026-12-03
 
 ### Corrigé
