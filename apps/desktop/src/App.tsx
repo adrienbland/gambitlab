@@ -99,6 +99,7 @@ import {
   fetchFullGameReview,
 } from "./bridge/engine";
 import { linkSync, loadSync, parseCode, syncNow } from "./bridge/sync";
+import { accountSyncNow } from "./bridge/accountSync";
 import {
   computeStats,
   deleteGameRecord,
@@ -494,9 +495,18 @@ export function App() {
 
   // --------------------------------------------------------------------- Sync
   const runSync = useCallback(async () => {
-    const r = await syncNow(serverUrl);
-    setGames(r.games);
-    setSettings(r.settings);
+    // The save kept with the account, then the device link (both can be on)
+    const acc = accountRef.current;
+    if (acc) {
+      const r = await accountSyncNow(serverUrl, acc.id);
+      setGames(r.games);
+      setSettings(r.settings);
+    }
+    if (loadSync()) {
+      const r = await syncNow(serverUrl);
+      setGames(r.games);
+      setSettings(r.settings);
+    }
   }, [serverUrl]);
 
   useEffect(() => {
@@ -515,7 +525,7 @@ export function App() {
       linkSync(code);
     }
     const quiet = () => {
-      if (loadSync() && document.visibilityState === "visible") void runSync().catch(() => {});
+      if ((loadSync() || accountRef.current) && document.visibilityState === "visible") void runSync().catch(() => {});
     };
     quiet();
     document.addEventListener("visibilitychange", quiet);
@@ -523,9 +533,15 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runSync]);
 
+  // Signed in (here or on another device): bring back the account's save right away
+  useEffect(() => {
+    if (account) void runSync().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.id]);
+
   // Send local changes a few seconds after the last one
   useEffect(() => {
-    if (dirty === 0 || !loadSync()) return;
+    if (dirty === 0 || (!loadSync() && !accountRef.current)) return;
     const id = setTimeout(() => void runSync().catch(() => {}), 6000);
     return () => clearTimeout(id);
   }, [dirty, runSync]);

@@ -452,9 +452,46 @@ export function registerAccountRoutes(
   });
 
   // Everything the server holds about the account (RGPD)
+  // ------------------------------------------------- The player's save (games, profile, settings)
+  // Kept with the account so that signing in on another device brings everything back.
+  // Deleted with the account (ON DELETE CASCADE), included in the data export.
+  db.exec(`CREATE TABLE IF NOT EXISTS user_data (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL
+  )`);
+  const dataQ = {
+    get: db.prepare("SELECT version, data FROM user_data WHERE user_id = ?"),
+    put: db.prepare(
+      "INSERT INTO user_data (user_id, version, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET version = excluded.version, data = excluded.data, updated_at = excluded.updated_at",
+    ),
+  };
+  const SAVE_MAX = 6 * 1024 * 1024;
+  app.get("/api/me/data", { preHandler: requireUser, config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const row = dataQ.get.get(authOf(request).userId) as { version: number; data: string } | undefined;
+    return reply.header("Cache-Control", "no-store").send({ version: row?.version ?? 0, data: row ? (JSON.parse(row.data) as unknown) : null });
+  });
+  app.put<{ Body: { version?: unknown; data?: unknown } }>(
+    "/api/me/data",
+    { preHandler: requireUser, bodyLimit: SAVE_MAX, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const { version, data } = request.body ?? {};
+      const ok =
+        typeof version === "number" && Number.isInteger(version) && version >= 0 &&
+        typeof data === "object" && data !== null && (data as { v?: unknown }).v === 1 && Array.isArray((data as { games?: unknown }).games);
+      if (!ok) return reply.status(400).send({ error: "Données invalides." });
+      const id = authOf(request).userId;
+      // Another device wrote meanwhile: the client merges and retries
+      const row = dataQ.get.get(id) as { version: number } | undefined;
+      if ((row?.version ?? 0) !== version) return reply.status(409).send({ error: "Version dépassée." });
+      dataQ.put.run(id, version + 1, JSON.stringify(data), Date.now());
+      return { version: version + 1 };
+    },
+  );
+
   app.get("/api/me/export", { preHandler: requireUser }, async (request) => {
     const id = authOf(request).userId;
-    return { account: userOf(id), sessions: q.sessions.all(id), exportedAt: new Date().toISOString() };
+    const save = dataQ.get.get(id) as { data: string } | undefined;
+    return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, exportedAt: new Date().toISOString() };
   });
 
   app.delete("/api/me", { preHandler: requireUser }, async (request) => {

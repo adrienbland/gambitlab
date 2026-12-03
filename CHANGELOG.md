@@ -5,6 +5,7 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ## [0.7.7] - 2026-12-03
 
 ### Nouveau
+- Ton compte garde maintenant tout : tes parties, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
 - Visite guidée à la première ouverture : l'app te montre pas à pas ses endroits importants, directement sur les vrais écrans, et te fait jouer ton premier coup d'analyse. Relançable depuis le Tuto.
 - Tuto : un nouvel onglet dans les paramètres (ou le bouton « ? » en haut) avec un guide illustré pour chaque fonctionnalité, rangé par catégorie. « Suivant » te fait faire le tour complet de l'app.
 - Moteur : les 3 meilleurs coups pour chaque camp (ceux du camp qui joue, et les menaces de l'autre). « Voir la suite en flèches » dessine la suite numérotée sur l'échiquier, et tu peux la jouer d'un clic.
