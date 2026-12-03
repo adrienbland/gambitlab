@@ -10,9 +10,13 @@ export class StockfishPool {
   private binPath: string;
   private queue: Promise<unknown> = Promise.resolve();
   private lineListeners = new Set<(line: string) => void>();
+  private threads: number;
+  private hashMb: number;
 
-  constructor(binPath: string) {
+  constructor(binPath: string, { threads = 2, hashMb = 64 } = {}) {
     this.binPath = binPath;
+    this.threads = threads;
+    this.hashMb = hashMb;
   }
 
   isBinaryPresent(): boolean {
@@ -35,13 +39,15 @@ export class StockfishPool {
     });
 
     child.on("exit", () => {
+      // A killed engine exits after its replacement has started: leave the new one alone
+      if (this.proc !== child) return;
       this.proc = null;
       this.ready = false;
     });
 
     await this.sendAndWait("uci", (l) => l === "uciok", 4000);
-    child.stdin.write("setoption name Threads value 2\n");
-    child.stdin.write("setoption name Hash value 64\n");
+    child.stdin.write(`setoption name Threads value ${this.threads}\n`);
+    child.stdin.write(`setoption name Hash value ${this.hashMb}\n`);
     await this.sendAndWait("isready", (l) => l === "readyok", 4000);
     this.ready = true;
   }
@@ -76,23 +82,33 @@ export class StockfishPool {
     });
   }
 
-  analyze(fen: string, depth = 13, multipv = 3): Promise<RawMultiPvResult> {
+  /** A search that does not end would hold up every request after it: start a new engine. */
+  private restart(): void {
+    this.proc?.kill("SIGKILL");
+    this.lineListeners.clear();
+    this.proc = null;
+    this.ready = false;
+  }
+
+  analyze(fen: string, depth = 13, multipv = 3, maxMs = 4000): Promise<RawMultiPvResult> {
     const run = async (): Promise<RawMultiPvResult> => {
       await this.ensureStarted();
       if (!this.proc) throw new Error("Stockfish indisponible");
-
-
-      this.proc.stdin.write(`setoption name MultiPV value ${multipv}\n`);
-      await this.sendAndWait("isready", (l) => l === "readyok", 3000);
-      this.proc.stdin.write(`position fen ${fen}\n`);
-
-      const rawLines = await this.sendAndWait(
-        `go depth ${depth}`,
-        (l) => l.startsWith("bestmove "),
-        8000,
-      );
-
-      return parseUciAnalysis(fen, rawLines);
+      try {
+        this.proc.stdin.write(`setoption name MultiPV value ${multipv}\n`);
+        await this.sendAndWait("isready", (l) => l === "readyok", 3000);
+        this.proc.stdin.write(`position fen ${fen}\n`);
+        // Depth, but never longer than maxMs: Stockfish stops at the first limit reached
+        const rawLines = await this.sendAndWait(
+          `go depth ${depth} movetime ${maxMs}`,
+          (l) => l.startsWith("bestmove "),
+          maxMs + 4000,
+        );
+        return parseUciAnalysis(fen, rawLines);
+      } catch (err) {
+        this.restart();
+        throw err;
+      }
     };
 
     const next = this.queue.then(run, run);

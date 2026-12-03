@@ -129,7 +129,8 @@ export async function fetchChessComProfileAndGames(
 }
 
 export async function runBatchDiagnosticScan(params: {
-  stockfish: StockfishPool;
+  /** Engines of their own, so a scan never holds up games and analysis */
+  engines: StockfishPool[];
   ollamaUrl: string;
   ollamaModel: string;
   username: string;
@@ -153,13 +154,36 @@ export async function runBatchDiagnosticScan(params: {
   >();
   const allBlunders: CriticalBlunderPuzzle[] = [];
 
-  for (const game of games) {
+  // Every position is analysed once, spread over the engines
+  const parsed = games.map((game) => {
+    const tree = new GameTree();
+    tree.loadPgnMoves(game.pgn);
+    return { tree, mainline: tree.getMainlineNodes().slice(0, 80) }; // 40 moves per game at most
+  });
+  const fens = new Set<string>();
+  parsed.forEach(({ tree, mainline }, g) => {
+    if (mainline.length < 4) return;
+    mainline.forEach((node, idx) => {
+      if ((node.ply % 2 === 1 ? "white" : "black") !== games[g]!.playerColor) return;
+      fens.add(idx === 0 ? tree.root.fen : mainline[idx - 1]!.fen);
+      fens.add(node.fen);
+    });
+  });
+  const evals = new Map<string, Awaited<ReturnType<StockfishPool["analyze"]>>>();
+  const todo = [...fens];
+  await Promise.all(
+    params.engines.map(async (engine) => {
+      for (let fen = todo.pop(); fen !== undefined; fen = todo.pop()) {
+        evals.set(fen, await engine.analyze(fen, 6, 1));
+      }
+    }),
+  );
+
+  for (const [g, game] of games.entries()) {
     if (game.playerWon === true) wins += 1;
     else if (game.playerWon === null) wins += 0.5;
 
-    const tree = new GameTree();
-    tree.loadPgnMoves(game.pgn);
-    const mainline = tree.getMainlineNodes().slice(0, 80); // Cap at 40 full moves per game for fast batch speed
+    const { tree, mainline } = parsed[g]!;
     if (mainline.length < 4) continue;
 
     const clocks = extractPgnClockSeconds(game.pgn);
@@ -174,8 +198,8 @@ export async function runBatchDiagnosticScan(params: {
       if (mover !== game.playerColor) continue;
 
       const fenBefore = idx === 0 ? tree.root.fen : mainline[idx - 1]!.fen;
-      const beforeRes = await params.stockfish.analyze(fenBefore, 6, 1);
-      const afterRes = await params.stockfish.analyze(node.fen, 6, 1);
+      const beforeRes = evals.get(fenBefore)!;
+      const afterRes = evals.get(node.fen)!;
 
       const beforeTop = beforeRes.lines[0];
       const afterTop = afterRes.lines[0];

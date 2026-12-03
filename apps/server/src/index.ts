@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import Fastify from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
@@ -34,6 +34,8 @@ import {
   type RoomStatePayload,
   type ServerHealthStatus,
   type ServerWsEvent,
+  isOlderVersion,
+  UPDATE_REQUIRED_TEXT,
 } from "@gambitlab/protocol";
 import { registerAdminRoutes } from "./admin.js";
 import { BlockList, publicIp } from "./blocks.js";
@@ -61,6 +63,11 @@ const AI_RATE_LIMIT = Number(process.env.AI_RATE_LIMIT_PER_MIN ?? 30);
 const stockfish = new StockfishPool(
   process.env.STOCKFISH_BIN_PATH ?? resolveDefaultStockfishPath(REPO_ROOT),
 );
+/** Started on the first scan only; 1 thread each, so 4 scans of positions run side by side */
+const scanEngines = Array.from(
+  { length: Number(process.env.SCAN_ENGINES ?? 4) },
+  () => new StockfishPool(process.env.STOCKFISH_BIN_PATH ?? resolveDefaultStockfishPath(REPO_ROOT), { threads: 1, hashMb: 16 }),
+);
 const analyze: AnalyzeFn = (fen, depth, multipv) => stockfish.analyze(fen, depth, multipv);
 
 interface RoomClient {
@@ -72,6 +79,7 @@ interface LiveRoom {
   code: string;
   gameId: string;
   startFen?: string;
+  modeName?: string;
   tree: GameTree;
   movesUci: string[];
   movesSan: string[];
@@ -123,8 +131,9 @@ function restoreRooms(): void {
       const tree = new GameTree(r.startFen);
       for (const uci of r.movesUci) tree.playUci(uci);
       // Downtime is not charged to the player on the move
-      rooms.set(r.code, {
+      rooms.set(roomKey(r.code), {
         ...r,
+        code: roomKey(r.code),
         tree,
         clients: new Map(),
         emptySince: now,
@@ -136,9 +145,28 @@ function restoreRooms(): void {
   }
 }
 
+/** 4 digits, easy to read out. Links with the old "GL-1234" format still work. */
 function generateRoomCode(): string {
-  const digits = Math.floor(1000 + Math.random() * 9000);
-  return `GL-${digits}`;
+  return String(Math.floor(Math.random() * 10_000)).padStart(4, "0");
+}
+const roomKey = (raw: string) => raw.trim().toUpperCase().replace(/^GL-?/, "");
+
+/** Only 10 000 codes: wrong guesses are limited per app and per connection. */
+const failedJoins = new Map<string, number[]>();
+function tooManyGuesses(keys: (string | undefined)[]): boolean {
+  const now = Date.now();
+  let blocked = false;
+  for (const key of keys) {
+    if (!key) continue;
+    const recent = (failedJoins.get(key) ?? []).filter((t) => now - t < 5 * 60_000);
+    failedJoins.set(key, recent);
+    if (recent.length >= 8) blocked = true;
+  }
+  return blocked;
+}
+function noteFailedJoin(keys: (string | undefined)[]): void {
+  for (const key of keys) if (key) failedJoins.get(key)?.push(Date.now()) ?? failedJoins.set(key, [Date.now()]);
+  if (failedJoins.size > 50_000) failedJoins.clear();
 }
 
 function updateRoomClocks(room: LiveRoom): void {
@@ -198,6 +226,7 @@ function broadcastRoom(room: LiveRoom): void {
       roomCode: room.code,
       gameId: room.gameId,
       startFen: room.startFen,
+      modeName: room.modeName,
       fen: room.tree.current.fen,
       movesUci: room.movesUci,
       movesSan: room.movesSan,
@@ -260,8 +289,22 @@ const app = Fastify({
 });
 
 await app.register(cors, { origin: true });
-// sslh hides client IPs, so all public players share these limits
-await app.register(rateLimit, { max: 3000, timeWindow: "1 minute" });
+// Limits count per installation of the app (its random id), so players behind one address
+// (school, company, mobile carrier) do not share them; per address for requests without one.
+// A forged id escapes its own limit, not the global one.
+await app.register(rateLimit, {
+  // Without an id: site pages and downloads, where many files load at once
+  max: (request) => (readClient(request.headers).client ? 600 : 3000),
+  timeWindow: "1 minute",
+  keyGenerator: (request) => readClient(request.headers).client ?? request.ip,
+});
+let served = { minute: 0, count: 0 };
+app.addHook("onRequest", async (request, reply) => {
+  if (!request.url.startsWith("/api/")) return;
+  const minute = Math.floor(Date.now() / 60_000);
+  if (served.minute !== minute) served = { minute, count: 0 };
+  if (++served.count > 6000) return reply.status(503).send({ error: "Serveur saturé, réessaie dans une minute." });
+});
 const SITE_ENV = process.env.SITE_ENV === "test" ? "test" : "production";
 const DATA_DIR = path.join(REPO_ROOT, "apps/server/data");
 const SITE_DIR = path.join(REPO_ROOT, "apps/server/site");
@@ -272,13 +315,21 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
+const SERVER_VERSION = "0.7.6";
+/** An app older than the server would speak an older protocol: it must update first. */
+const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
   // The site stays readable (legal pages, contact); the game services do not
   const url = request.url;
   if (!url.startsWith("/api/") && !url.startsWith("/ws") && !url.startsWith("/updates/")) return;
   if (url.startsWith("/api/contact")) return;
-  if (blocks.find(readClient(request.headers).client, publicIp(request.ip))) {
+  const id = readClient(request.headers);
+  if (blocks.find(id.client, publicIp(request.ip))) {
     return reply.status(403).send({ error: BLOCKED_TEXT });
+  }
+  // Health tells the app which version to install; without a version it is not the app (curl, site)
+  if (url.startsWith("/api/") && !url.startsWith("/api/health") && id.version && outdated(id.version)) {
+    return reply.status(426).send({ error: UPDATE_REQUIRED_TEXT, updateRequired: true });
   }
 });
 
@@ -346,7 +397,8 @@ registerAdminRoutes(app, {
 
 app.post(
   "/api/contact",
-  { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
+  // Per address: a new random id must not give a new quota of messages
+  { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: "1 hour", keyGenerator: (r: FastifyRequest) => r.ip } } },
   async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     const text = typeof body.text === "string" ? body.text.trim().slice(0, 3000) : "";
@@ -365,7 +417,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.7.5",
+    version: SERVER_VERSION,
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -420,7 +472,7 @@ app.post("/api/chesscom/scan", { config: { rateLimit: { max: 10, timeWindow: "1 
   }
   try {
     return await runBatchDiagnosticScan({
-      stockfish,
+      engines: scanEngines,
       ollamaUrl: OLLAMA_BASE_URL,
       ollamaModel: OLLAMA_MODEL,
       username: parsed.data.username,
@@ -540,6 +592,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
     socket,
     ip: publicIp(request.ip),
   };
+  const connectionId = Math.random().toString(36).slice(2);
   connections.add(connection);
   // Who this socket is, for the activity journal (set on create/join)
   let who: { client?: string; name?: string; version?: string } = {};
@@ -574,6 +627,11 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           socket.close(4403, "blocked");
           return;
         }
+        if (outdated(evt.appVersion)) {
+          send({ type: "error", message: UPDATE_REQUIRED_TEXT });
+          socket.close(4426, "update required");
+          return;
+        }
       }
       if (evt.type === "create_room") {
         if (rooms.size >= MAX_ROOMS) {
@@ -603,6 +661,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           code,
           gameId: `${code}-${Date.now()}`,
           startFen: evt.startFen || undefined,
+          modeName: evt.modeName?.replace(/[\p{Cc}\p{Cf}]/gu, "") || undefined,
           tree: startTree,
           movesUci: [],
           movesSan: [],
@@ -636,9 +695,15 @@ app.get("/ws", { websocket: true }, (socket, request) => {
       }
 
       if (evt.type === "join_room") {
-        const code = evt.roomCode.toUpperCase();
+        const guessers = [`c:${evt.clientId}`, `s:${connectionId}`];
+        if (tooManyGuesses(guessers)) {
+          send({ type: "error", message: "Trop de codes essayés : attends quelques minutes." });
+          return;
+        }
+        const code = roomKey(evt.roomCode);
         const room = rooms.get(code);
         if (!room) {
+          noteFailedJoin(guessers);
           send({ type: "error", message: `Salle ${code} introuvable ou expirée.` });
           return;
         }
@@ -671,7 +736,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
       }
 
       if (evt.type === "make_move") {
-        const code = evt.roomCode.toUpperCase();
+        const code = roomKey(evt.roomCode);
         const room = rooms.get(code);
         if (!room || room.status !== "active") return;
 
@@ -723,6 +788,11 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           room.winner = "draw";
           room.reason = "insufficient";
           room.lastTickAt = null;
+        } else if (afterStatus.isThreefoldRepetition || afterStatus.isFiftyMoves) {
+          room.status = "finished";
+          room.winner = "draw";
+          room.reason = afterStatus.isThreefoldRepetition ? "repetition" : "fifty_moves";
+          room.lastTickAt = null;
         }
 
         broadcastRoom(room);
@@ -730,7 +800,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
       }
 
       if (evt.type === "resign") {
-        const code = evt.roomCode.toUpperCase();
+        const code = roomKey(evt.roomCode);
         const room = rooms.get(code);
         if (!room || room.status !== "active") return;
         if (evt.sessionId === room.whiteSessionId) {
@@ -750,7 +820,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
       }
 
       if (evt.type === "rematch") {
-        const code = evt.roomCode.toUpperCase();
+        const code = roomKey(evt.roomCode);
         const room = rooms.get(code);
         if (!room || room.status !== "finished") return;
 
@@ -807,4 +877,4 @@ setInterval(() => {
 
 restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.7.5 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v${SERVER_VERSION} listening on http://${HOST}:${PORT}`);

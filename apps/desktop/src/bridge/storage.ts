@@ -7,6 +7,7 @@ import type {
 import type { BoardTheme } from "../components/Board2D";
 import { CHANNEL_KEY, channel, readChannel, scoped, type Channel } from "./channel";
 import { isDesktop, nativeExport, nativeRead, nativeWrite } from "./native";
+import type { CustomMode } from "../components/CustomModes";
 
 export type GameMode = "bot" | "multiplayer" | "imported" | "chesscom";
 export type PlayerResult = "win" | "loss" | "draw";
@@ -26,6 +27,8 @@ export interface SavedGameRecord {
   playerColor?: "white" | "black";
   inProgress?: boolean;
   bot?: { elo: number; playstyle: BotPlaystyle };
+  /** Time left after the last move, to resume a game with its clocks */
+  clocks?: { minutes: number; increment: number; whiteMs: number; blackMs: number };
   accuracy?: { white: number; black: number };
   openingName?: string;
   pgn: string;
@@ -67,8 +70,12 @@ export interface AppSettings {
   botDelayMs: number;
   showEvalInMatch: boolean;
   autoQueen: boolean;
+  /** Play a move during the opponent's turn, sent as soon as they have moved */
+  premoves: boolean;
   confirmResign: boolean;
   showBotChat: boolean;
+  /** "Mes modes": synced with the other settings */
+  customModes: CustomMode[];
   // Analysis
   showEngineArrows: boolean;
   coachArrows: boolean;
@@ -115,8 +122,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   botDelayMs: 700,
   showEvalInMatch: true,
   autoQueen: false,
+  premoves: true,
   confirmResign: true,
   showBotChat: true,
+  customModes: [],
   showEngineArrows: true,
   coachArrows: true,
   muted: false,
@@ -155,7 +164,7 @@ let writes: Promise<void> = Promise.resolve();
 export async function loadNativeStore(): Promise<void> {
   if (!isDesktop) return;
   readChannel(await nativeRead(CHANNEL_KEY).catch(() => null));
-  for (const name of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1"]) {
+  for (const name of [GAMES_KEY, SETTINGS_KEY, SCAN_KEY, DELETED_KEY, "gambitlab_client_v1", "gambitlab_sync_v1", "gambitlab_seen_version_v1"]) {
     const key = scoped(name);
     try {
       const raw = await nativeRead(key);

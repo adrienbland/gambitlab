@@ -4,6 +4,14 @@ class SoundEngine {
   public volume = 1;
   private master: GainNode | null = null;
 
+  /** Creating the audio context takes ~100 ms: done on the first click, not during the first move. */
+  warmUp(): void {
+    const muted = this.muted;
+    this.muted = false;
+    this.ensureContext();
+    this.muted = muted;
+  }
+
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === "undefined") return null;
     if (!this.ctx) {
@@ -100,3 +108,8 @@ class SoundEngine {
 }
 
 export const soundEngine = new SoundEngine();
+
+// Browsers only allow audio after a user gesture: the first click of the session
+if (typeof window !== "undefined") {
+  window.addEventListener("click", () => soundEngine.warmUp(), { once: true, capture: true });
+}

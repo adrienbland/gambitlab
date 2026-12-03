@@ -18,6 +18,8 @@ import {
   Swords,
   Undo2,
   Users,
+  Sparkles,
+  BarChart3,
   Volume2,
   VolumeX,
   WifiOff,
@@ -46,6 +48,7 @@ import {
   type RoomStatePayload,
   type ServerHealthStatus,
   type ServerWsEvent,
+  isOlderVersion,
 } from "@gambitlab/protocol";
 import { Board2D, type BoardArrowShape } from "./components/Board2D";
 import { ChessComScannerView } from "./components/ChessComScannerView";
@@ -60,6 +63,9 @@ import { ProfileModal } from "./components/ProfileModal";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { UpdateRequired } from "./components/UpdateRequired";
+import { MyModes, newMode, SaveMode, type CustomMode } from "./components/CustomModes";
+import { hasUnread, loadSeenVersion, markSeen, RELEASES, unreadReleases, WhatsNew } from "./components/WhatsNew";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot, Toggle } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
@@ -105,7 +111,15 @@ const END_REASON: Record<string, string> = {
   timeout: "temps écoulé",
   resign: "abandon",
   insufficient: "matériel insuffisant",
+  repetition: "nulle par répétition",
+  fifty_moves: "nulle, règle des 50 coups",
 };
+
+interface BotClocks {
+  whiteMs: number | null;
+  blackMs: number | null;
+  syncedAt: number;
+}
 
 interface BotMatch {
   id: string;
@@ -227,6 +241,17 @@ export function App() {
   const [byokApiKey, setByokApiKey] = useState("");
   const [health, setHealth] = useState<ServerHealthStatus | null>(null);
   const [games, setGames] = useState<SavedGameRecord[]>(loadSavedGames);
+  const [seenVersion, setSeenVersion] = useState<string | null>(() => {
+    const seen = loadSeenVersion();
+    // A brand new installation has nothing to catch up on
+    if (!seen && !loadSettings().updatedAt && loadSavedGames().length === 0) {
+      markSeen();
+      return APP_VERSION;
+    }
+    return seen;
+  });
+  const [news, setNews] = useState<"unread" | "all" | null>(null);
+  const newsShown = useRef(false);
   const upsertGame = useCallback((r: SavedGameRecord) => {
     setGames(saveGameRecords([r]));
     setDirty((n) => n + 1);
@@ -254,11 +279,13 @@ export function App() {
   const [closedEnd, setClosedEnd] = useState<string | null>(null);
   const phone = usePhone();
   const [phonePanel, setPhonePanel] = useState<"none" | "coach" | "moves">("none");
-  const [botClocks, setBotClocks] = useState<{
-    whiteMs: number | null;
-    blackMs: number | null;
-    syncedAt: number;
-  }>({ whiteMs: null, blackMs: null, syncedAt: 0 });
+  const [botClocks, setBotClocksState] = useState<BotClocks>({ whiteMs: null, blackMs: null, syncedAt: 0 });
+  /** Same values, readable right away when the game is saved */
+  const clocksRef = useRef<BotClocks>(botClocks);
+  const setBotClocks = useCallback((next: BotClocks) => {
+    clocksRef.current = next;
+    setBotClocksState(next);
+  }, []);
   const turnStartedAt = useRef<number | null>(null);
   const [hintStage, setHintStage] = useState<0 | 1 | 2>(0);
   const [hintText, setHintText] = useState<string | null>(null);
@@ -478,7 +505,8 @@ export function App() {
       ws.onclose = (e) => {
         if (wsRef.current !== ws) return;
         wsRef.current = null;
-        if (e.code === 4403) roomCodeRef.current = null; // blocked by the server: keep its message
+        // Blocked, or app too old: keep the server's message, no reconnection
+        if (e.code === 4403 || e.code === 4426) roomCodeRef.current = null;
         const code = roomCodeRef.current;
         if (!code) return;
         if (++reconnects.current > 15) {
@@ -518,13 +546,14 @@ export function App() {
     }
   };
 
-  const createRoom = () => {
+  const createRoom = (modeName?: string) => {
     void openRoom({
       type: "create_room",
       initialSeconds: settings.mpMinutes * 60,
       incrementSeconds: settings.mpIncrement,
       preferredColor: settings.mpColor,
       startFen: settings.mpFen.trim() || undefined,
+      modeName,
     });
   };
   const joinRoom = (raw: string) => {
@@ -543,7 +572,8 @@ export function App() {
     const text =
       kind === "code"
         ? room.roomCode
-        : `${window.location.origin}${window.location.pathname}?room=${room.roomCode}`;
+        : // The installed app's own address (tauri://localhost) means nothing to a friend
+          `${serverUrl.replace(/\/$/, "")}/app/?room=${room.roomCode}`;
     if (await copyTextUniversal(text)) {
       setCopied(kind);
       setTimeout(() => setCopied(null), 2200);
@@ -640,6 +670,15 @@ export function App() {
         playerColor: m.humanColor,
         inProgress: !end,
         bot: { elo: m.elo, playstyle: m.playstyle },
+        clocks:
+          m.minutes > 0 && clocksRef.current.whiteMs !== null && clocksRef.current.blackMs !== null
+            ? {
+                minutes: m.minutes,
+                increment: m.increment,
+                whiteMs: Math.round(clocksRef.current.whiteMs),
+                blackMs: Math.round(clocksRef.current.blackMs),
+              }
+            : undefined,
         openingName: detectOpening(sansOf(t.getMainlineNodes()))?.name,
         pgn: t.toPgn(),
       });
@@ -665,22 +704,28 @@ export function App() {
         const elapsed = turnStartedAt.current !== null ? now - turnStartedAt.current : 0;
         turnStartedAt.current = now;
         const key = mover === "white" ? "whiteMs" : "blackMs";
-        setBotClocks((prev) =>
-          prev[key] === null
-            ? prev
-            : {
-                ...prev,
-                [key]: Math.max(0, prev[key] - elapsed + m.increment * 1000),
-                syncedAt: Date.now(),
-              },
-        );
+        const prev = clocksRef.current;
+        const left = prev[key];
+        if (left !== null) {
+          setBotClocks({ ...prev, [key]: Math.max(0, left - elapsed + m.increment * 1000), syncedAt: Date.now() });
+        }
       }
       const st = matchTree.current.getStatus();
       playMoveSound(st.isCheckmate, st.isCheck, played.isCapture, played.isCastle);
       if (st.isCheckmate) {
         endMatch(m, `Échec et mat, victoire des ${sideLabel(mover)}`, mover === m.humanColor ? "win" : "loss");
       } else if (st.isGameOver) {
-        endMatch(m, st.isStalemate ? "Pat" : "Matériel insuffisant", "draw");
+        endMatch(
+          m,
+          st.isStalemate
+            ? "Pat"
+            : st.isThreefoldRepetition
+              ? "Nulle par répétition"
+              : st.isFiftyMoves
+                ? "Nulle, règle des 50 coups"
+                : "Matériel insuffisant",
+          "draw",
+        );
       } else {
         saveMatch(m);
       }
@@ -703,8 +748,9 @@ export function App() {
       humanColor,
       elo: saved?.bot?.elo ?? settings.botElo,
       playstyle: saved?.bot?.playstyle ?? settings.botPlaystyle,
-      minutes: saved ? 0 : settings.botMinutes, // clocks are not kept across sessions
-      increment: settings.botIncrement,
+      // A resumed game keeps the time each side had after the last move
+      minutes: saved ? (saved.clocks?.minutes ?? 0) : settings.botMinutes,
+      increment: saved ? (saved.clocks?.increment ?? 0) : settings.botIncrement,
       hints: settings.botHints,
       takeback: settings.botTakeback,
       coach: settings.botCoach,
@@ -713,8 +759,14 @@ export function App() {
     matchTree.current = new GameTree(opts.fen ?? (settings.botFen.trim() || INITIAL_FEN));
     if (saved) matchTree.current.loadPgnMoves(saved.pgn);
     const ms = m.minutes * 60_000 || null;
-    turnStartedAt.current = null; // clocks start after the first move
-    setBotClocks({ whiteMs: ms, blackMs: ms, syncedAt: now });
+    const resumedClocks = saved?.clocks && matchTree.current.root.children.length > 0;
+    // Clocks start after the first move, or right away when a game is resumed
+    turnStartedAt.current = resumedClocks ? performance.now() : null;
+    setBotClocks(
+      resumedClocks
+        ? { whiteMs: saved.clocks!.whiteMs, blackMs: saved.clocks!.blackMs, syncedAt: now }
+        : { whiteMs: ms, blackMs: ms, syncedAt: now },
+    );
     setMatch(m);
     setOrientation(humanColor);
     setMatchEnd(null);
@@ -937,13 +989,14 @@ export function App() {
   );
 
   const movableColor: Side | "both" | "none" =
+    // Your colour even during the opponent's turn: a move then becomes a premove
     screen === "bot_match"
-      ? !match || matchEnd || status.turn !== match.humanColor
+      ? !match || matchEnd
         ? "none"
         : match.humanColor
       : screen === "multiplayer_match"
-        ? room?.status === "active" && room.yourColor === status.turn
-          ? status.turn
+        ? room?.status === "active" && (room.yourColor === "white" || room.yourColor === "black")
+          ? room.yourColor
           : "none"
         : previewing
           ? "none"
@@ -1341,10 +1394,52 @@ export function App() {
             }
           : null;
 
+  const updateRequired = health && isOlderVersion(APP_VERSION, health.version) ? health.version : null;
+
+  // ------------------------------------------------------------- Custom modes
+  const saveMode = (kind: CustomMode["kind"], name: string) =>
+    update({ customModes: [...settings.customModes, newMode(kind, name, settings)] });
+  const [launching, setLaunching] = useState<CustomMode | null>(null);
+  /** Applies the mode's rules, then starts once the settings hold them */
+  const launchMode = (m: CustomMode) => {
+    update({
+      ...m.rules,
+      customModes: settings.customModes.map((x) => (x.id === m.id ? { ...x, uses: x.uses + 1 } : x)),
+    });
+    setLaunching(m);
+  };
+  useEffect(() => {
+    if (!launching) return;
+    setLaunching(null);
+    if (launching.kind === "bot") startMatch(settings.botColor);
+    else createRoom(launching.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [launching]);
+  const unread = hasUnread(seenVersion);
+  // Once per launch, on the home screen only: never in the middle of a game
+  useEffect(() => {
+    if (screen !== "home" || updateRequired || newsShown.current || !unread) return;
+    newsShown.current = true;
+    if (unreadReleases(seenVersion).length > 0) setNews("unread");
+  }, [screen, updateRequired, unread, seenVersion]);
+  const closeNews = () => {
+    setNews(null);
+    markSeen();
+    setSeenVersion(APP_VERSION);
+  };
+
   return (
     <div
       className={`app-shell flex flex-col text-zinc-100 ${settings.pieceSet === "net" ? "pieces-net" : ""} ${phone ? "is-phone" : ""}`}
     >
+      {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
+      {news && !updateRequired && (
+        <WhatsNew
+          title={news === "unread" ? "Quoi de neuf ?" : "Toutes les versions"}
+          releases={news === "unread" ? unreadReleases(seenVersion) : RELEASES}
+          onClose={closeNews}
+        />
+      )}
       <input
         ref={fileInputRef}
         type="file"
@@ -1414,6 +1509,10 @@ export function App() {
           >
             {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </Btn>
+          <Btn kind="ghost" className="!p-2 relative" title="Nouveautés" onClick={() => setNews(unread ? "unread" : "all")}>
+            <Sparkles className="w-4 h-4" />
+            {unread && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" />}
+          </Btn>
           <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => goTo("settings")}>
             <SettingsIcon className="w-4 h-4" />
           </Btn>
@@ -1426,7 +1525,7 @@ export function App() {
       <div ref={scrollRef} className="app-scroll flex-1 min-h-0">
       {screen === "home" && (
         <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
-          <UpdateBanner />
+          <UpdateBanner serverUrl={serverUrl} />
           <section className="home-hero rounded-3xl border border-white/10 p-4 sm:p-6 lg:p-8 flex flex-wrap items-center gap-4 sm:gap-6">
             <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
               <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-14 h-14 sm:w-16 sm:h-16" />
@@ -1477,6 +1576,8 @@ export function App() {
               <Play className="w-6 h-6 text-amber-400 ml-auto shrink-0" />
             </button>
           ))}
+
+          <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
 
           <div className="grid lg:grid-cols-2 gap-5 items-start">
             <Card className="space-y-4">
@@ -1554,6 +1655,7 @@ export function App() {
               >
                 <Play className="w-5 h-5" /> Jouer
               </Btn>
+              <SaveMode onSave={(name) => saveMode("bot", name)} />
             </Card>
 
             <Card className="space-y-4">
@@ -1580,14 +1682,15 @@ export function App() {
                 kind="primary"
                 className="w-full !py-3.5 !text-base"
                 disabled={!isValidFen(settings.mpFen)}
-                onClick={createRoom}
+                onClick={() => createRoom()}
               >
                 Créer une salle
               </Btn>
+              <SaveMode onSave={(name) => saveMode("multiplayer", name)} />
               <div className="flex gap-2 pt-3 border-t border-white/10">
                 <input
                   className={`${INPUT} uppercase`}
-                  placeholder="Code reçu (GL-4821)"
+                  placeholder="Code reçu (4821)"
                   value={roomCodeInput}
                   onChange={(e) => setRoomCodeInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -1681,6 +1784,7 @@ export function App() {
           initialUsername={settings.chesscom?.username}
           onOpenGameReview={(pgn) => void openReview(pgn, games.find((g) => g.pgn === pgn))}
           onPracticeBlunder={practiceBlunder}
+          boardTheme={settings.boardTheme}
         />
       )}
 
@@ -1733,6 +1837,7 @@ export function App() {
                 highlightLastMove={settings.highlightLastMove}
                 animationMs={settings.animationMs}
                 autoQueen={settings.autoQueen}
+                premoves={settings.premoves && (screen === "bot_match" || screen === "multiplayer_match")}
                 autoShapes={shapes}
                 onMove={onBoardMove}
               />
@@ -1800,6 +1905,12 @@ export function App() {
                         />
                       )}
                       <PhoneAction
+                        icon={BarChart3}
+                        label="Éval"
+                        active={settings.showEvalInMatch}
+                        onClick={() => update({ showEvalInMatch: !settings.showEvalInMatch })}
+                      />
+                      <PhoneAction
                         icon={History}
                         label="Coups"
                         active={phonePanel === "moves"}
@@ -1842,6 +1953,11 @@ export function App() {
                     >
                       <Flag className="w-4 h-4" /> Abandonner
                     </Btn>
+                    <Toggle
+                      label="Barre d'évaluation"
+                      value={settings.showEvalInMatch}
+                      onChange={(v) => update({ showEvalInMatch: v })}
+                    />
                   </Card>
                   )
                 )}
@@ -1881,6 +1997,11 @@ export function App() {
                         </Btn>
                       ))}
                     </div>
+                    {room.modeName && (
+                      <p className="text-sm text-zinc-300">
+                        Mode <strong className="text-white">{room.modeName}</strong>
+                      </p>
+                    )}
                     <p className="text-sm text-zinc-300">
                       {clockLabel(room.clocks.initialSeconds / 60, room.clocks.incrementSeconds)}
                       {room.startFen ? ", position personnalisée" : ""}

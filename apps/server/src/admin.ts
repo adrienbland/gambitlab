@@ -83,7 +83,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   app.post<{ Body: { user?: unknown; password?: unknown } }>(
     "/admin/api/login",
-    { bodyLimit: 2048, config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+    // Per address: a new random id must not give new password attempts
+    { bodyLimit: 2048, config: { rateLimit: { max: 10, timeWindow: "15 minutes", keyGenerator: (r: FastifyRequest) => r.ip } } },
     async (request, reply) => {
       reply.header("Cache-Control", "no-store");
       const { user, password } = request.body ?? {};
@@ -141,7 +142,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   app.post<{ Body: { action?: unknown; version?: unknown; password?: unknown } }>(
     "/admin/api/releases",
-    { preHandler: requireAdmin, bodyLimit: 2048, config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+    { preHandler: requireAdmin, bodyLimit: 2048, config: { rateLimit: { max: 10, timeWindow: "15 minutes", keyGenerator: (r: FastifyRequest) => r.ip } } },
     async (request, reply) => {
       const { action, version, password } = request.body ?? {};
       if (!deps.releases) return reply.status(404).send({ error: "Indisponible ici." });

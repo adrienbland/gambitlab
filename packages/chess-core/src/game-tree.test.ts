@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFrenchMoveComment,
+  gameAccuracy,
   classifyWinPercentDrop,
   computeMoveAccuracy,
   cpToWinPercent,
@@ -180,5 +181,37 @@ describe("GameTree & Chess Core", () => {
     });
     expect(comment).toContain("avantage décisif aux Noirs");
     expect(comment).toContain("fou b5 prend");
+  });
+});
+
+describe("automatic draws", () => {
+  it("ends the game on the third repetition", () => {
+    const tree = new GameTree();
+    const shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"];
+    for (const uci of shuffle) tree.playUci(uci);
+    expect(tree.getStatus().isGameOver).toBe(false); // second time
+    for (const uci of shuffle) tree.playUci(uci);
+    const status = tree.getStatus();
+    expect(status.isThreefoldRepetition).toBe(true);
+    expect(status.isGameOver).toBe(true);
+  });
+
+  it("ends the game after 50 moves without capture or pawn move", () => {
+    const status = new GameTree("4k3/8/8/8/8/8/8/R3K3 w - - 100 80").getStatus();
+    expect(status.isFiftyMoves).toBe(true);
+    expect(status.isGameOver).toBe(true);
+    expect(new GameTree("4k3/8/8/8/8/8/8/R3K3 w - - 99 80").getStatus().isGameOver).toBe(false);
+  });
+});
+
+describe("game accuracy", () => {
+  it("a few blunders weigh much more than in a plain average", () => {
+    const accs = [100, 100, 100, 100, 5, 100, 100, 100, 3, 100];
+    const movers = accs.map((_, i) => (i % 2 === 0 ? "white" : "black") as const);
+    const wins = [50, 52, 51, 53, 52, 85, 84, 86, 85, 99, 99];
+    const r = gameAccuracy(wins, accs, movers);
+    // Plain average for White would be 81: the blunder must cost far more
+    expect(r.white).toBeLessThan(65);
+    expect(gameAccuracy(wins, accs.map(() => 100), movers).white).toBe(100);
   });
 });

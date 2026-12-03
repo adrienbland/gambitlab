@@ -135,13 +135,6 @@ const swap = (el, text) => {
   });
   new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe($("heroBoard"));
   setInterval(() => playing && visible && !document.hidden && step(), 1700);
-  const tilt = document.querySelector(".tilt");
-  if (!calm && matchMedia("(pointer: fine)").matches) {
-    addEventListener("pointermove", (e) => {
-      tilt.style.setProperty("--ry", `${-14 + (e.clientX / innerWidth - 0.5) * 12}deg`);
-      tilt.style.setProperty("--rx", `${14 - (e.clientY / innerHeight - 0.5) * 10}deg`);
-    });
-  }
 }
 
 // Notation versus words
@@ -266,5 +259,12 @@ const swap = (el, text) => {
     mine.parentElement.prepend(mine);
     const cta = document.querySelector("[data-download]");
     cta.textContent = os === "windows" ? "Télécharger pour Windows" : "Télécharger pour Linux";
+    // The button of the top bar downloads the installer for this system directly
+    const top = document.querySelector("[data-download-top]");
+    const file = mine.querySelector("a.btn");
+    if (top && file) {
+      top.href = file.getAttribute("href");
+      top.textContent = os === "windows" ? "Télécharger pour Windows" : "Télécharger pour Linux";
+    }
   }
 }

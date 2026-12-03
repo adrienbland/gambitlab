@@ -366,6 +366,8 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     /** 0 = no clock */
     initialSeconds: z.number().int().max(10800).refine((n) => n === 0 || n >= 30).default(300),
     startFen: z.string().max(100).optional(),
+    /** Name of the player's saved mode, shown to the opponent */
+    modeName: z.string().trim().min(1).max(40).optional(),
     incrementSeconds: z.number().int().min(0).max(60).default(2),
     preferredColor: z.enum(["white", "black", "random"]).default("random"),
   }),
@@ -397,13 +399,21 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
 ]);
 export type ClientWsEvent = z.infer<typeof ClientWsEventSchema>;
 
-export type GameOverReason = "checkmate" | "stalemate" | "timeout" | "resign" | "insufficient";
+export type GameOverReason =
+  | "checkmate"
+  | "stalemate"
+  | "timeout"
+  | "resign"
+  | "insufficient"
+  | "repetition"
+  | "fifty_moves";
 
 export interface RoomStatePayload {
   type: "room_state";
   roomCode: string;
   /** Only when the game does not start from the usual position */
   startFen?: string;
+  modeName?: string;
   /** Unique per game: changes on rematch */
   gameId: string;
   fen: string;
@@ -444,3 +454,16 @@ export interface ServerHealthStatus {
   ollamaModel: string;
   uptimeSeconds: number;
 }
+
+/** "0.7.4" < "0.7.10": compares numbers, not text. */
+export function isOlderVersion(version: string, than: string): boolean {
+  const a = version.split(".").map(Number);
+  const b = than.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
+
+export const UPDATE_REQUIRED_TEXT = "Mise à jour obligatoire : installe la dernière version de GambitLab pour continuer.";

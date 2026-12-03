@@ -159,6 +159,7 @@ export function SettingsScreen({
             <Toggle label="Barre d'évaluation pendant la partie" hint="Elle se met à jour une fois que le bot a répondu" value={settings.showEvalInMatch} onChange={(v) => update({ showEvalInMatch: v })} />
             <Toggle label="Le bot commente ses coups" value={settings.showBotChat} onChange={(v) => update({ showBotChat: v })} />
             <Toggle label="Promotion automatique en dame" value={settings.autoQueen} onChange={(v) => update({ autoQueen: v })} />
+            <Toggle label="Coups en avance" hint="Joue pendant le tour de l'adversaire : ton coup part dès qu'il a joué" value={settings.premoves} onChange={(v) => update({ premoves: v })} />
             <Toggle label="Confirmer avant d'abandonner" value={settings.confirmResign} onChange={(v) => update({ confirmResign: v })} />
           </>
         )}

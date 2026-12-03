@@ -55,6 +55,42 @@ export function computeMoveAccuracy(winBeforeMover: number, winAfterMover: numbe
   return Math.max(0, Math.min(100, Math.round(raw * 10) / 10));
 }
 
+/**
+ * Game accuracy as Lichess computes it: a plain average is far too kind, since once a game is
+ * lost every later move costs nothing. Here quiet moves weigh little, moves in sharp positions
+ * weigh a lot (volatility of the winning chances), and a harmonic mean makes each blunder count.
+ * winPercentsWhite: one value per position, the start included (moves + 1 values).
+ */
+export function gameAccuracy(
+  winPercentsWhite: number[],
+  moveAccuracies: number[],
+  movers: ("white" | "black")[],
+): { white: number; black: number } {
+  const n = moveAccuracies.length;
+  const size = Math.max(2, Math.min(8, Math.floor(n / 10)));
+  const windows: number[][] = [];
+  const first = winPercentsWhite.slice(0, size);
+  for (let i = 0; i < Math.min(size - 2, n); i++) windows.push(first);
+  for (let i = 0; i + size <= winPercentsWhite.length && windows.length < n; i++) {
+    windows.push(winPercentsWhite.slice(i, i + size));
+  }
+  while (windows.length < n) windows.push(windows.at(-1) ?? first);
+  const weights = windows.map((w) => {
+    const mean = w.reduce((a, b) => a + b, 0) / w.length;
+    const sd = Math.sqrt(w.reduce((a, b) => a + (b - mean) ** 2, 0) / w.length);
+    return Math.max(0.5, Math.min(12, sd));
+  });
+  const side = (color: "white" | "black") => {
+    const idx = movers.map((m, i) => (m === color ? i : -1)).filter((i) => i >= 0);
+    if (idx.length === 0) return 100;
+    const wSum = idx.reduce((a, i) => a + weights[i]!, 0);
+    const weighted = idx.reduce((a, i) => a + moveAccuracies[i]! * weights[i]!, 0) / wSum;
+    const harmonic = idx.length / idx.reduce((a, i) => a + 1 / Math.max(1, moveAccuracies[i]!), 0);
+    return Math.round(((weighted + harmonic) / 2) * 10) / 10;
+  };
+  return { white: side("white"), black: side("black") };
+}
+
 const ROLE_FR: Record<string, string> = {
   pawn: "le pion",
   knight: "le cavalier",

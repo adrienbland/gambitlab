@@ -2,6 +2,38 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.6] - 2026-12-03
+
+### Nouveau
+- « Quoi de neuf ? » : après chaque mise à jour, les nouveautés de toutes les versions installées depuis la dernière fois. Le bouton étincelle en haut à droite montre l'historique complet.
+- Mes modes : enregistre tes règles (cadence, couleur, position, force du bot, coach, indices...) sous un nom et relance-les en un clic. Ton adversaire voit le nom du mode.
+- Nulle automatique par triple répétition et par la règle des 50 coups.
+- Codes de salle à 4 chiffres. Les anciens liens « GL-1234 » marchent toujours.
+- Coups en avance, plusieurs à la suite : joue pendant le tour de l'adversaire, chaque coup part dès qu'il a répondu, tant qu'il reste légal. Clic droit ou « Annuler » pour tout effacer (désactivable dans les réglages).
+- Bouton pour afficher ou masquer la barre d'évaluation pendant une partie contre un bot.
+
+### Amélioré
+- Une partie contre un bot reprise plus tard garde ses pendules.
+- Le diagnostic de tes parties Chess.com est environ cinq fois plus rapide.
+- « Rejoue tes erreurs » refait : chaque position s'affiche sur un échiquier, la solution reste cachée.
+- Dans le bilan d'une partie, les boutons pour passer d'un coup à l'autre ne bougent plus.
+- Le premier coup d'une partie ne fige plus l'écran.
+- La fenêtre s'ouvre à la taille de ton écran, sans dépasser.
+- Les mises à jour se trouvent aussi depuis un réseau qui bloque gambitlab.fr, et un message s'affiche si elles sont introuvables.
+
+### Corrigé
+- « Copier le lien » d'une salle donne un lien qui s'ouvre chez ton ami.
+- Le bloc « Bonjour » n'a plus de liseré clair sur son bord gauche.
+- « Le moteur ne répond pas » en pleine partie : un calcul bloqué ne bloque plus tout le serveur, et le coup du bot est redemandé automatiquement.
+- Le diagnostic ne s'arrête plus sur « Timeout UCI ».
+- La précision d'une partie reflète enfin les gaffes : calcul de Lichess (coups des positions tendues plus importants, chaque gaffe pèse lourd) et analyse plus profonde.
+- Sur téléphone, la barre d'évaluation suit le côté de l'échiquier quand tu joues les Noirs.
+
+### Sécurité
+- Une version trop ancienne de l'app doit être mise à jour avant de jouer en ligne.
+- Les limites anti-abus du serveur comptent par installation et non plus pour tout le monde à la fois.
+- Les essais de codes de salle au hasard sont limités.
+
 ## [0.7.5] - 2026-12-03
 
 ### Amélioré

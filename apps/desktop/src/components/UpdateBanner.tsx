@@ -4,23 +4,35 @@ import { findUpdate, installUpdate, type AvailableUpdate } from "../bridge/updat
 import { Btn, Card } from "./ui";
 
 /** Shown on the home screen only, so it never interrupts a game. */
-export function UpdateBanner() {
+export function UpdateBanner({ serverUrl }: { serverUrl: string }) {
   const [update, setUpdate] = useState<AvailableUpdate | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void findUpdate().then((u) => {
-      if (!cancelled) setUpdate(u);
-    });
+    findUpdate(serverUrl).then(
+      (u) => !cancelled && setUpdate(u),
+      (err) => {
+        console.error("Vérification des mises à jour impossible", err);
+        if (!cancelled) setUnreachable(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [serverUrl]);
 
-  if (!update) return null;
+  if (!update) {
+    return unreachable ? (
+      <p className="text-xs text-zinc-500">
+        Impossible de vérifier les mises à jour sur ce réseau. Elles seront proposées au prochain lancement
+        ailleurs, ou sur gambitlab.fr.
+      </p>
+    ) : null;
+  }
   const install = async () => {
     setBusy(true);
     setError(null);

@@ -33,14 +33,17 @@ export function EvalBar({
         title={`Évaluation Stockfish : ${formattedScore}`}
         className="relative w-full h-4 overflow-hidden bg-zinc-800 shrink-0 select-none"
       >
+        {/* Your side on the left, like your pieces at the bottom of the board */}
         <div
-          className="h-full bg-zinc-100 transition-all duration-500 ease-out"
+          className={`absolute inset-y-0 bg-zinc-100 transition-all duration-500 ease-out ${
+            orientation === "white" ? "left-0" : "right-0"
+          }`}
           style={{ width: `${whiteHeightPct}%` }}
         />
         <span
           className={`absolute inset-y-0 text-[10px] leading-4 font-extrabold px-1.5 ${
-            whiteAhead ? "left-0 text-zinc-900" : "right-0 text-zinc-100"
-          }`}
+            whiteAhead === (orientation === "white") ? "left-0" : "right-0"
+          } ${whiteAhead ? "text-zinc-900" : "text-zinc-100"}`}
         >
           {formattedScore}
         </span>

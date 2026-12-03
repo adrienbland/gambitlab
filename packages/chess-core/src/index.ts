@@ -110,8 +110,15 @@ export interface GameStatus {
   isCheckmate: boolean;
   isStalemate: boolean;
   isInsufficientMaterial: boolean;
+  /** Same position (same side to move, castling, en passant) for the third time */
+  isThreefoldRepetition: boolean;
+  /** 50 moves each without a capture or a pawn move */
+  isFiftyMoves: boolean;
   isGameOver: boolean;
 }
+
+/** Position part of a FEN, without the move counters. */
+const positionKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
 
 /**
  * Lichess official centipawn-to-winning-chance curve [0..100]
@@ -217,13 +224,23 @@ export class GameTree {
 
   getStatus(): GameStatus {
     const pos = positionFromFen(this.current.fen);
+    const key = positionKey(this.current.fen);
+    let seen = 0;
+    for (let n: GameNode | undefined = this.current; n; n = n.parentId ? this.nodes.get(n.parentId) : undefined) {
+      if (positionKey(n.fen) === key) seen++;
+    }
+    const repetition = !pos.isCheckmate() && seen >= 3;
+    const fifty = !pos.isCheckmate() && pos.halfmoves >= 100;
     return {
       turn: pos.turn,
       isCheck: pos.isCheck(),
       isCheckmate: pos.isCheckmate(),
       isStalemate: pos.isStalemate(),
       isInsufficientMaterial: pos.isInsufficientMaterial(),
-      isGameOver: pos.isEnd(),
+      isThreefoldRepetition: repetition,
+      isFiftyMoves: fifty,
+      // Drawn automatically, as on Lichess and Chess.com
+      isGameOver: pos.isEnd() || repetition || fifty,
     };
   }
 

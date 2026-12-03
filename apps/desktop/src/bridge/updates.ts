@@ -9,15 +9,10 @@ export interface AvailableUpdate {
   downgrade: boolean;
 }
 
-/** Null when up to date, offline, or running in a browser. */
-export async function findUpdate(): Promise<AvailableUpdate | null> {
+/** Null when up to date or running in a browser. Throws when no address answered. */
+export async function findUpdate(server: string): Promise<AvailableUpdate | null> {
   if (!isDesktop) return null;
-  try {
-    return await invoke<AvailableUpdate | null>("update_check", { beta: channel().test });
-  } catch (err) {
-    console.error("Vérification des mises à jour impossible", err);
-    return null;
-  }
+  return invoke<AvailableUpdate | null>("update_check", { beta: channel().test, server });
 }
 
 /** Downloads, verifies the signature, installs, restarts. */

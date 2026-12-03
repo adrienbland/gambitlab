@@ -1,8 +1,9 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Chessground } from "chessground";
+import { read as readFen } from "chessground/fen";
 import type { Api } from "chessground/api";
 import type { DrawShape } from "chessground/draw";
-import type { Key } from "chessground/types";
+import type { Key, Piece, PiecesDiff } from "chessground/types";
 import { isPromotionMove } from "@gambitlab/chess-core";
 import { PromotionModal, type PromotionPiece } from "./PromotionModal";
 
@@ -37,11 +38,24 @@ export interface Board2DProps {
   highlightLastMove: boolean;
   animationMs: number;
   autoQueen: boolean;
+  /** Moves during the opponent's turn, played as soon as the position allows */
+  premoves?: boolean;
   autoShapes?: BoardArrowShape[];
   onMove: (uci: string) => void;
 }
 
 const NO_SHAPES: BoardArrowShape[] = [];
+const MAX_QUEUE = 10;
+type Premove = { orig: Key; dest: Key };
+
+/** King two files sideways (or onto its rook): castling, king and rook squares. */
+function castling(orig: Key, dest: Key, piece: Piece): { king: Key; rookFrom: Key; rookTo: Key } | null {
+  if (piece.role !== "king" || orig[1] !== dest[1] || orig[0] !== "e") return null;
+  const rank = orig[1];
+  if (dest[0] === "g" || dest[0] === "h") return { king: `g${rank}` as Key, rookFrom: `h${rank}` as Key, rookTo: `f${rank}` as Key };
+  if (dest[0] === "c" || dest[0] === "a") return { king: `c${rank}` as Key, rookFrom: `a${rank}` as Key, rookTo: `d${rank}` as Key };
+  return null;
+}
 
 export const Board2D = memo(function Board2D({
   fen,
@@ -57,6 +71,7 @@ export const Board2D = memo(function Board2D({
   highlightLastMove,
   animationMs,
   autoQueen,
+  premoves = false,
   autoShapes = NO_SHAPES,
   onMove,
 }: Board2DProps) {
@@ -70,9 +85,55 @@ export const Board2D = memo(function Board2D({
   autoQueenRef.current = autoQueen;
 
   const [pendingPromo, setPendingPromo] = useState<{ orig: string; dest: string } | null>(null);
+  /** Moves waiting for the opponent, played one per turn as long as they stay legal */
+  const queueRef = useRef<Premove[]>([]);
+  const [queued, setQueued] = useState(0);
 
   const effectiveColor =
     movableColor === "none" ? undefined : movableColor === "both" ? turnColor : movableColor;
+  const colorRef = useRef(effectiveColor);
+  colorRef.current = effectiveColor;
+
+  /** Shows the waiting moves on top of the real position; drops them if they no longer fit. */
+  const showQueue = (api: Api) => {
+    // From the real position each time, then only the squares that differ change (no animation)
+    const pieces = readFen(fenRef.current);
+    const marks = new Map<Key, string>();
+    for (const { orig, dest } of queueRef.current) {
+      const piece = pieces.get(orig);
+      if (!piece || piece.color !== colorRef.current) {
+        clearQueue(api);
+        return;
+      }
+      const castle = castling(orig, dest, piece);
+      const to = castle?.king ?? dest;
+      const promoted: Piece =
+        piece.role === "pawn" && (to[1] === "8" || to[1] === "1") ? { ...piece, role: "queen" } : piece;
+      pieces.delete(orig);
+      pieces.set(to, promoted);
+      if (castle) {
+        const rook = pieces.get(castle.rookFrom);
+        pieces.delete(castle.rookFrom);
+        if (rook) pieces.set(castle.rookTo, rook);
+      }
+      marks.set(orig, "current-premove");
+      marks.set(to, "current-premove");
+    }
+    const diff: PiecesDiff = new Map();
+    for (const k of new Set([...api.state.pieces.keys(), ...pieces.keys()])) {
+      const a = api.state.pieces.get(k);
+      const b = pieces.get(k);
+      if (a?.role !== b?.role || a?.color !== b?.color) diff.set(k, b);
+    }
+    if (diff.size) api.setPieces(diff);
+    api.set({ highlight: { custom: marks } });
+    setQueued(queueRef.current.length);
+  };
+  const clearQueue = (api: Api) => {
+    queueRef.current = [];
+    api.cancelPremove();
+    showQueue(api);
+  };
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -93,6 +154,22 @@ export const Board2D = memo(function Board2D({
       },
       selectable: {
         enabled: true,
+      },
+      premovable: {
+        enabled: premoves,
+        showDests: true,
+        castle: true,
+        events: {
+          // Each premove joins the queue and is drawn as played, so the next one can follow it
+          set: (orig, dest) => {
+            const api = cgRef.current;
+            if (!api) return;
+            api.cancelPremove();
+            if (queueRef.current.length >= MAX_QUEUE) return;
+            queueRef.current = [...queueRef.current, { orig, dest }];
+            showQueue(api);
+          },
+        },
       },
       drawable: {
         enabled: true,
@@ -152,8 +229,34 @@ export const Board2D = memo(function Board2D({
         dests: dests as unknown as Map<Key, Key[]>,
         showDests,
       },
+      premovable: { enabled: premoves },
     });
+    const api = cgRef.current;
+    if (!premoves || !effectiveColor) {
+      if (queueRef.current.length) clearQueue(api);
+      return;
+    }
+    if (!queueRef.current.length) return;
+    if (turnColor === effectiveColor) {
+      // The opponent has moved: the first waiting move goes if it is still legal
+      const [next, ...rest] = queueRef.current;
+      const piece = api.state.pieces.get(next!.orig);
+      const castle = piece ? castling(next!.orig, next!.dest, piece) : null;
+      const targets = dests.get(next!.orig) ?? [];
+      const dest = [next!.dest, castle?.king, castle?.rookFrom].find((d) => d && targets.includes(d));
+      if (!piece || !dest) {
+        clearQueue(api);
+        return;
+      }
+      queueRef.current = rest;
+      setQueued(rest.length);
+      api.set({ highlight: { custom: new Map() } });
+      onMoveRef.current(`${next!.orig}${dest}${isPromotionMove(fen, next!.orig, dest) ? "q" : ""}`);
+      return;
+    }
+    showQueue(api);
   }, [
+    premoves,
     fen,
     orientation,
     turnColor,
@@ -201,12 +304,27 @@ export const Board2D = memo(function Board2D({
       onDragStart={(e) => e.preventDefault()}
       // Chessground caches its bounds; layout shifts (bot bubble, banners) make them stale.
       onMouseDownCapture={() => cgRef.current?.state.dom.bounds.clear()}
+      onContextMenu={(e) => {
+        // Right click empties the waiting moves, as on Lichess
+        if (!queueRef.current.length || !cgRef.current) return;
+        e.preventDefault();
+        clearQueue(cgRef.current);
+      }}
       onTouchStartCapture={() => cgRef.current?.state.dom.bounds.clear()}
     >
       <div
         ref={containerRef}
         className="board-size rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/15"
       />
+      {queued > 0 && (
+        <button
+          type="button"
+          onClick={() => cgRef.current && clearQueue(cgRef.current)}
+          className="absolute left-1/2 -translate-x-1/2 bottom-0 translate-y-1/2 z-20 px-3 py-1 rounded-full bg-zinc-950/90 border border-white/15 text-xs text-zinc-100 shadow-lg hover:bg-zinc-800"
+        >
+          {queued} coup{queued > 1 ? "s" : ""} en avance · Annuler
+        </button>
+      )}
       {pendingPromo && (
         <PromotionModal
           color={turnColor}
