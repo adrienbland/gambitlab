@@ -289,6 +289,8 @@ app.addHook("onResponse", async (request, reply) => {
   const ip = publicIp(request.ip);
   if (route === "/api/health") return void monitor.touch(id.client, { ...id, ip });
   monitor.touch(id.client, { ...id, ip });
+  // Browsers ask before each cross-site call with a custom header: not an action of the player
+  if (request.method === "OPTIONS") return;
   if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/") || route?.startsWith("/app")) return;
   monitor.record({
     kind: "http",
@@ -363,7 +365,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.7.0",
+    version: "0.7.5",
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -805,4 +807,4 @@ setInterval(() => {
 
 restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.7.0 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.7.5 listening on http://${HOST}:${PORT}`);

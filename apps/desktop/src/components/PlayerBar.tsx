@@ -108,21 +108,15 @@ export const PlayerBar = memo(function PlayerBar({
   speechBubble,
 }: PlayerBarProps) {
   return (
-    <div className="w-full flex flex-col gap-1.5">
-      {speechBubble && (
-        <div className="self-start ml-11 px-3 py-1 max-w-full truncate rounded-xl rounded-bl-none bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs italic">
-          « {speechBubble} »
-        </div>
-      )}
-
+    <div className="w-full">
       <div
-        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border transition ${
+        className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl border transition ${
           isTurn
             ? "bg-zinc-900/95 border-amber-500/50 shadow-lg shadow-amber-500/5"
             : "bg-zinc-900/60 border-zinc-800/80"
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 shrink-0 max-w-[70%]">
           <button
             type="button"
             disabled={!onShowProfile}
@@ -158,6 +152,16 @@ export const PlayerBar = memo(function PlayerBar({
             </div>
           </div>
         </div>
+
+        {/* Inside the bar: the board keeps all the height */}
+        {speechBubble && (
+          <div
+            title={speechBubble}
+            className="ml-auto min-w-0 px-3 py-1 truncate rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs italic"
+          >
+            « {speechBubble} »
+          </div>
+        )}
 
         {baseClockMs !== undefined && baseClockMs !== null && (
           <IsolatedDigitalClock

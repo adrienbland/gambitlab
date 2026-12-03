@@ -1,4 +1,4 @@
-import { loadJson, saveJson } from "./storage";
+import { loadJson, loadSettings, saveJson } from "./storage";
 
 const KEY = "gambitlab_client_v1";
 
@@ -19,10 +19,15 @@ export function clientId(): string {
   return cached;
 }
 
-export const clientHeaders = (): Record<string, string> => ({
-  "X-GL-Client": clientId(),
-  "X-GL-Version": APP_VERSION,
-});
+export const clientHeaders = (): Record<string, string> => {
+  const name = loadSettings().name.trim().slice(0, 32);
+  return {
+    "X-GL-Client": clientId(),
+    "X-GL-Version": APP_VERSION,
+    // Headers are ASCII only: accents and emoji travel encoded
+    ...(name ? { "X-GL-Name": encodeURIComponent(name) } : {}),
+  };
+};
 
 export const apiFetch = (url: string, init: RequestInit = {}): Promise<Response> =>
   fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), ...clientHeaders() } });

@@ -19,7 +19,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
   console.error("Usage: node scripts/publish-release.mjs <version> [--from folder]");
   process.exit(1);
 }
-const base = opt("--base", "https://gambitlab.duckdns.org").replace(/\/$/, "");
+const base = opt("--base", "https://gambitlab.fr").replace(/\/$/, "");
 const out = path.resolve(opt("--out", path.join(root, "apps/server/data/updates")));
 const key = process.env.GAMBITLAB_SIGNING_KEY ?? path.join(os.homedir(), ".tauri/gambitlab.key");
 

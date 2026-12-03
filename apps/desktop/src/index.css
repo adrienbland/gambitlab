@@ -79,23 +79,63 @@
   background-size: 25% 25%;
 }
 
-/* Board fits the window so a game never needs scrolling */
+/* Board fits the window so a game never needs scrolling, as big as the room allows */
 :root {
-  --board: clamp(280px, min(92vw - 48px, 100dvh - 290px), 720px);
+  /* Stacked layout: the side panel goes under the board */
+  --board-fit: min(92vw - 48px, 100dvh - 230px);
+}
+@media (min-width: 1024px) {
+  :root {
+    /* Side by side: leave room for the 420px panel, the eval bar and the margins; above and below, the header and the two player bars */
+    --board-fit: min(100vw - 560px, 100dvh - 225px);
+  }
+}
+:root {
+  --board: clamp(280px, var(--board-fit), 1100px);
 }
 /* Whole squares (multiple of 8) keep pieces pixel-aligned */
 @supports (width: round(down, 10px, 8px)) {
   :root {
-    --board: round(down, clamp(280px, min(92vw - 48px, 100dvh - 290px), 720px), 8px);
+    --board: round(down, clamp(280px, var(--board-fit), 1100px), 8px);
   }
 }
-.board-themed coords {
+
+/* Coordinates inside the corner squares, in the colour of the other square (as on lichess) */
+.board-themed .cg-wrap coords {
   opacity: 1;
+  font: 600 clamp(9px, calc(var(--board) / 60), 15px) / 1 ui-sans-serif, system-ui, sans-serif;
 }
-.board-themed coords coord {
-  color: #fff !important;
-  font-weight: 600;
-  text-shadow: 0 0 2px #000, 0 0 2px #000;
+.board-themed .cg-wrap coords.ranks {
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 100%;
+}
+.board-themed .cg-wrap coords.ranks coord {
+  transform: none;
+  padding: 0.3em 0 0 0.3em;
+}
+.board-themed .cg-wrap coords.files {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 12.5%;
+  text-transform: none;
+}
+.board-themed .cg-wrap coords.files coord {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 0.3em 0.25em 0;
+}
+/* White side: a1 is dark, so odd coordinates sit on dark squares; from Black's side it is the reverse */
+.board-themed .cg-wrap coords:not(.black) coord:nth-child(odd),
+.board-themed .cg-wrap coords.black coord:nth-child(even) {
+  color: var(--sq-light);
+}
+.board-themed .cg-wrap coords:not(.black) coord:nth-child(even),
+.board-themed .cg-wrap coords.black coord:nth-child(odd) {
+  color: var(--sq-dark);
 }
 .board-size {
   width: var(--board);

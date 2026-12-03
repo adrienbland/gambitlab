@@ -6,7 +6,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, Url};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-const UPDATES: &str = "https://gambitlab.duckdns.org/updates";
+const UPDATES: &str = "https://gambitlab.fr/updates";
 
 #[derive(Default)]
 struct EngineState(Mutex<Option<engine::Engine>>);
@@ -18,6 +18,8 @@ struct PendingUpdate(Mutex<Option<Update>>);
 struct UpdateInfo {
     version: String,
     body: Option<String>,
+    /// Going back to the version of the other channel
+    downgrade: bool,
 }
 
 #[derive(Default)]
@@ -80,7 +82,8 @@ fn export_backup(app: AppHandle, contents: String) -> Result<String, String> {
     Ok(path.display().to_string())
 }
 
-/// `beta` follows the test channel; both manifests carry the same signed installers.
+/// `beta` follows the test channel. The app follows its channel both ways, so that leaving the
+/// test channel brings back the version everyone else has.
 #[tauri::command]
 async fn update_check(
     app: AppHandle,
@@ -93,6 +96,7 @@ async fn update_check(
         .updater_builder()
         .endpoints(vec![url])
         .map_err(|e| e.to_string())?
+        .version_comparator(|current, release| release.version != current)
         .build()
         .map_err(|e| e.to_string())?
         .check()
@@ -101,6 +105,10 @@ async fn update_check(
     let info = update.as_ref().map(|u| UpdateInfo {
         version: u.version.clone(),
         body: u.body.clone(),
+        downgrade: matches!(
+            (semver::Version::parse(&u.version), semver::Version::parse(&u.current_version)),
+            (Ok(next), Ok(current)) if next < current
+        ),
     });
     *pending.0.lock().map_err(|e| e.to_string())? = update;
     Ok(info)

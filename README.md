@@ -55,9 +55,9 @@ Les données (salles, mises à jour publiées) sont dans `apps/server/data`, hor
 ## Publier une version
 
 1. Monter la version (`apps/desktop/src-tauri/tauri.conf.json` et les autres fichiers), ajouter sa section dans [CHANGELOG.md](CHANGELOG.md), commiter sur `dev`.
-2. Dans l'admin du site, section **Versions** : Construire, Mettre en test, Passer en production. Revenir en arrière remet le serveur et le site.
+2. Dans l'admin du site, section **Versions** : Construire, Mettre en test, Passer en production (ou « Construire et mettre en test » pour enchaîner les deux premiers ; « Arrêter la construction » coupe une construction et sa compilation GitHub). Revenir en arrière remet le serveur et le site.
 
-L'admin ne fait que déposer une demande. `scripts/release-runner.mjs`, hors du conteneur, exécute ces quatre actions et rien d'autre. Pour l'installer :
+L'admin ne fait que déposer une demande. `scripts/release-runner.mjs`, hors du conteneur, exécute ces actions fixes et rien d'autre. Pour l'installer :
 
 ```bash
 cp scripts/gambitlab-releases.service ~/.config/systemd/user/
@@ -68,7 +68,7 @@ La clé de signature (`~/.tauri/gambitlab.key`) ne va jamais sur GitHub : **la p
 
 ## Branches
 
-`dev` pour le travail courant, `main` pour les versions publiées. Commits au format [Conventional Commits](https://www.conventionalcommits.org/fr/).
+`dev` pour le travail courant. `main` contient le code de la version en production : « Passer en production » la met à jour et marque sa release comme la dernière sur GitHub. Commits au format [Conventional Commits](https://www.conventionalcommits.org/fr/).
 
 ## Licence
 

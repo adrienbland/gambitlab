@@ -230,11 +230,25 @@ export function isProblem(e: MonitorEvent): boolean {
 }
 
 /** Headers are user-controlled: accept only the exact shapes the app sends. */
-export function readClient(headers: Record<string, unknown>): { client?: string; version?: string } {
+export function readClient(headers: Record<string, unknown>): { client?: string; version?: string; name?: string } {
   const client = headers["x-gl-client"];
   const version = headers["x-gl-version"];
   return {
     client: typeof client === "string" && /^[a-z0-9]{16,40}$/.test(client) ? client : undefined,
     version: typeof version === "string" && /^[0-9.]{3,12}$/.test(version) ? version : undefined,
+    name: readName(headers["x-gl-name"]),
   };
+}
+
+/** The player's chosen name, sent encoded by the app: no control characters, 32 characters at most. */
+function readName(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || raw.length > 400) return undefined;
+  let name: string;
+  try {
+    name = decodeURIComponent(raw);
+  } catch {
+    return undefined;
+  }
+  name = [...name.replace(/[\p{Cc}\p{Cf}]/gu, "").trim()].slice(0, 32).join("").trim();
+  return name || undefined;
 }

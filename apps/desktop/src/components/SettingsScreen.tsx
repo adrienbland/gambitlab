@@ -267,7 +267,7 @@ export function SettingsScreen({
                   Canal de test {channel().test ? "(actif)" : ""}
                 </span>
                 <p className="text-xs text-zinc-500">
-                  Reçoit les versions d'essai et utilise un autre serveur. Les parties y sont séparées des vraies.
+                  Reçoit les versions d'essai et utilise un autre serveur. Les parties y sont séparées des vraies. En revenant au canal normal, l'app propose de réinstaller la version des autres joueurs.
                 </p>
                 {channel().test ? (
                   <Btn onClick={() => void setChannel({ test: false, url: channel().url })}>Revenir au canal normal</Btn>
@@ -290,7 +290,7 @@ export function SettingsScreen({
               </div>
             )}
             <p className="text-xs text-zinc-500">
-              Version {APP_VERSION}. Confidentialité et licences : gambitlab.duckdns.org
+              Version {APP_VERSION}. Confidentialité et licences : gambitlab.fr
             </p>
             {message && <p className="text-sm text-amber-300">{message}</p>}
           </div>

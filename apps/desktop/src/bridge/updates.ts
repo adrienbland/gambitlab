@@ -5,6 +5,8 @@ import { isDesktop } from "./native";
 export interface AvailableUpdate {
   version: string;
   body: string | null;
+  /** Back to an older version: the one of the channel just chosen */
+  downgrade: boolean;
 }
 
 /** Null when up to date, offline, or running in a browser. */
