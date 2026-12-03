@@ -6,7 +6,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, Url};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-const UPDATES: &str = "https://gambitlab.duckdns.org/updates";
+const UPDATES: &str = "https://gambitlab.fr/updates";
 
 #[derive(Default)]
 struct EngineState(Mutex<Option<engine::Engine>>);

@@ -290,7 +290,7 @@ export function SettingsScreen({
               </div>
             )}
             <p className="text-xs text-zinc-500">
-              Version {APP_VERSION}. Confidentialité et licences : gambitlab.duckdns.org
+              Version {APP_VERSION}. Confidentialité et licences : gambitlab.fr
             </p>
             {message && <p className="text-sm text-amber-300">{message}</p>}
           </div>

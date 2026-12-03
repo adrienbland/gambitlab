@@ -16,7 +16,7 @@ const CONTROL = path.join(DATA, "control");
 const REQUESTS = path.join(CONTROL, "requests");
 const STATUS = path.join(CONTROL, "status");
 const UPDATES = path.join(DATA, "updates");
-const BASE = "https://gambitlab.duckdns.org/updates";
+const BASE = "https://gambitlab.fr/updates";
 const COMPOSE = ["compose", "-f", path.join(ROOT, "docker/docker-compose.yml")];
 const PORTS = {
   prod: process.env.GAMBITLAB_PROD_URL ?? "http://127.0.0.1:4100",

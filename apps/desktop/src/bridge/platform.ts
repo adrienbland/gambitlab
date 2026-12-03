@@ -1,5 +1,5 @@
 /** Multiplayer, Chess.com and coach server used by the installed app. */
-const PUBLIC_SERVER_URL = "https://gambitlab.duckdns.org";
+const PUBLIC_SERVER_URL = "https://gambitlab.fr";
 
 export type RuntimeEnvironment = "tauri_desktop" | "web_mirror";
 
