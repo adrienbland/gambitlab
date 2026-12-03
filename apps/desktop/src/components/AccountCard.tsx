@@ -277,7 +277,7 @@ export function AccountCard({
         />
       )}
       <p className="text-xs text-zinc-500">
-        Les amis, la présence en ligne et les invitations arrivent dans les prochaines versions.
+        Ton compte sert aussi pour tes amis, leurs messages et les invitations à jouer (bouton Amis en haut).
       </p>
       <div className="grid sm:grid-cols-2 gap-2">
         <Btn disabled={busy} onClick={() => void run("Déconnexion", async () => (await logout(serverUrl), onChange(null)))}>

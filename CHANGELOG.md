@@ -5,6 +5,7 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ## [0.7.7] - 2026-12-03
 
 ### Nouveau
+- Tuto : un nouvel onglet dans les paramètres (ou le bouton « ? » en haut) avec un guide illustré pour chaque fonctionnalité, rangé par catégorie. « Suivant » te fait faire le tour complet de l'app.
 - Moteur : les 3 meilleurs coups pour chaque camp (ceux du camp qui joue, et les menaces de l'autre). « Voir la suite en flèches » dessine la suite numérotée sur l'échiquier, et tu peux la jouer d'un clic.
 - Messages d'amis : une petite fenêtre dans l'app, et le nombre de messages non lus sur la fenêtre et la barre des tâches.
 - Modes perso : chaque mode se joue contre le bot ou avec un ami, quel que soit l'endroit où il a été créé.

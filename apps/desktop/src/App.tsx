@@ -20,6 +20,7 @@ import {
   Undo2,
   Users,
   Sparkles,
+  CircleHelp,
   BarChart3,
   Volume2,
   VolumeX,
@@ -385,6 +386,8 @@ export function App() {
   /** Step of that line shown on the board (0 = the exercise itself) */
   const [drillStep, setDrillStep] = useState(0);
   const [pgnInput, setPgnInput] = useState("");
+  /** Tab the settings open on: the help button opens the Tuto */
+  const [settingsTab, setSettingsTab] = useState("Échiquier");
   /** Analyser tab: choose what to analyse before the board */
   const [analysisHome, setAnalysisHome] = useState(false);
   const lastEval = useRef<BarEval>(EVEN);
@@ -2364,11 +2367,22 @@ export function App() {
               </span>
             )}
           </Btn>
+          <Btn
+            kind="ghost"
+            className="!p-2"
+            title="Tuto : comment marche GambitLab"
+            onClick={() => {
+              setSettingsTab("Tuto");
+              goTo("settings");
+            }}
+          >
+            <CircleHelp className="w-4 h-4" />
+          </Btn>
           <Btn kind="ghost" className="!p-2 relative" title="Nouveautés" onClick={() => setNews(unread ? "unread" : "all")}>
             <Sparkles className="w-4 h-4" />
             {unread && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" />}
           </Btn>
-          <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => goTo("settings")}>
+          <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => (setSettingsTab("Échiquier"), goTo("settings"))}>
             <SettingsIcon className="w-4 h-4" />
           </Btn>
           <button
@@ -2735,6 +2749,8 @@ export function App() {
 
       {screen === "settings" && (
         <SettingsScreen
+          key={settingsTab}
+          initialTab={settingsTab}
           settings={settings}
           update={update}
           serverUrl={serverUrl}

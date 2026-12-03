@@ -144,6 +144,7 @@ export function registerSiteRoutes(
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".png": "image/png",
+    ".webp": "image/webp",
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
     ".webmanifest": "application/manifest+json",
@@ -151,7 +152,7 @@ export function registerSiteRoutes(
   const webFile = (name: string, reply: FastifyReply) => {
     const type = WEB_TYPES[path.extname(name)];
     const file = path.join(webDir, name);
-    if (!type || !/^(assets\/)?[A-Za-z0-9_.-]+$/.test(name) || name.includes("..") || !fs.existsSync(file)) {
+    if (!type || !/^((assets|tuto)\/)?[A-Za-z0-9_.-]+$/.test(name) || name.includes("..") || !fs.existsSync(file)) {
       return reply.status(404).send({ error: "Introuvable." });
     }
     return reply

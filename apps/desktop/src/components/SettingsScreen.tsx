@@ -14,8 +14,9 @@ import { channel, isTestUrl } from "../bridge/channel";
 import { isDesktop } from "../bridge/native";
 import { BOARD_THEMES } from "./Board2D";
 import { Btn, Card, Field, INPUT, Toggle } from "./ui";
+import { TutorialGuides } from "./tutorial/TutorialGuides";
 
-const TABS = ["Échiquier", "Partie", "Son", "Coach IA", "Données"] as const;
+const TABS = ["Échiquier", "Partie", "Son", "Coach IA", "Données", "Tuto"] as const;
 
 export function SettingsScreen({
   settings,
@@ -24,7 +25,10 @@ export function SettingsScreen({
   byokApiKey,
   setByokApiKey,
   onGamesChanged,
+  initialTab,
 }: {
+  /** Opens on this tab (the help button opens the Tuto) */
+  initialTab?: string;
   settings: AppSettings;
   update: (patch: Partial<AppSettings>) => void;
   serverUrl: string;
@@ -32,7 +36,7 @@ export function SettingsScreen({
   setByokApiKey: (v: string) => void;
   onGamesChanged: (games: SavedGameRecord[]) => void;
 }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Échiquier");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(TABS.find((t) => t === initialTab) ?? "Échiquier");
   const [message, setMessage] = useState<string | null>(null);
   const [testUrl, setTestUrl] = useState(channel().url);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -52,7 +56,7 @@ export function SettingsScreen({
   );
 
   return (
-    <div className="max-w-3xl w-full mx-auto px-4 py-8 space-y-4">
+    <div className={`${tab === "Tuto" ? "max-w-5xl" : "max-w-3xl"} w-full mx-auto px-4 py-8 space-y-4`}>
       <div>
         <h1 className="text-2xl font-bold text-white">Paramètres</h1>
         <p className="text-sm text-zinc-400">Enregistrés automatiquement sur cet appareil.</p>
@@ -297,6 +301,7 @@ export function SettingsScreen({
             {message && <p className="text-sm text-amber-300">{message}</p>}
           </div>
         )}
+        {tab === "Tuto" && <TutorialGuides />}
       </Card>
     </div>
   );
