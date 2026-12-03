@@ -289,6 +289,8 @@ app.addHook("onResponse", async (request, reply) => {
   const ip = publicIp(request.ip);
   if (route === "/api/health") return void monitor.touch(id.client, { ...id, ip });
   monitor.touch(id.client, { ...id, ip });
+  // Browsers ask before each cross-site call with a custom header: not an action of the player
+  if (request.method === "OPTIONS") return;
   if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/") || route?.startsWith("/app")) return;
   monitor.record({
     kind: "http",
