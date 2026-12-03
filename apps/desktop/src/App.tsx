@@ -81,7 +81,7 @@ import { ModeIdeas, MyModes, newMode, presetMode, SaveMode, type CustomMode } fr
 import { resolveStartFen } from "./components/modePresets";
 import { DrillPanel, type DrillRow, type DrillStatus } from "./components/DrillPanel";
 import { EnginePanel } from "./components/EnginePanel";
-import { rememberTour, shouldOfferTour, Tour, TourOffer, tourDecided, type TourStep } from "./components/tutorial/Tour";
+import { rememberTour, shouldOfferTour, Tour, TourOffer, type TourStep } from "./components/tutorial/Tour";
 import { GameSummary, playedLevel } from "./components/GameSummary";
 import { cacheReview, cachedReview } from "./bridge/reviewCache";
 import { hasUnread, loadSeenVersion, markSeen, RELEASES, unreadReleases, WhatsNew } from "./components/WhatsNew";
@@ -2063,16 +2063,27 @@ export function App() {
   const [tour, setTour] = useState(false);
   const [tourOffer, setTourOffer] = useState(false);
   const tourOffered = useRef(false);
+  /** The arrival window is the welcome one (tour + account) for players without an account */
+  const [welcome, setWelcome] = useState(false);
+  /** Signed in from the welcome window: the tour is offered once back */
+  const tourAfterLogin = useRef(false);
   useEffect(() => {
-    // Once per launch, on the home screen, after "Quoi de neuf"
+    // Once per launch, on the home screen, after "Quoi de neuf"; it replaces the sign-in window
     if (tourOffered.current || tour || news || updateRequired || unread || screen !== "home" || !shouldOfferTour()) return;
     if (window.location.hash.startsWith("#auth=")) return;
-    tourOffered.current = true;
-    const t = setTimeout(() => setTourOffer(true), 900);
+    loginPromptShown.current = true;
+    // Marked as offered only once shown: a refresh of the account in between restarts the wait
+    const t = setTimeout(() => {
+      tourOffered.current = true;
+      setWelcome(!accountRef.current && shouldPromptLogin());
+      setTourOffer(true);
+    }, 900);
     return () => clearTimeout(t);
-  }, [tour, news, updateRequired, unread, screen]);
+  }, [tour, news, updateRequired, unread, screen, account]);
   const startTour = () => {
     setTourOffer(false);
+    // Never two windows in one launch: the tour itself ends on the account
+    loginPromptShown.current = true;
     setFriendsOpen(false);
     goTo("home");
     setTour(true);
@@ -2161,6 +2172,17 @@ export function App() {
         ? "Ton profil : pseudo, avatar, compte Chess.com et tes appareils."
         : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour jouer contre les bots, créer une salle et avoir des amis.",
       target: 'header button[title^="Mon profil"]',
+      ...(account
+        ? {}
+        : {
+            action: {
+              label: "Créer mon compte",
+              run: () => {
+                setTour(false);
+                setLoginPrompt(true);
+              },
+            },
+          }),
     },
     {
       title: "À toi de jouer !",
@@ -2173,8 +2195,8 @@ export function App() {
   useEffect(() => {
     if (loginPromptShown.current || account || news || updateRequired || screen !== "home") return;
     if (unread || window.location.hash.startsWith("#auth=") || !shouldPromptLogin()) return;
-    // The tour comes first: its last steps show where to sign in
-    if (tourOffer || tour || !tourDecided()) return;
+    // The arrival window (welcome or tour) replaces this one for the launch
+    if (tourOffer || tour) return;
     loginPromptShown.current = true;
     const t = setTimeout(() => setLoginPrompt(true), 800);
     return () => clearTimeout(t);
@@ -2357,6 +2379,15 @@ export function App() {
             rememberTour({ laterAt: Date.now() });
             setTourOffer(false);
           }}
+          onAccount={
+            welcome
+              ? () => {
+                  setTourOffer(false);
+                  tourAfterLogin.current = true;
+                  setLoginPrompt(true);
+                }
+              : undefined
+          }
           onNever={() => {
             rememberTour({ done: true });
             setTourOffer(false);
@@ -2387,6 +2418,12 @@ export function App() {
           onSignedIn={(a) => {
             setLoginPrompt(false);
             setAccount(a);
+            // Came from the welcome window: now the tour
+            if (tourAfterLogin.current && shouldOfferTour()) {
+              tourAfterLogin.current = false;
+              setWelcome(false);
+              setTourOffer(true);
+            }
           }}
         />
       )}

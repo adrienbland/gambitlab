@@ -14,6 +14,8 @@ export interface TourStep {
   waitFor?: () => boolean;
   /** Shown while waiting */
   waitText?: string;
+  /** An extra button in the bubble (e.g. "Créer mon compte"); it ends the tour */
+  action?: { label: string; run: () => void };
 }
 
 const TOUR_KEY = "gambitlab_tour_v1";
@@ -36,8 +38,45 @@ function findTarget(selector?: string): HTMLElement | null {
   return null;
 }
 
-/** "Faire le tour de l'app ?" on arrival. */
-export function TourOffer({ onStart, onLater, onNever }: { onStart: () => void; onLater: () => void; onNever: () => void }) {
+/**
+ * The one window on arrival. Signed out: welcome, with the tour and the account side by side.
+ * Signed in: only the tour.
+ */
+export function TourOffer({
+  onStart,
+  onLater,
+  onNever,
+  onAccount,
+}: {
+  onStart: () => void;
+  onLater: () => void;
+  onNever: () => void;
+  /** Signed out only: sign in first, the tour is offered once back */
+  onAccount?: () => void;
+}) {
+  if (onAccount) {
+    return (
+      <div className="fixed inset-0 z-[70] bg-black/60 grid place-items-center p-4" role="dialog" aria-label="Bienvenue">
+        <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-amber-500/40 shadow-2xl p-5 space-y-3">
+          <Compass className="w-8 h-8 text-amber-400" />
+          <h2 className="text-xl font-bold text-white">Bienvenue sur GambitLab</h2>
+          <p className="text-sm text-zinc-300">
+            Découvre l'app en deux minutes avec la visite guidée, ou crée ton compte gratuit (sans mot de passe) : il sert à jouer contre les bots, créer une salle et avoir des amis.
+          </p>
+          <div className="flex flex-col gap-2 pt-1">
+            <Btn kind="primary" onClick={onStart}>
+              Faire la visite (2 min)
+            </Btn>
+            <Btn onClick={onAccount}>Créer mon compte</Btn>
+            <Btn kind="ghost" onClick={onLater}>
+              Plus tard
+            </Btn>
+          </div>
+          <p className="text-[11px] text-zinc-500">La visite se relance à tout moment depuis le bouton « ? » en haut.</p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-[70] bg-black/60 grid place-items-center p-4" role="dialog" aria-label="Visite guidée">
       <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-amber-500/40 shadow-2xl p-5 space-y-3">
@@ -167,6 +206,11 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished
         <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
           <div className="h-full bg-amber-500 transition-all" style={{ width: `${((i + 1) / steps.length) * 100}%` }} />
         </div>
+        {step.action && (
+          <Btn kind="primary" className="w-full !py-2" onClick={step.action.run}>
+            {step.action.label}
+          </Btn>
+        )}
         <div className="flex items-center gap-2 pt-0.5">
           {i > 0 && (
             <Btn kind="ghost" className="!py-1.5 !px-2.5 !text-xs" onClick={() => setI(i - 1)}>
