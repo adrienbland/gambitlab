@@ -2,7 +2,7 @@
 // Runs the releases asked from the admin page. Lives outside the web container, as a user service:
 //   node scripts/release-runner.mjs            watch for requests
 //   node scripts/release-runner.mjs --status   print the state
-// Only four actions exist, and a version must match what this script already knows.
+// Only five fixed actions exist, and a version must match what this script already knows.
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -249,7 +249,13 @@ async function rollback(version) {
   log(`${version} est de retour en production`);
 }
 
-const ACTIONS = { build, test: toTest, prod: toProd, rollback };
+/** One click from the admin: build, then send the same version straight to the test server. */
+async function buildThenTest(version) {
+  await build(version);
+  await toTest(version);
+}
+
+const ACTIONS = { build, buildtest: buildThenTest, test: toTest, prod: toProd, rollback };
 
 function nextRequest() {
   fs.mkdirSync(REQUESTS, { recursive: true });

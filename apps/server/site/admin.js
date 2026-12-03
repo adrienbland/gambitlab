@@ -82,7 +82,7 @@ const action = (tr, label, run) => {
 };
 
 // -------------------------------------------------------------------- Releases
-const WHAT = { build: "Construction", test: "Mise en test", prod: "Passage en production", rollback: "Retour en arrière" };
+const WHAT = { build: "Construction", buildtest: "Construction et mise en test", test: "Mise en test", prod: "Passage en production", rollback: "Retour en arrière" };
 let rel = null;
 async function refreshReleases() {
   const { available, status } = await api("releases");
@@ -106,6 +106,7 @@ async function refreshReleases() {
   const head = status?.head?.version;
   const busy = !alive || status.job?.running;
   $("relBuild").disabled = busy || !head || !status.head.clean || Boolean(status.releases[head]);
+  $("relBuildTest").disabled = $("relBuild").disabled;
   $("relTest").disabled = busy || !head || !status.releases[head] || status.test === head;
   $("relProd").disabled =
     busy || !status.test || !status.releases[status.test] || (status.test === status.prod && status.published === status.test);
@@ -268,6 +269,7 @@ $("login").addEventListener("submit", async (e) => {
   }
 });
 $("relBuild").addEventListener("click", () => askRelease("build", rel.head.version));
+$("relBuildTest").addEventListener("click", () => askRelease("buildtest", rel.head.version));
 $("relTest").addEventListener("click", () => askRelease("test", rel.head.version));
 $("relProd").addEventListener("click", () => askRelease("prod", rel.test, "Tout le monde recevra cette version : le serveur, le site et la mise à jour de l'app."));
 $("relBack").addEventListener("click", () => askRelease("rollback", rel.previous, "Le serveur et le site reprennent la version d'avant. Les apps déjà mises à jour ne redescendent pas."));
