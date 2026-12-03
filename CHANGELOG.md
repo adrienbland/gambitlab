@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.4] - 2026-12-03
+
+### Corrigé
+- Un changement de pseudo est pris en compte tout de suite par le serveur, sans attendre une partie en ligne.
+
 ## [0.7.3] - 2026-12-03
 
 ### Amélioré
