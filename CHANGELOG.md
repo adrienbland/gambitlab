@@ -2,6 +2,12 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.1] - 2026-12-03
+
+### Amélioré
+- En quittant le canal de test, l'app propose de revenir à la version des autres joueurs, sans perdre tes parties.
+- Le site de test montre les versions en cours d'essai.
+
 ## [0.7.0] - 2026-12-03
 
 ### Nouveau

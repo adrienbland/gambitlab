@@ -50,3 +50,6 @@ services:
       - "${GAMBITLAB_TEST_BIND:-127.0.0.1}:4102:4100"
     volumes:
       - ../apps/server/data-test:/app/apps/server/data
+      # Its download page and updates are the versions being tested
+      - ../apps/server/data/updates/beta:/app/apps/server/data/updates:ro
+      - ../apps/server/data/admin.json:/app/apps/server/data/admin.json:ro
