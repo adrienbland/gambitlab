@@ -48,6 +48,7 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - Bilan de partie : chaque coup porte sa marque sur l'échiquier, comme sur Chess.com (★ meilleur coup, ✓ bon coup, ?! imprécision, ? erreur, ?? grosse erreur, !! coup brillant).
 
 ### Corrigé
+- Admin : plus de déconnexion à chaque passage en production.
 - Les pièces prises affichées à côté des joueurs tiennent compte de la position de départ (variantes, parties à avantage).
 - Site : le grand roque de la partie de Morphy envoyait le roi tout à gauche.
 - Version web : le logo en haut à gauche ramène au site gambitlab.fr.

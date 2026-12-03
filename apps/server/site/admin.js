@@ -270,7 +270,11 @@ const start = async () => {
   try {
     await refresh();
     clearInterval(timer);
-    timer = setInterval(() => refresh().catch(() => {}), 5000);
+    // During a release the server restarts for a few seconds: keep trying, the session survives it
+    timer = setInterval(
+      () => refresh().catch(() => ($("updated").textContent = "Le serveur ne répond pas (redémarrage en cours ?), nouvel essai dans 5 s..."),),
+      5000,
+    );
   } catch {
     // showLogin already ran on 401
   }
