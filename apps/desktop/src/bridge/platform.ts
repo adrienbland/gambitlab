@@ -1,3 +1,6 @@
+/** Multiplayer, Chess.com and coach server used by the installed app. */
+const PUBLIC_SERVER_URL = "https://gambitlab.duckdns.org";
+
 export type RuntimeEnvironment = "tauri_desktop" | "web_mirror";
 
 export function detectRuntime(): RuntimeEnvironment {
@@ -9,18 +12,21 @@ export function detectRuntime(): RuntimeEnvironment {
 
 /**
  * Automatically resolves the GambitLab Backend URL based on how the user opened the app
- * (Tailscale 100.64.0.10, LAN 192.168.1.10, custom domain, or localhost).
+ * (VPN, LAN, custom domain, or localhost).
  */
 export function resolveDefaultServerUrl(): string {
   const envUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
   if (typeof window !== "undefined") {
+    // Web version: served by the server itself
+    if (window.location.pathname.startsWith("/app")) return window.location.origin;
     const host = window.location.hostname;
     if (host && host !== "localhost" && host !== "127.0.0.1" && host !== "tauri.localhost") {
       const protocol = window.location.protocol === "https:" ? "https:" : "http:";
       return `${protocol}//${host}:4100`;
     }
   }
-  return envUrl ?? "http://127.0.0.1:4100";
+  if (envUrl) return envUrl;
+  return detectRuntime() === "tauri_desktop" ? PUBLIC_SERVER_URL : "http://127.0.0.1:4100";
 }
 
 export function resolveWsUrl(httpServerUrl: string): string {

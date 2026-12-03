@@ -1,41 +1,248 @@
 @import "chessground/assets/chessground.base.css";
 @import "chessground/assets/chessground.brown.css";
 @import "chessground/assets/chessground.cburnett.css";
+@import "./pieces-net.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Custom board themes on top of Chessground SVG base */
-.board-theme-emerald cg-board {
-  background-color: #35654d;
+@font-face {
+  font-family: Fraunces;
+  src: url("./assets/fraunces.woff2") format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: Manrope;
+  src: url("./assets/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+}
+
+/* ==========================================================================
+   Crisp Piece Rendering & Persistent Move-Destination Dots on Hover
+   ========================================================================== */
+
+.cg-wrap piece {
+  /* Crisp vector shadow for clean visual separation on light & dark squares */
+  filter: drop-shadow(0 2px 2.5px rgba(0, 0, 0, 0.42));
+}
+
+.cg-wrap piece.dragging {
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.55));
+  cursor: grabbing;
+}
+
+.cg-wrap piece.ghost {
+  opacity: 0.35;
+}
+
+/* Normal empty legal destination square: crisp center dot */
+.cg-wrap cg-board square.move-dest {
+  background: radial-gradient(
+    rgba(16, 185, 129, 0.58) 21%,
+    rgba(16, 185, 129, 0) 23%
+  ) !important;
+}
+
+/* KEEP the center dot clearly visible when dragging/hovering a piece over it! */
+.cg-wrap cg-board square.move-dest:hover {
+  background:
+    radial-gradient(rgba(16, 185, 129, 0.8) 54%, rgba(16, 185, 129, 0) 56%),
+    rgba(16, 185, 129, 0.16) !important;
+}
+
+/* Legal capture destination square: crisp corner ring + persistent center dot on hover */
+.cg-wrap cg-board square.oc.move-dest {
+  background: radial-gradient(
+    transparent 0%,
+    transparent 76%,
+    rgba(245, 158, 11, 0.65) 78%
+  ) !important;
+}
+
+.cg-wrap cg-board square.oc.move-dest:hover {
+  background:
+    radial-gradient(rgba(245, 158, 11, 0.6) 54%, rgba(245, 158, 11, 0) 56%),
+    radial-gradient(transparent 0%, transparent 74%, rgba(245, 158, 11, 0.9) 76%),
+    rgba(245, 158, 11, 0.18) !important;
+}
+
+/* Board themes: a8 (top-left of each 2x2 tile) is light, so a1 is dark */
+.board-themed cg-board {
+  background-color: var(--sq-dark);
   background-image: conic-gradient(
-    #e6eed6 90deg,
-    #4b8364 90deg 180deg,
-    #e6eed6 180deg 270deg,
-    #4b8364 270deg
+    var(--sq-dark) 90deg,
+    var(--sq-light) 90deg 180deg,
+    var(--sq-dark) 180deg 270deg,
+    var(--sq-light) 270deg
   );
   background-size: 25% 25%;
 }
 
-.board-theme-slate cg-board {
-  background-color: #334155;
-  background-image: conic-gradient(
-    #cbd5e1 90deg,
-    #475569 90deg 180deg,
-    #cbd5e1 180deg 270deg,
-    #475569 270deg
-  );
-  background-size: 25% 25%;
+/* Board fits the window so a game never needs scrolling */
+:root {
+  --board: clamp(280px, min(92vw - 48px, 100dvh - 290px), 720px);
+}
+/* Whole squares (multiple of 8) keep pieces pixel-aligned */
+@supports (width: round(down, 10px, 8px)) {
+  :root {
+    --board: round(down, clamp(280px, min(92vw - 48px, 100dvh - 290px), 720px), 8px);
+  }
+}
+.board-themed coords {
+  opacity: 1;
+}
+.board-themed coords coord {
+  color: #fff !important;
+  font-weight: 600;
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+}
+.board-size {
+  width: var(--board);
+  height: var(--board);
+}
+.board-h {
+  height: var(--board);
+}
+.board-col {
+  width: calc(var(--board) + 42px);
+  max-width: 100%;
 }
 
-.board-theme-obsidian cg-board {
-  background-color: #27272a;
-  background-image: conic-gradient(
-    #d4d4d8 90deg,
-    #3f3f46 90deg 180deg,
-    #d4d4d8 180deg 270deg,
-    #3f3f46 270deg
-  );
-  background-size: 25% 25%;
+/* Native <select> is unstyled white in WebKitGTK (Linux desktop app) */
+:root {
+  color-scheme: dark;
+}
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1.1rem;
+}
+
+/* App shell: only one area scrolls, without bounce, so the end is always the end */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(60rem 36rem at 90% -10%, rgba(180, 110, 20, 0.28), transparent 70%),
+    radial-gradient(50rem 36rem at -10% 110%, rgba(40, 80, 160, 0.22), transparent 70%),
+    #0b0b0e;
+  font-family: Manrope, system-ui, sans-serif;
+}
+.font-display {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+.app-shell {
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.app-header {
+  min-height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+.app-scroll {
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+}
+.home-hero {
+  background:
+    linear-gradient(100deg, rgba(11, 11, 14, 0.92) 30%, rgba(11, 11, 14, 0.35)),
+    conic-gradient(#8a6a48 90deg, #d9c9a3 0 180deg, #8a6a48 0 270deg, #d9c9a3 0) 100% 0 / 7rem 7rem;
+}
+.mini-board piece {
+  filter: none;
+  will-change: auto;
+}
+
+.pieces-net .cg-wrap piece {
+  filter: none;
+}
+
+/* ------------------------------------------------------------------ Phones */
+.phone-nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.is-phone {
+  /* Edge to edge, whole squares, still fitting one screen with both players and the actions */
+  --board: min(100vw, 100dvh - 17rem);
+}
+.is-phone .app-scroll {
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+}
+.is-phone .board-main {
+  padding: 0.25rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+  gap: 0.5rem;
+}
+.is-phone .board-main > div:first-child {
+  gap: 0.25rem;
+  width: 100%;
+}
+.is-phone .board-row {
+  flex-direction: column;
+  gap: 0;
+}
+.is-phone .board-size,
+.is-phone .board-size cg-container {
+  border-radius: 0;
+}
+.is-phone .board-col {
+  width: 100%;
+  padding: 0 0.5rem;
+}
+.is-phone .board-main aside {
+  padding: 0 0.6rem;
+}
+/* The finger hides the piece: show it bigger and above while dragging */
+@media (pointer: coarse) {
+  .cg-wrap piece {
+    filter: none;
+    will-change: auto;
+  }
+  .cg-wrap piece.dragging {
+    width: 22%;
+    height: 22%;
+    margin: -14% 0 0 -4.75%;
+  }
+}
+.is-phone .review-nav {
+  position: sticky;
+  bottom: 0.4rem;
+  z-index: 10;
+  background: #0b0b0ee6;
+  border-radius: 1rem;
+  padding: 0.35rem;
+}
+.game-over {
+  animation: game-over 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes game-over {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-over {
+    animation: none;
+  }
 }

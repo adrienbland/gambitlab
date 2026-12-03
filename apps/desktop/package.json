@@ -1,6 +1,7 @@
 {
   "name": "@gambitlab/desktop",
-  "version": "0.1.0",
+  "version": "0.7.0",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,7 +18,9 @@
     "@gambitlab/protocol": "workspace:*",
     "@tauri-apps/api": "^2.2.0",
     "chessground": "^9.1.1",
+    "jsqr": "^1",
     "lucide-react": "^0.468.0",
+    "qrcode-generator": "^2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

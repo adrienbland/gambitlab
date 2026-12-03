@@ -1,64 +1,52 @@
+name: gambitlab
+
+x-server: &server
+  restart: unless-stopped
+  user: "1000:1000"
+  env_file:
+    - ../.env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+
+x-env: &env
+  SERVER_HOST: 0.0.0.0
+  SERVER_PORT: 4100
+  OLLAMA_BASE_URL: http://host.docker.internal:11434
+
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: gambitlab_postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-gambitlab}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-gambitlab}
-    volumes:
-      - gambitlab_pgdata:/var/lib/postgresql/data
-    networks:
-      - gambitlab_internal
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gambitlab}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    container_name: gambitlab_redis
-    restart: unless-stopped
-    volumes:
-      - gambitlab_redisdata:/data
-    networks:
-      - gambitlab_internal
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   server:
+    <<: *server
+    image: gambitlab-server:${GAMBITLAB_VERSION:-latest}
     build:
       context: ..
       dockerfile: docker/Dockerfile.server
     container_name: gambitlab_server
-    restart: unless-stopped
-    env_file:
-      - ../.env
     environment:
-      SERVER_HOST: 0.0.0.0
-      SERVER_PORT: 4100
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      <<: *env
     ports:
       - "4100:4100"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - gambitlab_internal
+    volumes:
+      - ../apps/server/data:/app/apps/server/data
+      # What players download and the release state can only be changed from outside the container
+      - ../apps/server/data/updates:/app/apps/server/data/updates:ro
+      - ../apps/server/data/control/status:/app/apps/server/data/control/status:ro
 
-volumes:
-  gambitlab_pgdata:
-  gambitlab_redisdata:
-
-networks:
-  gambitlab_internal:
-    driver: bridge
+  # Test environment, reachable only on GAMBITLAB_TEST_BIND (Tailscale address, in .env)
+  test:
+    <<: *server
+    image: gambitlab-server:${GAMBITLAB_TEST_VERSION:-latest}
+    profiles: ["test"]
+    container_name: gambitlab_test_env
+    environment:
+      <<: *env
+      SITE_ENV: test
+      TRUST_PROXY: "0"
+    ports:
+      - "${GAMBITLAB_TEST_BIND:-127.0.0.1}:4102:4100"
+    volumes:
+      - ../apps/server/data-test:/app/apps/server/data

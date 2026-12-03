@@ -16,9 +16,9 @@ jobs:
       matrix:
         include:
           - platform: windows-latest
-            args: "--target x86_64-pc-windows-msvc"
+            target: x86_64-pc-windows-msvc
           - platform: ubuntu-22.04
-            args: "--target x86_64-unknown-linux-gnu"
+            target: x86_64-unknown-linux-gnu
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -28,7 +28,7 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libxdo-dev patchelf
 
       - uses: pnpm/action-setup@v4
         with:
@@ -40,50 +40,58 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: "./apps/desktop/src-tauri -> target"
 
-      - name: Install workspace dependencies & build shared packages
+      - name: Install dependencies & build shared packages
         run: |
           pnpm install --frozen-lockfile
           pnpm build:packages
 
-      - name: Download Stockfish sidecar for target platform
+      - name: Download Stockfish (universal build, runs on any x86-64 CPU)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bin=apps/desktop/src-tauri/binaries
+          mkdir -p "$bin" sf
+          if [ "$RUNNER_OS" = Windows ]; then
+            gh release download -R official-stockfish/Stockfish -p stockfish-windows-x86-64-universal.zip -O sf.zip
+            unzip -q sf.zip -d sf
+            cp "$(find sf -type f -name 'stockfish*.exe' | head -n 1)" "$bin/stockfish-${{ matrix.target }}.exe"
+          else
+            gh release download -R official-stockfish/Stockfish -p stockfish-linux-x86-64-universal.tar.gz -O sf.tar.gz
+            tar -xzf sf.tar.gz -C sf
+            cp "$(find sf -type f -executable -name 'stockfish*' | head -n 1)" "$bin/stockfish-${{ matrix.target }}"
+            chmod +x "$bin/stockfish-${{ matrix.target }}"
+          fi
+          rm -rf sf sf.zip sf.tar.gz
+
+      - name: Read release notes from CHANGELOG.md
+        id: notes
         shell: bash
         run: |
-          mkdir -p apps/desktop/src-tauri/binaries
-          if [ "${{ matrix.platform }}" = "windows-latest" ]; then
-            SF_URL=$(gh api repos/official-stockfish/Stockfish/releases/latest --jq '.assets[] | select(.name | test("windows-x86-64.*\\.zip$")) | .browser_download_url' | head -n 1)
-            curl -L -sS "$SF_URL" -o sf.zip
-            unzip -q sf.zip -d sf_out
-            SF_EXE=$(find sf_out -type f -name "stockfish*.exe" | head -n 1)
-            cp "$SF_EXE" apps/desktop/src-tauri/binaries/stockfish-x86_64-pc-windows-msvc.exe
-            rm -rf sf.zip sf_out
-          else
-            SF_URL=$(gh api repos/official-stockfish/Stockfish/releases/latest --jq '.assets[] | select(.name == "stockfish-linux-x86-64-universal.tar.gz") | .browser_download_url')
-            curl -L -sS "$SF_URL" -o sf.tar.gz
-            tar -xzf sf.tar.gz
-            SF_BIN=$(find stockfish -type f -executable -name "stockfish*" | head -n 1)
-            cp "$SF_BIN" apps/desktop/src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu
-            chmod +x apps/desktop/src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu
-            rm -rf sf.tar.gz stockfish
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          {
+            echo "body<<NOTES_EOF"
+            awk -v v="## [$version]" 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md
+            echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Build Tauri Desktop Installers
-        uses: tauri-apps/tauri-action@v0
+      # Installers are signed on the server by scripts/publish-release.mjs: no key on GitHub
+      - uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           projectPath: apps/desktop
           tagName: v__VERSION__
           releaseName: "GambitLab v__VERSION__"
-          releaseBody: "Installateurs officiels Windows (.msi / .exe) et Linux (.AppImage / .deb) avec mise à jour automatique."
-          releaseDraft: true
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseDraft: false
           prerelease: false
-          args: ${{ matrix.args }}
+          args: --target ${{ matrix.target }}

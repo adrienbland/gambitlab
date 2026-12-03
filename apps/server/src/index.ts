@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
@@ -7,27 +8,45 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import type { WebSocket } from "ws";
 import {
-  cpToWinPercent,
-  detectOpening,
+  analyzePosition,
+  chooseBotMove,
+  describeMove,
   GameTree,
-  pickStyleBookSan,
-  selectStyledMove,
+  runFullGameReview,
+  type AnalyzeFn,
 } from "@gambitlab/chess-core";
 import { buildCoachPrompts } from "@gambitlab/ai-coach";
 import {
   AICoachExplainRequestSchema,
+  BatchScanRequestSchema,
   BotMoveRequestSchema,
   ClientWsEventSchema,
   EngineAnalyzeRequestSchema,
+  GameReviewRequestSchema,
   type AICoachExplainResponse,
+  type BatchScanResponse,
   type BotMoveResponse,
+  type ChessComProfileResponse,
   type EngineAnalyzeResponse,
   type GameOverReason,
+  type GameReviewResponse,
+  type PlayerProfile,
   type RoomStatePayload,
   type ServerHealthStatus,
   type ServerWsEvent,
 } from "@gambitlab/protocol";
+import { registerAdminRoutes } from "./admin.js";
+import { BlockList, publicIp } from "./blocks.js";
+import { Messages } from "./messages.js";
+import { Monitor, readClient } from "./monitor.js";
+import { registerSiteRoutes } from "./site.js";
+import { Releases } from "./releases.js";
+import { registerSyncRoutes } from "./sync.js";
 import { resolveDefaultStockfishPath, StockfishPool } from "./stockfish.js";
+import {
+  fetchChessComProfileAndGames,
+  runBatchDiagnosticScan,
+} from "./review-scanner.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
@@ -36,12 +55,13 @@ dotenv.config({ path: path.resolve(REPO_ROOT, ".env") });
 const HOST = process.env.SERVER_HOST ?? "0.0.0.0";
 const PORT = Number(process.env.SERVER_PORT ?? 4100);
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434").replace(/\/$/, "");
-const OLLAMA_MODEL = process.env.OLLAMA_DEFAULT_MODEL ?? "qwen2.5:7b";
+const OLLAMA_MODEL = process.env.OLLAMA_DEFAULT_MODEL ?? "qwen3.5:9b";
 const AI_RATE_LIMIT = Number(process.env.AI_RATE_LIMIT_PER_MIN ?? 30);
 
 const stockfish = new StockfishPool(
   process.env.STOCKFISH_BIN_PATH ?? resolveDefaultStockfishPath(REPO_ROOT),
 );
+const analyze: AnalyzeFn = (fen, depth, multipv) => stockfish.analyze(fen, depth, multipv);
 
 interface RoomClient {
   socket: WebSocket;
@@ -50,24 +70,71 @@ interface RoomClient {
 
 interface LiveRoom {
   code: string;
+  gameId: string;
+  startFen?: string;
   tree: GameTree;
   movesUci: string[];
   movesSan: string[];
   whiteSessionId: string | null;
   blackSessionId: string | null;
   players: { white: string | null; black: string | null };
+  profiles: { white: PlayerProfile | null; black: PlayerProfile | null };
   initialSeconds: number;
   incrementSeconds: number;
   whiteMs: number;
   blackMs: number;
   lastTickAt: number | null;
+  rematchVotes: { white: boolean; black: boolean };
   clients: Map<WebSocket, RoomClient>;
   status: "waiting" | "active" | "finished";
   winner: "white" | "black" | "draw" | null;
   reason: GameOverReason | null;
+  /** Who opened the room, for the activity journal */
+  creator?: { client?: string; name?: string; version?: string };
+  /** Last game whose end was journaled */
+  journaledGameId?: string;
+  /** When the last client left; the room is dropped after EMPTY_ROOM_TTL_MS */
+  emptySince: number | null;
 }
 
 const rooms = new Map<string, LiveRoom>();
+const ROOMS_FILE = path.join(REPO_ROOT, "apps/server/data/rooms.json");
+const MAX_ROOMS = 500;
+const EMPTY_ROOM_TTL_MS = 30 * 60_000;
+
+function saveRooms(): void {
+  try {
+    fs.mkdirSync(path.dirname(ROOMS_FILE), { recursive: true });
+    const plain = [...rooms.values()].map(({ tree: _t, clients: _c, ...rest }) => rest);
+    fs.writeFileSync(`${ROOMS_FILE}.tmp`, JSON.stringify(plain));
+    fs.renameSync(`${ROOMS_FILE}.tmp`, ROOMS_FILE);
+  } catch (err) {
+    app.log.error(err, "rooms save failed");
+  }
+}
+
+function restoreRooms(): void {
+  if (!fs.existsSync(ROOMS_FILE)) return;
+  try {
+    const now = Date.now();
+    for (const r of JSON.parse(fs.readFileSync(ROOMS_FILE, "utf8")) as Array<
+      Omit<LiveRoom, "tree" | "clients">
+    >) {
+      const tree = new GameTree(r.startFen);
+      for (const uci of r.movesUci) tree.playUci(uci);
+      // Downtime is not charged to the player on the move
+      rooms.set(r.code, {
+        ...r,
+        tree,
+        clients: new Map(),
+        emptySince: now,
+        lastTickAt: r.lastTickAt === null ? null : now,
+      });
+    }
+  } catch (err) {
+    app.log.error(err, "rooms restore failed");
+  }
+}
 
 function generateRoomCode(): string {
   const digits = Math.floor(1000 + Math.random() * 9000);
@@ -75,8 +142,7 @@ function generateRoomCode(): string {
 }
 
 function updateRoomClocks(room: LiveRoom): void {
-  if (room.status !== "active" || room.lastTickAt === null) return;
-  // Clocks start running once at least 1 move has been played
+  if (room.status !== "active" || room.lastTickAt === null || room.initialSeconds === 0) return;
   if (room.movesUci.length === 0) {
     room.lastTickAt = Date.now();
     return;
@@ -107,6 +173,13 @@ function updateRoomClocks(room: LiveRoom): void {
 
 function broadcastRoom(room: LiveRoom): void {
   updateRoomClocks(room);
+  if (room.status === "finished" && room.journaledGameId !== room.gameId) {
+    room.journaledGameId = room.gameId;
+    monitor.record({
+      kind: "game_end",
+      detail: `${room.code} ${room.players.white ?? "?"} - ${room.players.black ?? "?"} : ${room.winner ?? "?"} (${room.reason ?? "?"})`,
+    });
+  }
   const turn = room.tree.getStatus().turn;
   const activeColor =
     room.status === "active" && room.movesUci.length > 0 ? turn : null;
@@ -123,10 +196,13 @@ function broadcastRoom(room: LiveRoom): void {
     const payload: RoomStatePayload = {
       type: "room_state",
       roomCode: room.code,
+      gameId: room.gameId,
+      startFen: room.startFen,
       fen: room.tree.current.fen,
       movesUci: room.movesUci,
       movesSan: room.movesSan,
       players: room.players,
+      profiles: room.profiles,
       yourColor,
       clocks: {
         whiteMs: room.whiteMs,
@@ -136,17 +212,23 @@ function broadcastRoom(room: LiveRoom): void {
         activeColor,
         serverNow: Date.now(),
       },
+      rematchVotes: room.rematchVotes,
       status: room.status,
       winner: room.winner,
       reason: room.reason,
     };
     socket.send(JSON.stringify(payload));
   }
+  saveRooms();
 }
 
-// Tick active room clocks every second to detect timeouts promptly
 setInterval(() => {
   for (const room of rooms.values()) {
+    if (room.emptySince !== null && Date.now() - room.emptySince > EMPTY_ROOM_TTL_MS) {
+      rooms.delete(room.code);
+      saveRooms();
+      continue;
+    }
     if (room.status === "active" && room.movesUci.length > 0) {
       const before = room.status;
       updateRoomClocks(room);
@@ -169,18 +251,119 @@ async function checkOllamaStatus(): Promise<boolean> {
   }
 }
 
-const app = Fastify({ logger: true });
+// With TRUST_PROXY=1, only the last forwarded address counts (the one our own proxy appends).
+// Off by default: today sslh hides the real address and
+// Nginx Proxy Manager accepts a forged X-Real-IP, so any visitor could impersonate another IP.
+const app = Fastify({
+  logger: true,
+  trustProxy: process.env.TRUST_PROXY === "1" ? (_addr: string, hop: number) => hop === 0 : false,
+});
 
 await app.register(cors, { origin: true });
-await app.register(rateLimit, { global: false });
-await app.register(websocket);
+// sslh hides client IPs, so all public players share these limits
+await app.register(rateLimit, { max: 3000, timeWindow: "1 minute" });
+const SITE_ENV = process.env.SITE_ENV === "test" ? "test" : "production";
+const DATA_DIR = path.join(REPO_ROOT, "apps/server/data");
+const SITE_DIR = path.join(REPO_ROOT, "apps/server/site");
+const monitor = new Monitor(path.join(DATA_DIR, "monitor"));
+const blocks = new BlockList(path.join(DATA_DIR, "blocks.json"));
+const messages = new Messages(path.join(DATA_DIR, "messages.json"));
+/** Open game sockets, so a block takes effect immediately */
+const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
+
+const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
+app.addHook("onRequest", async (request, reply) => {
+  // The site stays readable (legal pages, contact); the game services do not
+  const url = request.url;
+  if (!url.startsWith("/api/") && !url.startsWith("/ws") && !url.startsWith("/updates/")) return;
+  if (url.startsWith("/api/contact")) return;
+  if (blocks.find(readClient(request.headers).client, publicIp(request.ip))) {
+    return reply.status(403).send({ error: BLOCKED_TEXT });
+  }
+});
+
+app.addHook("onResponse", async (request, reply) => {
+  const route = request.routeOptions.url;
+  const id = readClient(request.headers);
+  // Presence only: polled every 8 s by every open app
+  const ip = publicIp(request.ip);
+  if (route === "/api/health") return void monitor.touch(id.client, { ...id, ip });
+  monitor.touch(id.client, { ...id, ip });
+  if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/") || route?.startsWith("/app")) return;
+  monitor.record({
+    kind: "http",
+    ...id,
+    method: request.method,
+    // Unknown paths are what scanners probe: keep the path, never the query string
+    route: route ?? `(inconnu) ${request.url.split("?")[0]!.slice(0, 100)}`,
+    status: reply.statusCode,
+    ms: Math.round(reply.elapsedTime),
+  });
+});
+app.addHook("onSend", async (_request, reply, payload) => {
+  reply
+    .header("X-Content-Type-Options", "nosniff")
+    .header("X-Frame-Options", "DENY")
+    .header("Referrer-Policy", "no-referrer");
+  if (!reply.hasHeader("Content-Security-Policy")) {
+    reply.header(
+      "Content-Security-Policy",
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    );
+  }
+  return payload;
+});
+
+registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
+registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
+registerAdminRoutes(app, {
+  accountFile: path.join(DATA_DIR, "admin.json"),
+  siteDir: SITE_DIR,
+  monitor,
+  rooms: () =>
+    [...rooms.values()].map((r) => ({
+      code: r.code,
+      status: r.status,
+      white: r.players.white,
+      black: r.players.black,
+      moves: r.movesSan.length,
+      connected: r.clients.size,
+      reason: r.reason,
+    })),
+  engineOk: () => stockfish.isBinaryPresent(),
+  aiOk: checkOllamaStatus,
+  blocks,
+  messages,
+  releases: SITE_ENV === "test" ? null : new Releases(path.join(DATA_DIR, "control")),
+  onBlocked: (block) => {
+    for (const c of connections) {
+      if (c.client === block.client || (c.ip && block.ips.includes(c.ip))) c.socket.terminate();
+    }
+  },
+});
+
+app.post(
+  "/api/contact",
+  { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
+  async (request, reply) => {
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const text = typeof body.text === "string" ? body.text.trim().slice(0, 3000) : "";
+    const from = typeof body.reply === "string" ? body.reply.trim().slice(0, 120) : "";
+    // Hidden field only robots fill: pretend it worked
+    if (typeof body.website === "string" && body.website) return { ok: true };
+    if (text.length < 10) return reply.status(400).send({ error: "Message trop court." });
+    if (!messages.add(from, text)) return reply.status(503).send({ error: "Boîte pleine, réessaie plus tard." });
+    return { ok: true };
+  },
+);
+await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
 
 app.get("/api/health", async (): Promise<ServerHealthStatus> => {
   const ollamaAvailable = await checkOllamaStatus();
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: "0.2.0",
+    version: "0.7.0",
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     ollamaAvailable,
@@ -203,22 +386,49 @@ app.post("/api/engine/analyze", async (request, reply): Promise<EngineAnalyzeRes
     });
   }
 
-  const { fen, depth, multipv, movesSan } = parsed.data;
-  const opening = movesSan ? detectOpening(movesSan) : null;
-  const result = await stockfish.analyze(fen, depth, multipv);
-  const top = result.lines[0];
-  const evalCpWhite = top?.evalCpWhite ?? 0;
-  const mateWhite = top?.mateWhite ?? null;
+  return analyzePosition(analyze, parsed.data);
+});
 
-  return {
-    fen,
-    turn: result.turn,
-    evalCpWhite,
-    mateWhite,
-    winPercentWhite: cpToWinPercent(evalCpWhite),
-    opening,
-    lines: result.lines,
-  };
+app.post("/api/engine/game-review", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request, reply): Promise<GameReviewResponse | { error: string }> => {
+  const parsed = GameReviewRequestSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return reply.status(400).send({ error: "PGN invalide ou vide." });
+  }
+  return runFullGameReview(analyze, parsed.data.pgn);
+});
+
+app.get<{ Params: { username: string }; Querystring: { limit?: string } }>(
+  "/api/chesscom/profile/:username",
+  async (request, reply): Promise<ChessComProfileResponse | { error: string }> => {
+    try {
+      const limit = Math.min(50, Math.max(5, Number(request.query.limit ?? 20)));
+      return await fetchChessComProfileAndGames(request.params.username, limit);
+    } catch (err) {
+      return reply
+        .status(404)
+        .send({ error: err instanceof Error ? err.message : "Profil Chess.com introuvable." });
+    }
+  },
+);
+
+app.post("/api/chesscom/scan", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply): Promise<BatchScanResponse | { error: string }> => {
+  const parsed = BatchScanRequestSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return reply.status(400).send({ error: "Paramètres du scanner invalides." });
+  }
+  try {
+    return await runBatchDiagnosticScan({
+      stockfish,
+      ollamaUrl: OLLAMA_BASE_URL,
+      ollamaModel: OLLAMA_MODEL,
+      username: parsed.data.username,
+      maxGames: parsed.data.maxGames,
+    });
+  } catch (err) {
+    return reply
+      .status(400)
+      .send({ error: err instanceof Error ? err.message : "Échec du scan Chess.com." });
+  }
 });
 
 app.post("/api/engine/bot-move", async (request, reply): Promise<BotMoveResponse> => {
@@ -245,52 +455,7 @@ app.post("/api/engine/bot-move", async (request, reply): Promise<BotMoveResponse
     });
   }
 
-  // 1. Check Playstyle Opening Book for early opening variety
-  const bookSan = pickStyleBookSan(movesSan, bot.playstyle);
-  if (bookSan) {
-    const testNode = tree.playSan(bookSan);
-    if (testNode && testNode.uci && testNode.san) {
-      const quick = await stockfish.analyze(testNode.fen, 8, 1);
-      return {
-        uci: testNode.uci,
-        san: testNode.san,
-        evalCpWhite: quick.lines[0]?.evalCpWhite ?? 0,
-        source: "opening_book",
-        flavorLine: `Répertoire ${bot.playstyle} : ${testNode.san} !`,
-      };
-    }
-  }
-
-  // 2. Calibrate search depth by Elo & run MultiPV=6 for Playstyle scoring
-  const searchDepth = bot.elo < 1000 ? 6 : bot.elo < 1700 ? 9 : bot.elo < 2300 ? 12 : 15;
-  const analysis = await stockfish.analyze(fen, searchDepth, 6);
-  const sign = analysis.turn === "white" ? 1 : -1;
-
-  const candidates = analysis.lines.map((l) => ({
-    uci: l.bestUci,
-    evalCpMover: l.evalCpWhite * sign,
-  }));
-
-  const styled = selectStyledMove(fen, candidates, bot);
-  if (!styled) {
-    const fallback = analysis.lines[0]!;
-    return {
-      uci: fallback.bestUci,
-      san: fallback.bestSan,
-      evalCpWhite: fallback.evalCpWhite,
-      source: "style_engine",
-      flavorLine: "À toi de jouer !",
-    };
-  }
-
-  const matchingLine = analysis.lines.find((l) => l.bestUci === styled.uci) ?? analysis.lines[0];
-  return {
-    uci: styled.uci,
-    san: styled.san,
-    evalCpWhite: matchingLine?.evalCpWhite ?? 0,
-    source: "style_engine",
-    flavorLine: styled.flavorLine,
-  };
+  return chooseBotMove(analyze, { fen, movesSan, bot });
 });
 
 app.post(
@@ -313,19 +478,19 @@ app.post(
       });
     }
 
-    // Automatically enrich with Stockfish if client didn't attach bestMoveSan yet
     const enriched = { ...parsed.data };
-    if (!enriched.bestMoveSan && stockfish.isBinaryPresent()) {
+    if (!enriched.bestMoveSan && !enriched.facts && stockfish.isBinaryPresent()) {
       try {
         const sf = await stockfish.analyze(enriched.fen, 12, 1);
         const top = sf.lines[0];
         if (top) {
           enriched.bestMoveSan = top.bestSan;
+          enriched.bestMoveText = describeMove(enriched.fen, top.bestUci);
           enriched.pvSan = top.pvSan;
           enriched.evalCp = top.evalCpWhite;
         }
       } catch {
-        // continue with provided data
+        // continue
       }
     }
 
@@ -337,6 +502,8 @@ app.post(
         body: JSON.stringify({
           model: OLLAMA_MODEL,
           stream: false,
+          think: false,
+          options: { temperature: 0.2, num_ctx: 4096 },
           messages: [
             { role: "system", content: system },
             { role: "user", content: user },
@@ -366,8 +533,16 @@ app.post(
   },
 );
 
-app.get("/ws", { websocket: true }, (socket) => {
+app.get("/ws", { websocket: true }, (socket, request) => {
+  const connection: { socket: WebSocket; ip?: string; client?: string } = {
+    socket,
+    ip: publicIp(request.ip),
+  };
+  connections.add(connection);
+  // Who this socket is, for the activity journal (set on create/join)
+  let who: { client?: string; name?: string; version?: string } = {};
   const send = (evt: ServerWsEvent) => {
+    if (evt.type === "error") monitor.record({ kind: "rejected", ...who, detail: evt.message.slice(0, 120) });
     if (socket.readyState === 1) {
       socket.send(JSON.stringify(evt));
     }
@@ -388,7 +563,29 @@ app.get("/ws", { websocket: true }, (socket) => {
         return;
       }
 
+      if (evt.type === "create_room" || evt.type === "join_room") {
+        who = { client: evt.clientId, name: evt.playerName, version: evt.appVersion };
+        connection.client = evt.clientId;
+        monitor.touch(evt.clientId, { ...who, ip: connection.ip });
+        if (blocks.find(evt.clientId, connection.ip)) {
+          send({ type: "error", message: BLOCKED_TEXT });
+          socket.close(4403, "blocked");
+          return;
+        }
+      }
       if (evt.type === "create_room") {
+        if (rooms.size >= MAX_ROOMS) {
+          send({ type: "error", message: "Trop de salles ouvertes, réessaie plus tard." });
+          return;
+        }
+        let startTree: GameTree;
+        try {
+          startTree = new GameTree(evt.startFen || undefined);
+          if (startTree.getStatus().isGameOver) throw new Error("game over");
+        } catch {
+          send({ type: "error", message: "Position de départ invalide." });
+          return;
+        }
         let code = generateRoomCode();
         while (rooms.has(code)) code = generateRoomCode();
 
@@ -402,7 +599,9 @@ app.get("/ws", { websocket: true }, (socket) => {
         const initMs = evt.initialSeconds * 1000;
         const room: LiveRoom = {
           code,
-          tree: new GameTree(),
+          gameId: `${code}-${Date.now()}`,
+          startFen: evt.startFen || undefined,
+          tree: startTree,
           movesUci: [],
           movesSan: [],
           whiteSessionId: creatorIsWhite ? evt.sessionId : null,
@@ -411,17 +610,25 @@ app.get("/ws", { websocket: true }, (socket) => {
             white: creatorIsWhite ? evt.playerName : null,
             black: creatorIsWhite ? null : evt.playerName,
           },
+          profiles: {
+            white: creatorIsWhite ? (evt.profile ?? null) : null,
+            black: creatorIsWhite ? null : (evt.profile ?? null),
+          },
           initialSeconds: evt.initialSeconds,
           incrementSeconds: evt.incrementSeconds,
           whiteMs: initMs,
           blackMs: initMs,
           lastTickAt: null,
+          rematchVotes: { white: false, black: false },
           clients: new Map([[socket, { socket, sessionId: evt.sessionId }]]),
           status: "waiting",
           winner: null,
           reason: null,
+          emptySince: null,
+          creator: who,
         };
         rooms.set(code, room);
+        monitor.record({ kind: "room_create", ...who, detail: code });
         broadcastRoom(room);
         return;
       }
@@ -434,8 +641,8 @@ app.get("/ws", { websocket: true }, (socket) => {
           return;
         }
         room.clients.set(socket, { socket, sessionId: evt.sessionId });
+        room.emptySince = null;
 
-        // Reconnect existing seat or fill empty seat using unique sessionId
         if (room.whiteSessionId === evt.sessionId) {
           room.players.white = evt.playerName;
         } else if (room.blackSessionId === evt.sessionId) {
@@ -447,11 +654,16 @@ app.get("/ws", { websocket: true }, (socket) => {
           room.blackSessionId = evt.sessionId;
           room.players.black = evt.playerName;
         }
+        if (room.whiteSessionId === evt.sessionId) room.profiles.white = evt.profile ?? null;
+        else if (room.blackSessionId === evt.sessionId) room.profiles.black = evt.profile ?? null;
 
         if (room.whiteSessionId && room.blackSessionId && room.status === "waiting") {
           room.status = "active";
           room.lastTickAt = Date.now();
+          monitor.record({ kind: "game_start", ...who, detail: code });
+          if (room.creator) monitor.record({ kind: "game_start", ...room.creator, detail: code });
         }
+        monitor.record({ kind: "room_join", ...who, detail: code });
         broadcastRoom(room);
         return;
       }
@@ -459,14 +671,7 @@ app.get("/ws", { websocket: true }, (socket) => {
       if (evt.type === "make_move") {
         const code = evt.roomCode.toUpperCase();
         const room = rooms.get(code);
-        if (!room) {
-          send({ type: "error", message: `Salle ${code} introuvable.` });
-          return;
-        }
-        if (room.status !== "active") {
-          send({ type: "error", message: "En attente du second joueur pour démarrer la partie." });
-          return;
-        }
+        if (!room || room.status !== "active") return;
 
         updateRoomClocks(room);
         if (room.status !== "active") {
@@ -488,7 +693,6 @@ app.get("/ws", { websocket: true }, (socket) => {
           return;
         }
 
-        // Apply Fischer increment after first move
         if (room.movesUci.length > 0 && room.incrementSeconds > 0) {
           if (statusBefore.turn === "white") {
             room.whiteMs += room.incrementSeconds * 1000;
@@ -547,25 +751,37 @@ app.get("/ws", { websocket: true }, (socket) => {
         const code = evt.roomCode.toUpperCase();
         const room = rooms.get(code);
         if (!room || room.status !== "finished") return;
-        if (evt.sessionId !== room.whiteSessionId && evt.sessionId !== room.blackSessionId) return;
 
-        // Swap colors for fairness
-        const prevWhiteSess = room.whiteSessionId;
-        const prevWhiteName = room.players.white;
-        room.whiteSessionId = room.blackSessionId;
-        room.players.white = room.players.black;
-        room.blackSessionId = prevWhiteSess;
-        room.players.black = prevWhiteName;
+        // Require BOTH White AND Black to accept rematch (2/2)
+        if (evt.sessionId === room.whiteSessionId) {
+          room.rematchVotes.white = true;
+        } else if (evt.sessionId === room.blackSessionId) {
+          room.rematchVotes.black = true;
+        } else {
+          return;
+        }
 
-        room.tree = new GameTree();
-        room.movesUci = [];
-        room.movesSan = [];
-        room.whiteMs = room.initialSeconds * 1000;
-        room.blackMs = room.initialSeconds * 1000;
-        room.lastTickAt = Date.now();
-        room.status = room.whiteSessionId && room.blackSessionId ? "active" : "waiting";
-        room.winner = null;
-        room.reason = null;
+        if (room.rematchVotes.white && room.rematchVotes.black) {
+          const prevWhiteSess = room.whiteSessionId;
+          const prevWhiteName = room.players.white;
+          room.whiteSessionId = room.blackSessionId;
+          room.players.white = room.players.black;
+          room.blackSessionId = prevWhiteSess;
+          room.players.black = prevWhiteName;
+          room.profiles = { white: room.profiles.black, black: room.profiles.white };
+          room.gameId = `${code}-${Date.now()}`;
+
+          room.tree = new GameTree(room.startFen);
+          room.movesUci = [];
+          room.movesSan = [];
+          room.whiteMs = room.initialSeconds * 1000;
+          room.blackMs = room.initialSeconds * 1000;
+          room.lastTickAt = Date.now();
+          room.rematchVotes = { white: false, black: false };
+          room.status = room.whiteSessionId && room.blackSessionId ? "active" : "waiting";
+          room.winner = null;
+          room.reason = null;
+        }
         broadcastRoom(room);
       }
     } catch {
@@ -574,14 +790,19 @@ app.get("/ws", { websocket: true }, (socket) => {
   });
 
   socket.on("close", () => {
-    for (const [code, room] of rooms) {
-      room.clients.delete(socket);
-      if (room.clients.size === 0) {
-        rooms.delete(code);
-      }
+    connections.delete(connection);
+    if (who.client || who.name) monitor.record({ kind: "disconnect", ...who });
+    for (const room of rooms.values()) {
+      if (room.clients.delete(socket) && room.clients.size === 0) room.emptySince = Date.now();
     }
   });
 });
 
+// Proxies drop silent WebSockets after 45-90 s: long thinks must not disconnect players
+setInterval(() => {
+  for (const client of app.websocketServer.clients) client.ping();
+}, 25_000);
+
+restoreRooms();
 await app.listen({ host: HOST, port: PORT });
-app.log.info(`GambitLab Server v0.2.0 listening on http://${HOST}:${PORT}`);
+app.log.info(`GambitLab Server v0.7.0 listening on http://${HOST}:${PORT}`);

@@ -13,12 +13,18 @@ apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/binaries/*
 !apps/desktop/src-tauri/binaries/.gitkeep
 
+# Update signing keys
+*.key
+
 # Secrets & Environment (STRICT RULE: never commit secrets)
 .env
 .env.*
 !.env.example
 
 # Local databases & logs
+apps/server/data/
+apps/server/data-test/
+apps/server/webapp/
 *.sqlite
 *.sqlite3
 *.db

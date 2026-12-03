@@ -1,0 +1,211 @@
+import { useState } from "react";
+import { Link2, RefreshCw, Unlink } from "lucide-react";
+import type { AppSettings, SavedGameRecord } from "../bridge/storage";
+import { computeStats } from "../bridge/storage";
+import { SyncCard } from "./SyncCard";
+import { Avatar, AVATAR_COLORS, AVATARS, Btn, Card, Field, INPUT, Toggle } from "./ui";
+
+export function ProfileScreen({
+  settings,
+  update,
+  games,
+  onSync,
+  serverUrl,
+  onDeviceSync,
+}: {
+  settings: AppSettings;
+  update: (patch: Partial<AppSettings>) => void;
+  games: SavedGameRecord[];
+  /** Links/syncs an account; returns how many games are new */
+  onSync: (username: string) => Promise<number>;
+  serverUrl: string;
+  onDeviceSync: () => Promise<void>;
+}) {
+  const [username, setUsername] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const stats = computeStats(games);
+  const winRate = stats.games ? Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100) : 0;
+
+  const sync = async (name: string) => {
+    if (!name.trim()) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const added = await onSync(name.trim());
+      setMessage(
+        added > 0 ? `${added} nouvelle(s) partie(s) enregistrée(s).` : "Tout est déjà à jour.",
+      );
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Synchronisation impossible.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="max-w-4xl w-full mx-auto px-4 py-8 grid md:grid-cols-2 gap-5 items-start">
+      <Card>
+        <div className="flex items-center gap-4 mb-3">
+          <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-16 h-16" />
+          <div>
+            <h1 className="text-xl font-bold text-white">{settings.name || "Joueur"}</h1>
+            <p className="text-sm text-zinc-400">
+              Ton profil, visible par tes adversaires en multijoueur.
+            </p>
+          </div>
+        </div>
+
+        <Field label="Pseudo">
+          <input
+            className={INPUT}
+            maxLength={32}
+            value={settings.name}
+            onChange={(e) => update({ name: e.target.value })}
+          />
+        </Field>
+
+        <div className="py-2 space-y-2">
+          <span className="block text-sm text-zinc-100">Avatar</span>
+          <div className="flex flex-wrap gap-2">
+            {Object.keys(AVATARS).map((id) => (
+              <button
+                key={id}
+                type="button"
+                title={id}
+                onClick={() => update({ avatar: id })}
+                className={`rounded-xl ring-2 transition ${
+                  settings.avatar === id ? "ring-white" : "ring-transparent opacity-60 hover:opacity-100"
+                }`}
+              >
+                <Avatar avatar={id} color={settings.avatarColor} />
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            {Object.entries(AVATAR_COLORS).map(([id, cls]) => (
+              <button
+                key={id}
+                type="button"
+                title={id}
+                onClick={() => update({ avatarColor: id })}
+                className={`w-7 h-7 rounded-full ring-2 ${cls} ${
+                  settings.avatarColor === id ? "ring-white" : "ring-transparent"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <Field label="Présentation">
+          <input
+            className={INPUT}
+            maxLength={160}
+            placeholder="Quelques mots sur toi"
+            value={settings.bio}
+            onChange={(e) => update({ bio: e.target.value })}
+          />
+        </Field>
+        <Field label="Ouverture préférée">
+          <input
+            className={INPUT}
+            maxLength={60}
+            placeholder="Ex : Sicilienne, Londres..."
+            value={settings.favoriteOpening}
+            onChange={(e) => update({ favoriteOpening: e.target.value })}
+          />
+        </Field>
+      </Card>
+
+      <div className="space-y-5">
+        <Card>
+          <h2 className="font-bold text-white mb-3">Mes statistiques GambitLab</h2>
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {(
+              [
+                ["Parties", stats.games],
+                ["Victoires", stats.wins],
+                ["Nulles", stats.draws],
+                ["Défaites", stats.losses],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-zinc-950 p-3">
+                <div className="text-xl font-bold text-white">{value}</div>
+                <div className="text-xs text-zinc-400">{label}</div>
+              </div>
+            ))}
+          </div>
+          {stats.games > 0 && (
+            <p className="text-sm text-zinc-400 mt-3">Réussite : {winRate} %</p>
+          )}
+        </Card>
+
+        <SyncCard serverUrl={serverUrl} onSync={onDeviceSync} />
+
+        <Card>
+          <h2 className="font-bold text-white mb-1">Compte Chess.com</h2>
+          {settings.chesscom ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                {settings.chesscom.avatar && (
+                  <img src={settings.chesscom.avatar} alt="" className="w-12 h-12 rounded-xl" />
+                )}
+                <div>
+                  <div className="font-semibold text-white">{settings.chesscom.username}</div>
+                  <div className="text-sm text-zinc-400">
+                    Bullet {settings.chesscom.ratings.bullet ?? "–"} · Blitz{" "}
+                    {settings.chesscom.ratings.blitz ?? "–"} · Rapide{" "}
+                    {settings.chesscom.ratings.rapid ?? "–"}
+                  </div>
+                </div>
+              </div>
+              <p className="text-xs text-zinc-500">
+                Dernière synchro : {new Date(settings.chesscom.syncedAt).toLocaleString("fr-FR")}.
+                Tes parties sont enregistrées sur cet appareil.
+              </p>
+              <div className="flex gap-2">
+                <Btn
+                  kind="primary"
+                  disabled={busy}
+                  onClick={() => void sync(settings.chesscom!.username)}
+                >
+                  <RefreshCw className={`w-4 h-4 ${busy ? "animate-spin" : ""}`} /> Synchroniser
+                </Btn>
+                <Btn onClick={() => update({ chesscom: null })}>
+                  <Unlink className="w-4 h-4" /> Délier
+                </Btn>
+              </div>
+              <Toggle
+                label="Montrer mon compte à mes adversaires"
+                value={settings.shareChessCom}
+                onChange={(v) => update({ shareChessCom: v })}
+              />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-zinc-400">
+                Entre ton pseudo : tes dernières parties et tes classements sont enregistrés ici, sans
+                mot de passe.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  className={INPUT}
+                  placeholder="Pseudo Chess.com"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void sync(username);
+                  }}
+                />
+                <Btn kind="primary" disabled={busy} onClick={() => void sync(username)}>
+                  <Link2 className="w-4 h-4" /> {busy ? "..." : "Lier"}
+                </Btn>
+              </div>
+            </div>
+          )}
+          {message && <p className="text-sm text-amber-300 mt-3">{message}</p>}
+        </Card>
+      </div>
+    </div>
+  );
+}

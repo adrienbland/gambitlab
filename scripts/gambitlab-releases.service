@@ -1,0 +1,13 @@
+[Unit]
+Description=GambitLab release runner
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/dev/gambitlab
+ExecStart=/usr/bin/env node scripts/release-runner.mjs
+Environment=PATH=%h/.nvm/versions/node/v20.20.2/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

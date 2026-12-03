@@ -44,15 +44,15 @@ export const BOT_PLAYSTYLE_CATALOG: Record<BotPlaystyle, PlaystyleMetadata> = {
     emoji: "⚔️",
     tagline: "Cherche l'initiative, les sacrifices de pions et l'assaut direct sur le roque.",
     contempt: 35,
-    weights: { kingAttack: 1.9, solidity: 0.6, tacticalTension: 1.5, simplification: 0.3 },
+    weights: { kingAttack: 2.2, solidity: 0.4, tacticalTension: 1.6, simplification: 0.1 },
   },
   defensive: {
     id: "defensive",
     label: "Défensif / Muraille",
     emoji: "🛡️",
-    tagline: "Bétonne sa structure, neutralise les menaces et punit les sur-extensions.",
+    tagline: "Bétonne sa structure, roque tôt, neutralise les menaces et punit les sur-extensions.",
     contempt: -15,
-    weights: { kingAttack: 0.5, solidity: 2.0, tacticalTension: 0.6, simplification: 1.5 },
+    weights: { kingAttack: 0.4, solidity: 2.3, tacticalTension: 0.5, simplification: 1.5 },
   },
   tricky: {
     id: "tricky",
@@ -60,23 +60,23 @@ export const BOT_PLAYSTYLE_CATALOG: Record<BotPlaystyle, PlaystyleMetadata> = {
     emoji: "🧨",
     tagline: "Privilégie les ouvertures piégeuses (Stafford, Evans, Gambit Roi) et complications.",
     contempt: 45,
-    weights: { kingAttack: 1.7, solidity: 0.5, tacticalTension: 2.0, simplification: 0.2 },
+    weights: { kingAttack: 1.8, solidity: 0.4, tacticalTension: 2.3, simplification: 0.1 },
   },
   positional: {
     id: "positional",
     label: "Positionnel / Classique",
     emoji: "♟️",
-    tagline: "Contrôle du centre, cases faibles, paire de fous et pression stratégique.",
+    tagline: "Contrôle du centre, cases faibles, développement harmonieux et pression stratégique.",
     contempt: 10,
-    weights: { kingAttack: 0.9, solidity: 1.7, tacticalTension: 0.8, simplification: 1.1 },
+    weights: { kingAttack: 0.8, solidity: 1.9, tacticalTension: 0.8, simplification: 1.1 },
   },
   grinder: {
     id: "grinder",
     label: "Technicien de Finales",
     emoji: "⏳",
-    tagline: "Convertit le moindre micro-avantage en finale technique chirurgicale.",
+    tagline: "Échange les dames et convertit le moindre micro-avantage en finale chirurgicale.",
     contempt: 15,
-    weights: { kingAttack: 0.6, solidity: 1.5, tacticalTension: 0.6, simplification: 2.0 },
+    weights: { kingAttack: 0.4, solidity: 1.6, tacticalTension: 0.4, simplification: 2.4 },
   },
   chaotic: {
     id: "chaotic",
@@ -84,7 +84,7 @@ export const BOT_PLAYSTYLE_CATALOG: Record<BotPlaystyle, PlaystyleMetadata> = {
     emoji: "🌪️",
     tagline: "Maximise le déséquilibre matériel et garde un maximum de pièces sous tension.",
     contempt: 50,
-    weights: { kingAttack: 1.6, solidity: 0.3, tacticalTension: 2.0, simplification: 0.1 },
+    weights: { kingAttack: 1.7, solidity: 0.2, tacticalTension: 2.4, simplification: 0.0 },
   },
 };
 
@@ -97,7 +97,7 @@ export const BotConfigSchema = z.object({
 export type BotConfig = z.infer<typeof BotConfigSchema>;
 
 // ============================================================================
-// 2. Stockfish UCI Analysis & Bot Move Contracts
+// 2. Stockfish UCI Analysis, Full Game Review & Bot Contracts
 // ============================================================================
 
 export const MoveClassificationSchema = z.enum([
@@ -114,9 +114,7 @@ export type MoveClassification = z.infer<typeof MoveClassificationSchema>;
 
 export interface EngineLine {
   multipv: number;
-  /** Evaluation in centipawns from WHITE's perspective */
   evalCpWhite: number;
-  /** Mate in N moves from WHITE's perspective (+N White mates, -N Black mates) */
   mateWhite: number | null;
   bestUci: string;
   bestSan: string;
@@ -157,8 +155,140 @@ export interface BotMoveResponse {
   flavorLine: string;
 }
 
+export const GameReviewRequestSchema = z.object({
+  pgn: z.string().min(2).max(50000),
+});
+export type GameReviewRequest = z.infer<typeof GameReviewRequestSchema>;
+
+export interface ReviewedPly {
+  ply: number;
+  mover: "white" | "black";
+  san: string;
+  uci: string;
+  fenBefore: string;
+  fenAfter: string;
+  evalCpWhite: number;
+  mateWhite: number | null;
+  winPercentWhite: number;
+  accuracy: number;
+  classification: MoveClassification;
+  bestSan: string;
+  bestUci: string;
+  playedText: string;
+  bestText: string;
+  commentFr: string;
+}
+
+export interface SideReviewSummary {
+  accuracy: number;
+  best: number;
+  good: number;
+  inaccuracy: number;
+  mistake: number;
+  blunder: number;
+}
+
+export interface GameReviewResponse {
+  headers: {
+    white: string;
+    black: string;
+    whiteElo?: string;
+    blackElo?: string;
+    result?: string;
+    date?: string;
+  };
+  opening: { eco: string; name: string } | null;
+  whiteSummary: SideReviewSummary;
+  blackSummary: SideReviewSummary;
+  plies: ReviewedPly[];
+}
+
 // ============================================================================
-// 3. Multi-Provider AI Coach Contracts
+// 3. Chess.com Profile & 50-Game Batch Diagnostic Scanner (Phase 3)
+// ============================================================================
+
+export interface ChessComGameSummary {
+  id: string;
+  url: string;
+  white: string;
+  black: string;
+  whiteRating: number;
+  blackRating: number;
+  resultText: string;
+  playerWon: boolean | null;
+  playerColor: "white" | "black";
+  timeClass: string;
+  endTime: number;
+  pgn: string;
+}
+
+export interface ChessComProfileResponse {
+  username: string;
+  avatar?: string;
+  title?: string;
+  country?: string;
+  ratings: {
+    bullet?: number;
+    blitz?: number;
+    rapid?: number;
+  };
+  recentGames: ChessComGameSummary[];
+}
+
+export const BatchScanRequestSchema = z.object({
+  username: z.string().min(2).max(40),
+  maxGames: z.number().int().min(5).max(50).default(25),
+});
+export type BatchScanRequest = z.infer<typeof BatchScanRequestSchema>;
+
+export interface OpeningDiagnosticStat {
+  eco: string;
+  name: string;
+  games: number;
+  winRatePct: number;
+  avgEvalMove10Cp: number;
+}
+
+export interface CriticalBlunderPuzzle {
+  gameLabel: string;
+  moveNumber: number;
+  playerColor: "white" | "black";
+  fenBefore: string;
+  playedSan: string;
+  bestSan: string;
+  bestUci: string;
+  evalDropPawns: number;
+  phase: "opening" | "middlegame" | "endgame";
+}
+
+export interface BatchScanResponse {
+  username: string;
+  gamesAnalyzed: number;
+  overallWinRatePct: number;
+  overallAccuracy: number;
+  phaseAccuracy: {
+    opening: number;
+    middlegame: number;
+    endgame: number;
+  };
+  phaseBlunders: {
+    opening: number;
+    middlegame: number;
+    endgame: number;
+  };
+  timeManagement: {
+    impulsiveBlunders: number;
+    timeTroubleBlunders: number;
+  };
+  bestOpenings: OpeningDiagnosticStat[];
+  weakestOpenings: OpeningDiagnosticStat[];
+  trainingPriorities: string[];
+  coachSynthesis?: string;
+  criticalBlunders: CriticalBlunderPuzzle[];
+}
+
+// ============================================================================
+// 4. Multi-Provider AI Coach Contracts
 // ============================================================================
 
 export const AIProviderModeSchema = z.enum([
@@ -178,6 +308,16 @@ export const AICoachExplainRequestSchema = z.object({
   evalCp: z.number().optional(),
   classification: MoveClassificationSchema.optional(),
   question: z.string().max(1000).optional(),
+  boardText: z.string().max(1200).optional(),
+  facts: z.array(z.string().max(300)).max(20).optional(),
+  planText: z.array(z.string().max(200)).max(6).optional(),
+  bestMoveText: z.string().max(200).optional(),
+  lastMoveText: z.string().max(200).optional(),
+  playerColor: z.enum(["white", "black"]).optional(),
+  history: z
+    .array(z.object({ role: z.enum(["player", "coach"]), text: z.string().max(1500) }))
+    .max(6)
+    .optional(),
   hintLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
 });
 export type AICoachExplainRequest = z.infer<typeof AICoachExplainRequestSchema>;
@@ -189,8 +329,30 @@ export interface AICoachExplainResponse {
 }
 
 // ============================================================================
-// 4. WebSocket Multiplayer Protocol (Session-based, Clocks & Rematch)
+// 5. WebSocket Multiplayer Protocol (2-Player Rematch Vote & Clocks)
 // ============================================================================
+
+export const PlayerProfileSchema = z.object({
+  avatar: z.string().max(20),
+  color: z.string().max(20),
+  bio: z.string().max(160).default(""),
+  favoriteOpening: z.string().max(60).default(""),
+  stats: z.object({
+    games: z.number().int().min(0),
+    wins: z.number().int().min(0),
+    draws: z.number().int().min(0),
+    losses: z.number().int().min(0),
+  }),
+  chesscom: z
+    .object({
+      username: z.string().max(40),
+      bullet: z.number().optional(),
+      blitz: z.number().optional(),
+      rapid: z.number().optional(),
+    })
+    .optional(),
+});
+export type PlayerProfile = z.infer<typeof PlayerProfileSchema>;
 
 export const ClientWsEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ping"), ts: z.number() }),
@@ -198,7 +360,12 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     type: z.literal("create_room"),
     sessionId: z.string().min(4).max(64),
     playerName: z.string().min(1).max(32),
-    initialSeconds: z.number().int().min(30).max(10800).default(300),
+    clientId: z.string().regex(/^[a-z0-9]{16,40}$/),
+    appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
+    profile: PlayerProfileSchema.optional(),
+    /** 0 = no clock */
+    initialSeconds: z.number().int().max(10800).refine((n) => n === 0 || n >= 30).default(300),
+    startFen: z.string().max(100).optional(),
     incrementSeconds: z.number().int().min(0).max(60).default(2),
     preferredColor: z.enum(["white", "black", "random"]).default("random"),
   }),
@@ -207,6 +374,9 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     sessionId: z.string().min(4).max(64),
     roomCode: z.string().min(4).max(12),
     playerName: z.string().min(1).max(32),
+    clientId: z.string().regex(/^[a-z0-9]{16,40}$/),
+    appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
+    profile: PlayerProfileSchema.optional(),
   }),
   z.object({
     type: z.literal("make_move"),
@@ -232,10 +402,15 @@ export type GameOverReason = "checkmate" | "stalemate" | "timeout" | "resign" | 
 export interface RoomStatePayload {
   type: "room_state";
   roomCode: string;
+  /** Only when the game does not start from the usual position */
+  startFen?: string;
+  /** Unique per game: changes on rematch */
+  gameId: string;
   fen: string;
   movesUci: string[];
   movesSan: string[];
   players: { white: string | null; black: string | null };
+  profiles: { white: PlayerProfile | null; black: PlayerProfile | null };
   yourColor: "white" | "black" | "spectator";
   clocks: {
     whiteMs: number;
@@ -244,6 +419,10 @@ export interface RoomStatePayload {
     incrementSeconds: number;
     activeColor: "white" | "black" | null;
     serverNow: number;
+  };
+  rematchVotes: {
+    white: boolean;
+    black: boolean;
   };
   status: "waiting" | "active" | "finished";
   winner: "white" | "black" | "draw" | null;

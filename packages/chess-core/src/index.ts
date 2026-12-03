@@ -1,6 +1,7 @@
 import { Chess } from "chessops/chess";
 import { chessgroundDests } from "chessops/compat";
 import { INITIAL_FEN, makeFen, parseFen } from "chessops/fen";
+import { parsePgn } from "chessops/pgn";
 import { makeSan, parseSan } from "chessops/san";
 import { makeUci, parseSquare, parseUci } from "chessops/util";
 import type { MoveClassification } from "@gambitlab/protocol";
@@ -8,6 +9,9 @@ import type { MoveClassification } from "@gambitlab/protocol";
 export { INITIAL_FEN };
 export * from "./openings.js";
 export * from "./style-selector.js";
+export * from "./review-helpers.js";
+export * from "./engine.js";
+export * from "./facts.js";
 
 export type PieceRole = "queen" | "rook" | "bishop" | "knight" | "pawn";
 
@@ -298,25 +302,15 @@ export class GameTree {
   }
 
   loadPgnMoves(pgnText: string): number {
-    const stripped = pgnText
-      .replace(/\[[^\]]*\]/g, " ")
-      .replace(/\{[^}]*\}/g, " ")
-      .replace(/\([^)]*\)/g, " ")
-      .replace(/\b(1-0|0-1|1\/2-1\/2|\*)\b/g, " ")
-      .replace(/\d+\.(\.\.)?/g, " ");
-
-    const tokens = stripped
-      .split(/\s+/)
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const game = parsePgn(pgnText)[0];
+    if (!game) return 0;
+    const fen = game.headers.get("FEN");
+    if (fen && this.root.children.length === 0 && parseFen(fen).isOk) this.root.fen = fen;
 
     let applied = 0;
-    for (const tok of tokens) {
-      if (this.playSan(tok)) {
-        applied++;
-      } else {
-        break;
-      }
+    for (const move of game.moves.mainline()) {
+      if (!this.playSan(move.san)) break;
+      applied++;
     }
     return applied;
   }
@@ -361,6 +355,8 @@ export class GameTree {
     };
 
     if (this.root.children.length === 0) return "*";
-    return `${renderSequence(this.root, true)} *`.trim();
+    const header =
+      this.root.fen === INITIAL_FEN ? "" : `[SetUp "1"]\n[FEN "${this.root.fen}"]\n\n`;
+    return `${header}${renderSequence(this.root, true)} *`.trim();
   }
 }

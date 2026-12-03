@@ -31,18 +31,18 @@ const FLAVOR_LINES: Record<BotPlaystyle, string[]> = {
   ],
   aggressive: [
     "L'initiative avant tout — direction ton roi !",
-    "Pas question de jouer passif ici.",
+    "Pas d'échange passif, je garde mes pièces pour l'attaque !",
     "Ouvrons les lignes vers le roque !",
   ],
   defensive: [
-    "Ma structure reste compacte, aucune faille.",
+    "Sécurité du roi et structure solide avant tout.",
     "Neutralisons d'abord tes pièces actives.",
     "La patience punit toujours les attaques prématurées.",
   ],
   tricky: [
     "Voyons si tu connais cette subtilité tactique...",
-    "Un petit sacrifice empoisonné ?",
-    "Attention aux pièges cachés dans cette variante !",
+    "Un petit piège caché dans cette variante !",
+    "Gardons un maximum de tension tactique.",
   ],
   positional: [
     "Contrôlons les cases clés et le centre.",
@@ -50,13 +50,13 @@ const FLAVOR_LINES: Record<BotPlaystyle, string[]> = {
     "Un avantage durable vaut mieux qu'un feu de paille.",
   ],
   grinder: [
-    "Simplifions vers une finale favorable.",
-    "Chaque échange rapproche la victoire technique.",
-    "La technique pure fera la différence.",
+    "Échangeons les pièces lourdes vers une finale technique !",
+    "Chaque simplification rapproche le gain.",
+    "La technique pure en finale fera la différence.",
   ],
   chaotic: [
-    "Maximum de pièces en prise — que le meilleur calcul gagne !",
-    "Pourquoi simplifier quand on peut tout compliquer ?",
+    "Maximum de pièces sous tension — zéro simplification !",
+    "Pourquoi échanger quand on peut tout compliquer ?",
     "Le chaos total sur l'échiquier !",
   ],
 };
@@ -71,6 +71,10 @@ function countMaterial(pos: Chess, color: "white" | "black"): number {
   return total;
 }
 
+function countQueens(pos: Chess): number {
+  return pos.board.queen.size();
+}
+
 function findKingSquare(pos: Chess, color: "white" | "black"): number | null {
   const kingSet = pos.board.king.intersect(pos.board[color]);
   for (const sq of kingSet) return sq;
@@ -78,12 +82,14 @@ function findKingSquare(pos: Chess, color: "white" | "black"): number | null {
 }
 
 /**
- * Selects a move combining target Elo calibration and Playstyle heuristics over Stockfish MultiPV candidates.
+ * Selects a move combining target Elo calibration and strongly differentiated Playstyle heuristics.
+ * Pass `deterministic = true` in unit tests to disable random jitter.
  */
 export function selectStyledMove(
   fen: string,
   candidates: CandidateEngineMove[],
   bot: BotConfig,
+  deterministic = false,
 ): { uci: string; san: string; flavorLine: string } | null {
   if (candidates.length === 0) return null;
   const setup = parseFen(fen);
@@ -95,9 +101,9 @@ export function selectStyledMove(
   const meta = BOT_PLAYSTYLE_CATALOG[bot.playstyle];
   const bestEval = Math.max(...candidates.map((c) => c.evalCpMover));
 
-  // Elo tolerance window: stronger bots allow only near-optimal moves; lower Elo bots consider wider human choices
+  // Elo tolerance window: ensures even aggressive/chaotic bots stay true to their Elo rating
   const eloClamped = Math.max(400, Math.min(3200, bot.elo));
-  const maxAllowedDropCp = Math.round(360 * Math.pow((3250 - eloClamped) / 2850, 2.1) + 12);
+  const maxAllowedDropCp = Math.round(370 * Math.pow((3250 - eloClamped) / 2850, 2.0) + 28);
 
   let pool = candidates.filter((c) => bestEval - c.evalCpMover <= maxAllowedDropCp);
   if (pool.length === 0) {
@@ -110,15 +116,19 @@ export function selectStyledMove(
   const beforeMyMat = countMaterial(pos, mover);
   const beforeEnemyMat = countMaterial(pos, enemy);
   const beforeTotalMat = beforeMyMat + beforeEnemyMat;
+  const beforeQueens = countQueens(pos);
 
   const scored = pool.map((cand) => {
     const move = parseUci(cand.uci);
-    if (!move || !("to" in move) || !pos.isLegal(move)) {
-      return { cand, san: cand.uci, score: -9999 };
+    if (!move || !("from" in move) || !pos.isLegal(move)) {
+      return { cand, san: cand.uci, score: -99999 };
     }
     const san = makeSan(pos, move);
+    const movingPiece = pos.board.get(move.from);
+    const capturedPiece = pos.board.get(move.to);
+    const isCapture = Boolean(capturedPiece);
+
     const next = pos.clone();
-    const isCapture = Boolean(next.board.get(move.to));
     next.play(move);
 
     const givesCheck = next.isCheck();
@@ -126,47 +136,60 @@ export function selectStyledMove(
     const afterEnemyMat = countMaterial(next, enemy);
     const afterTotalMat = afterMyMat + afterEnemyMat;
     const materialTraded = beforeTotalMat - afterTotalMat;
+    const tradedQueens = countQueens(next) < beforeQueens;
 
-    // Proximity of destination square to enemy king [0..14]
-    let kingProximityBonus = 0;
+    // 1. King Attack feature [0..160]
+    let kingAttackFeature = givesCheck ? 85 : 0;
     if (enemyKingSq !== null) {
       const dist =
         Math.abs(squareFile(move.to) - squareFile(enemyKingSq)) +
         Math.abs(squareRank(move.to) - squareRank(enemyKingSq));
-      kingProximityBonus = Math.max(0, 8 - dist) * 6;
+      kingAttackFeature += Math.max(0, 8 - dist) * 10;
+    }
+    const destRankForMover = mover === "white" ? squareRank(move.to) : 7 - squareRank(move.to);
+    if (destRankForMover >= 4) {
+      kingAttackFeature += 28;
     }
 
-    // Center control bonus (d4, e4, d5, e5)
+    // 2. Solidity & King Safety feature [0..150]
+    const isCastle = san === "O-O" || san === "O-O-O";
     const f = squareFile(move.to);
     const r = squareRank(move.to);
-    const isCenter = f >= 2 && f <= 5 && r >= 2 && r <= 5 ? 12 : 0;
+    const isCenter = f >= 2 && f <= 5 && r >= 2 && r <= 5;
+    const isSafeDevelopment =
+      (movingPiece?.role === "knight" || movingPiece?.role === "bishop") && destRankForMover <= 3;
+    const solidityFeature =
+      (isCastle ? 115 : 0) + (isCenter ? 26 : 0) + (isSafeDevelopment ? 30 : 0);
+
+    // 3. Simplification / Endgame Grinder feature [-80..180]
+    const simplificationFeature =
+      materialTraded * 24 + (tradedQueens ? 95 : 0) - (!isCapture ? 10 : 0);
+
+    // 4. Tactical Tension / Complexity feature [-60..140]
+    const tensionFeature =
+      (givesCheck ? 45 : 0) +
+      (tradedQueens ? -90 : 25) +
+      (materialTraded === 0 && destRankForMover >= 3 ? 35 : 0);
 
     let styleBonus = 0;
-    // King Attack weight
-    styleBonus += (meta.weights.kingAttack - 1.0) * (kingProximityBonus + (givesCheck ? 45 : 0));
-    // Tactical tension weight (prefers keeping pieces on board & sharp checks/sacrifices)
-    styleBonus +=
-      (meta.weights.tacticalTension - 1.0) *
-      ((givesCheck ? 30 : 0) + (isCapture ? 15 : 10) - materialTraded * 8);
-    // Solidity weight (prefers castling, center, avoiding dubious sacrifices)
-    const isCastle = san === "O-O" || san === "O-O-O";
-    styleBonus += (meta.weights.solidity - 1.0) * ((isCastle ? 45 : 0) + isCenter);
-    // Simplification / Grinder weight (prefers clean trades, especially when ahead)
-    const aheadBonus = beforeMyMat >= beforeEnemyMat ? 1.4 : 0.7;
-    styleBonus += (meta.weights.simplification - 1.0) * (materialTraded * 14 * aheadBonus);
+    styleBonus += (meta.weights.kingAttack - 1.0) * kingAttackFeature;
+    styleBonus += (meta.weights.solidity - 1.0) * solidityFeature;
+    styleBonus += (meta.weights.simplification - 1.0) * simplificationFeature;
+    styleBonus += (meta.weights.tacticalTension - 1.0) * tensionFeature;
 
-    // Small human jitter inversely proportional to Elo
-    const jitterAmplitude = Math.max(4, Math.round((3200 - eloClamped) / 35));
-    const jitter = (Math.random() - 0.5) * jitterAmplitude;
+    const jitterAmplitude = deterministic ? 0 : Math.max(3, Math.round((3200 - eloClamped) / 45));
+    const jitter = deterministic ? 0 : (Math.random() - 0.5) * jitterAmplitude;
 
-    const finalScore = cand.evalCpMover + styleBonus + jitter;
+    // Dampen raw centipawn difference inside the valid Elo pool so Playstyle truly shapes personality
+    const evalComponent = (cand.evalCpMover - bestEval) * 0.55;
+    const finalScore = evalComponent + styleBonus + jitter;
     return { cand, san, score: finalScore };
   });
 
   scored.sort((a, b) => b.score - a.score);
   const chosen = scored[0]!;
   const lines = FLAVOR_LINES[bot.playstyle];
-  const flavorLine = lines[Math.floor(Math.random() * lines.length)]!;
+  const flavorLine = lines[deterministic ? 0 : Math.floor(Math.random() * lines.length)]!;
 
   return {
     uci: chosen.cand.uci,
