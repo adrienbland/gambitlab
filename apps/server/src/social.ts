@@ -210,6 +210,38 @@ export function registerSocialRoutes(
     return stateOf(me);
   });
 
+  // A friend's public profile, built from their account save (same fields as in a room)
+  app.get<{ Params: { id: string } }>("/api/friends/:id/profile", { preHandler: requireUser }, async (request, reply) => {
+    const me = userIdOf(request);
+    const id = request.params.id;
+    if (id !== me && (!areFriends(me, id) || blocked(me, id))) return reply.status(403).send({ error: "Profil réservé à tes amis." });
+    const person = personOf(id);
+    if (!person) return reply.status(404).send({ error: "Joueur introuvable." });
+    let save: { settings?: Record<string, unknown> | null; games?: Array<{ playerResult?: string; mode?: string }> } = {};
+    try {
+      const row = db.prepare("SELECT data FROM user_data WHERE user_id = ?").get(id) as { data: string } | undefined;
+      if (row) save = JSON.parse(row.data) as typeof save;
+    } catch {
+      // no save yet
+    }
+    const st = save.settings ?? {};
+    const done = (save.games ?? []).filter((g) => g.playerResult && g.mode !== "chesscom");
+    const count = (r: string) => done.filter((g) => g.playerResult === r).length;
+    const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+    const cc = st.shareChessCom && st.chesscom && typeof st.chesscom === "object" ? (st.chesscom as { username?: string; ratings?: Record<string, number> }) : null;
+    return reply.header("Cache-Control", "no-store").send({
+      name: person.name,
+      profile: {
+        avatar: person.avatar,
+        color: person.color,
+        bio: text(st.bio, 160),
+        favoriteOpening: text(st.favoriteOpening, 60),
+        stats: { games: done.length, wins: count("win"), draws: count("draw"), losses: count("loss") },
+        ...(cc?.username ? { chesscom: { username: text(cc.username, 40), ...(cc.ratings ?? {}) } } : {}),
+      },
+    });
+  });
+
   app.post<{ Params: { id: string } }>("/api/friends/:id/accept", { preHandler: requireUser }, async (request) => {
     const me = userIdOf(request);
     const [a, b] = pair(me, request.params.id);

@@ -5,6 +5,10 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ## [0.7.8] - 2026-12-03
 
 ### Nouveau
+- Défier un ami : tu choisis maintenant la cadence, ta couleur et la position (ou un de tes modes) avant d'envoyer le défi.
+- Salle d'attente : invite tes amis directement depuis la salle que tu viens de créer.
+- Profil de tes amis : clique sur leur avatar ou leur pseudo pour voir leur présentation, leur ouverture préférée et leurs statistiques.
+- Le bot parle vraiment de la partie : « Attention, je menace ta dame », « Fourchette ! », « Ton fou n'est pas défendu »... dans un bandeau au-dessus de l'échiquier (réglable dans Paramètres, Partie).
 - Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
 
 ### Corrigé

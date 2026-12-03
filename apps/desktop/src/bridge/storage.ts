@@ -76,6 +76,8 @@ export interface AppSettings {
   premoves: boolean;
   confirmResign: boolean;
   showBotChat: boolean;
+  /** The bot's lines in a band above the board (instead of a small bubble by its name) */
+  botChatTop?: boolean;
   /** "Mes modes": synced with the other settings */
   customModes: CustomMode[];
   // Analysis
@@ -129,6 +131,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   premoves: true,
   confirmResign: true,
   showBotChat: true,
+  botChatTop: true,
   customModes: [],
   showEngineArrows: true,
   coachArrows: true,

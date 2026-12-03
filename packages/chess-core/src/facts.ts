@@ -143,3 +143,67 @@ export function findCoachErrors(
   }
   return [...new Set(errors)];
 }
+
+const MINE: Record<Role, string> = { pawn: "mon pion", knight: "mon cavalier", bishop: "mon fou", rook: "ma tour", queen: "ma dame", king: "mon roi" };
+const YOUR: Record<Role, string> = { pawn: "ton pion", knight: "ton cavalier", bishop: "ton fou", rook: "ta tour", queen: "ta dame", king: "ton roi" };
+
+/**
+ * What the bot says after its move, from the position itself: check, a threatened queen, a fork,
+ * a piece left hanging, a capture, a mate it sees coming. Null when there is nothing worth
+ * saying (the caller then keeps its usual line).
+ */
+export function botRemark(
+  fenBefore: string,
+  uci: string,
+  human: Color,
+  opts: { mateForBot?: number | null } = {},
+): string | null {
+  const before = load(fenBefore);
+  if (!before) return null;
+  const from = parseSquare(uci.slice(0, 2));
+  const to = parseSquare(uci.slice(2, 4));
+  if (from === undefined || to === undefined) return null;
+  const moved = before.board.get(from);
+  const taken = before.board.get(to);
+  const after = before.clone();
+  const promotion = ({ q: "queen", r: "rook", b: "bishop", n: "knight" } as const)[uci[4] as "q" | "r" | "b" | "n"];
+  after.play({ from, to, ...(promotion ? { promotion } : {}) });
+  if (!moved) return null;
+  const at = (sq: Square) => makeSquare(sq);
+  const bot = opposite(human);
+
+  if (after.isCheckmate()) return "Échec et mat !";
+  // Human pieces attacked now, and which of them are new or undefended
+  const threats = [...after.board[human]]
+    .map((sq) => ({ sq, role: after.board.get(sq)!.role }))
+    .filter((p) => attackersOf(after, p.sq, bot).length > 0);
+  const wasAttacked = (sq: Square) => attackersOf(before, sq, bot).length > 0;
+  const defended = (sq: Square) => attackersOf(after, sq, human).length > 0;
+  const byMoved = threats.filter((p) => attacks(after.board.get(to)!, to, after.board.occupied).has(p.sq) && p.role !== "king");
+
+  if (after.isCheck()) {
+    const fork = byMoved.filter((p) => VALUE[p.role] >= 3);
+    if (fork.length) return `Échec ! Et ${MINE[after.board.get(to)!.role]} attaque aussi ${YOUR[fork[0]!.role]} en ${at(fork[0]!.sq)}.`;
+    return taken ? `Je prends ${YOUR[taken.role]} en ${at(to)}, avec échec !` : "Échec ! Occupe-toi de ton roi.";
+  }
+  if (opts.mateForBot && opts.mateForBot > 0 && opts.mateForBot <= 3) return `Attention : je vois un mat en ${opts.mateForBot} coup${opts.mateForBot > 1 ? "s" : ""}.`;
+  const bigFork = byMoved.filter((p) => VALUE[p.role] >= 3);
+  if (bigFork.length >= 2) {
+    const [a, b] = bigFork.sort((x, y) => VALUE[y.role] - VALUE[x.role]);
+    return `Fourchette ! ${MINE[after.board.get(to)!.role].replace(/^./, (c) => c.toUpperCase())} attaque ${YOUR[a!.role]} en ${at(a!.sq)} et ${YOUR[b!.role]} en ${at(b!.sq)}.`;
+  }
+  const queen = threats.find((p) => p.role === "queen" && !wasAttacked(p.sq));
+  if (queen) return `Attention, je menace ${YOUR.queen} en ${at(queen.sq)} !`;
+  const hanging = threats
+    .filter((p) => p.role !== "king" && p.role !== "pawn" && !defended(p.sq))
+    .sort((x, y) => VALUE[y.role] - VALUE[x.role])[0];
+  if (hanging) {
+    const fem = hanging.role === "queen" || hanging.role === "rook";
+    return `${YOUR[hanging.role].replace(/^./, (c) => c.toUpperCase())} en ${at(hanging.sq)} n'est pas défendu${fem ? "e" : ""}. Je pourrais ${fem ? "la" : "le"} prendre...`;
+  }
+  const rook = threats.find((p) => p.role === "rook" && !wasAttacked(p.sq));
+  if (rook) return `Je vise ${YOUR.rook} en ${at(rook.sq)}.`;
+  if (taken) return `Je prends ${YOUR[taken.role]} en ${at(to)}.`;
+  if (moved.role === "king" && Math.abs((from % 8) - (to % 8)) === 2) return "Je mets mon roi à l'abri.";
+  return null;
+}

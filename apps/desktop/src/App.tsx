@@ -21,6 +21,7 @@ import {
   Users,
   Sparkles,
   CircleHelp,
+  X,
   BarChart3,
   Volume2,
   VolumeX,
@@ -40,6 +41,7 @@ import {
   INITIAL_FEN,
   parsePgnHeaders,
   positionFacts,
+  botRemark,
 } from "@gambitlab/chess-core";
 import { askCoach } from "@gambitlab/ai-coach";
 import {
@@ -74,7 +76,7 @@ import { LoginPrompt, shouldPromptLogin } from "./components/AccountCard";
 import { FriendsPanel } from "./components/FriendsPanel";
 import { InviteToasts } from "./components/InviteToasts";
 import { authed } from "./bridge/account";
-import { dismissInvite, ping, sendInvite, type Activity, type SocialFriend, type SocialState } from "./bridge/social";
+import { dismissInvite, fetchFriendProfile, ping, sendInvite, type Activity, type SocialFriend, type SocialState } from "./bridge/social";
 import { appInBackground, askNotifyPermission, notify, showUnread } from "./bridge/notify";
 import { isDesktop } from "./bridge/native";
 import { ModeIdeas, MyModes, newMode, presetMode, SaveMode, type CustomMode } from "./components/CustomModes";
@@ -1020,9 +1022,11 @@ export function App() {
     ])
       .then(([res]) => {
         if (cancelled || !res.uci) return;
+        const fenBefore = t.current.fen;
         const played = t.playUci(res.uci);
         if (!played) return;
-        setBotBubble(res.flavorLine);
+        // What the position really says (check, threat, hanging piece) beats a generic line
+        setBotBubble(botRemark(fenBefore, res.uci, match.humanColor) ?? res.flavorLine);
         afterMatchMove(match, botColor, played);
       })
       .catch(() => {
@@ -1843,7 +1847,7 @@ export function App() {
             soundEngine.playGameEnd(isBot);
           }}
           speechBubble={
-            isBot && settings.showBotChat ? (botThinking ? "Je réfléchis..." : botBubble) : null
+            isBot && settings.showBotChat && settings.botChatTop === false ? (botThinking ? "Je réfléchis..." : botBubble) : null
           }
         />
       );
@@ -2315,16 +2319,29 @@ export function App() {
       );
       return;
     }
+    // Otherwise choose the rules first, then the room is created and the invite sent
+    setChallenge(f);
+  };
+  const [challenge, setChallenge] = useState<SocialFriend | null>(null);
+  const sendChallenge = () => {
+    const f = challenge;
+    if (!f) return;
+    setChallenge(null);
     inviting.current = f;
     setInviteNotice(null);
     createRoom();
   };
+  /** Friends to invite into the waiting room, online ones first */
+  const invitable = (social?.friends ?? [])
+    .slice()
+    .sort((a, b) => (a.status === "online" ? 0 : a.status === "playing" ? 1 : 2) - (b.status === "online" ? 0 : b.status === "playing" ? 1 : 2));
+  const [invitedHere, setInvitedHere] = useState<string[]>([]);
   useEffect(() => {
     const f = inviting.current;
     if (!f || !room?.roomCode) return;
     inviting.current = null;
     void sendInvite(serverUrl, f.id, room.roomCode).then(
-      () => setInviteNotice(`Invitation envoyée à ${f.name}. La partie commence dès qu'il rejoint.`),
+      () => setInviteNotice(`Invitation envoyée à ${f.name}. La partie commence dès que ${f.name} rejoint la salle.`),
       (err) => setInviteNotice(err instanceof Error ? err.message : String(err)),
     );
   }, [room?.roomCode, serverUrl]);
@@ -2343,6 +2360,12 @@ export function App() {
       {friendsOpen && (
         <FriendsPanel
           openChat={chatTarget}
+          onProfile={(f) =>
+            void fetchFriendProfile(serverUrl, f.id).then(
+              (p) => setShownProfile(p),
+              (err) => setInviteNotice(err instanceof Error ? err.message : String(err)),
+            )
+          }
           serverUrl={serverUrl}
           signedIn={Boolean(account)}
           state={social}
@@ -2393,6 +2416,51 @@ export function App() {
             joinRoom(i.roomCode);
           }}
         />
+      )}
+      {challenge && (
+        <div className="fixed inset-0 z-[70] bg-black/60 grid place-items-center p-4" role="dialog" aria-label={`Défier ${challenge.name}`} onClick={() => setChallenge(null)}>
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-zinc-900 border border-white/10 shadow-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3">
+              <Avatar avatar={challenge.avatar} color={challenge.color} size="w-10 h-10" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-bold text-white truncate">Défier {challenge.name}</h2>
+                <p className="text-xs text-zinc-400">Choisis les règles : la salle se crée et {challenge.name} reçoit l'invitation.</p>
+              </div>
+              <button type="button" title="Fermer" onClick={() => setChallenge(null)} className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-800">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {settings.customModes.some((m) => m.kind === "multiplayer") && (
+              <div className="space-y-1.5">
+                <p className="text-xs text-zinc-400">Un de tes modes</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {settings.customModes
+                    .filter((m) => m.kind === "multiplayer")
+                    .map((m) => (
+                      <button key={m.id} type="button" onClick={() => update({ ...m.rules })} className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200">
+                        {m.name}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+            <MatchOptions
+              value={{ minutes: settings.mpMinutes, increment: settings.mpIncrement, color: settings.mpColor, fen: settings.mpFen }}
+              boardTheme={settings.boardTheme}
+              onChange={(p) =>
+                update({
+                  ...(p.minutes !== undefined && { mpMinutes: p.minutes }),
+                  ...(p.increment !== undefined && { mpIncrement: p.increment }),
+                  ...(p.color !== undefined && { mpColor: p.color }),
+                  ...(p.fen !== undefined && { mpFen: p.fen }),
+                })
+              }
+            />
+            <Btn kind="primary" className="w-full !py-3" disabled={!isValidFen(settings.mpFen)} onClick={sendChallenge}>
+              <Swords className="w-4 h-4" /> Envoyer le défi
+            </Btn>
+          </div>
+        </div>
       )}
       {tourOffer && !updateRequired && (
         <TourOffer
@@ -3045,6 +3113,22 @@ export function App() {
         <main className="board-main flex-1 w-full max-w-[1720px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
           <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
             <div className="board-col">{renderPlayer(opposite(orientation))}</div>
+            {screen === "bot_match" && match && settings.showBotChat && settings.botChatTop !== false && (
+              // Always the same height: the board must not move when the bot speaks
+              <div className="board-col">
+                <div
+                  aria-live="polite"
+                  className={`h-11 rounded-xl px-3 flex items-center gap-2.5 text-sm border transition-colors ${
+                    !botThinking && botBubble && /^(Attention|Échec|Fourchette|Ton|Ta|Je vise)/.test(botBubble)
+                      ? "border-orange-500/50 bg-orange-500/10 text-orange-100"
+                      : "border-white/10 bg-zinc-900/70 text-zinc-200"
+                  }`}
+                >
+                  <Bot className="w-4 h-4 shrink-0 text-zinc-400" />
+                  <span className="truncate">{botThinking ? "Je réfléchis..." : botBubble ? `« ${botBubble} »` : "À toi de jouer."}</span>
+                </div>
+              </div>
+            )}
             <div className="board-row relative flex items-center gap-2.5">
               {((screen === "analysis" && (!drill || ((drill.status === "right" || drill.status === "revealed") && !stepping))) ||
                 (screen === "bot_match" && settings.showEvalInMatch)) && (
@@ -3256,6 +3340,43 @@ export function App() {
                     <p className="text-xs text-zinc-500">
                       Clique sur l'avatar d'un joueur pour voir son profil.
                     </p>
+                    {room.status === "waiting" && account && (
+                      <div className="rounded-xl border border-white/10 bg-zinc-950/60 p-3 space-y-2">
+                        <p className="text-sm font-semibold text-white">Inviter un ami dans cette salle</p>
+                        {invitable.length === 0 ? (
+                          <p className="text-xs text-zinc-500">Ajoute des amis depuis le bouton Amis, en haut, pour les inviter ici.</p>
+                        ) : (
+                          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                            {invitable.map((f) => (
+                              <div key={f.id} className="flex items-center gap-2">
+                                <Avatar avatar={f.avatar} color={f.color} size="w-7 h-7" />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm text-zinc-100 truncate">{f.name}</span>
+                                  <span className="block text-[11px] text-zinc-500">
+                                    {f.status === "online" ? "en ligne" : f.status === "playing" ? "en partie" : "hors ligne"}
+                                  </span>
+                                </span>
+                                <Btn
+                                  className="!py-1 !px-2.5 !text-xs"
+                                  disabled={invitedHere.includes(f.id)}
+                                  onClick={() =>
+                                    void sendInvite(serverUrl, f.id, room.roomCode).then(
+                                      () => {
+                                        setInvitedHere((l) => [...l, f.id]);
+                                        setInviteNotice(`Invitation envoyée à ${f.name}.`);
+                                      },
+                                      (err) => setInviteNotice(err instanceof Error ? err.message : String(err)),
+                                    )
+                                  }
+                                >
+                                  {invitedHere.includes(f.id) ? "Invité" : "Inviter"}
+                                </Btn>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {moveList(room.status === "waiting" ? "En attente de ton ami..." : "Les Blancs commencent !")}
                     {room.status === "active" && rematch && (
                       <Btn

@@ -24,12 +24,34 @@ const STATUS = {
   offline: { dot: "bg-zinc-600", label: "" },
 } as const;
 
-function Person({ p, children, sub }: { p: SocialPerson; children?: React.ReactNode; sub?: React.ReactNode }) {
+function Person({
+  p,
+  children,
+  sub,
+  onProfile,
+}: {
+  p: SocialPerson;
+  children?: React.ReactNode;
+  sub?: React.ReactNode;
+  onProfile?: () => void;
+}) {
   return (
     <div className="flex items-center gap-3 py-2">
-      <Avatar avatar={p.avatar} color={p.color} size="w-9 h-9" />
+      {onProfile ? (
+        <button type="button" title={`Voir le profil de ${p.name}`} onClick={onProfile} className="rounded-xl hover:ring-2 hover:ring-white/30">
+          <Avatar avatar={p.avatar} color={p.color} size="w-9 h-9" />
+        </button>
+      ) : (
+        <Avatar avatar={p.avatar} color={p.color} size="w-9 h-9" />
+      )}
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-white truncate">{p.name}</p>
+        {onProfile ? (
+          <button type="button" onClick={onProfile} className="block max-w-full text-left text-sm font-semibold text-white truncate hover:underline underline-offset-4">
+            {p.name}
+          </button>
+        ) : (
+          <p className="text-sm font-semibold text-white truncate">{p.name}</p>
+        )}
         {sub && <p className="text-xs text-zinc-400 truncate">{sub}</p>}
       </div>
       <div className="flex items-center gap-1 shrink-0">{children}</div>
@@ -46,12 +68,14 @@ function Chat({
   onBack,
   onBlock,
   onInvite,
+  onProfile,
 }: {
   serverUrl: string;
   friend: SocialFriend;
   onBack: () => void;
   onBlock: () => void;
   onInvite: () => void;
+  onProfile?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
@@ -107,9 +131,13 @@ function Chat({
         <button type="button" title="Retour à la liste" className={iconBtn} onClick={onBack}>
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <Avatar avatar={friend.avatar} color={friend.color} size="w-8 h-8" />
+        <button type="button" title={`Voir le profil de ${friend.name}`} onClick={onProfile} className="rounded-xl hover:ring-2 hover:ring-white/30">
+          <Avatar avatar={friend.avatar} color={friend.color} size="w-8 h-8" />
+        </button>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-white truncate">{friend.name}</p>
+          <button type="button" onClick={onProfile} className="block max-w-full text-left text-sm font-semibold text-white truncate hover:underline underline-offset-4">
+            {friend.name}
+          </button>
           <p className="text-xs text-zinc-400">{STATUS[friend.status].label || seenAgo(friend.lastSeen)}</p>
         </div>
         <button type="button" title="L'inviter à une partie" className={iconBtn} onClick={onInvite}>
@@ -187,7 +215,10 @@ export function FriendsPanel({
   onSignIn,
   onInvite,
   openChat,
+  onProfile,
 }: {
+  /** Opens a friend's profile */
+  onProfile?: (f: SocialFriend) => void;
   /** Opens straight on this friend's conversation */
   openChat?: string | null;
   serverUrl: string;
@@ -225,6 +256,7 @@ export function FriendsPanel({
             friend={friend}
             onBack={() => setChatWith(null)}
             onInvite={() => onInvite(friend)}
+            onProfile={onProfile ? () => onProfile(friend) : undefined}
             onBlock={() => {
               setChatWith(null);
               void act(() => blockPlayer(serverUrl, friend.id));
@@ -309,6 +341,7 @@ export function FriendsPanel({
                     <Person
                       key={f.id}
                       p={f}
+                      onProfile={onProfile ? () => onProfile(f) : undefined}
                       sub={
                         <span className="inline-flex items-center gap-1.5">
                           <span className={`w-2 h-2 rounded-full ${STATUS[f.status].dot}`} />
