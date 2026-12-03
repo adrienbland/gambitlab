@@ -2,7 +2,7 @@
 // Runs the releases asked from the admin page. Lives outside the web container, as a user service:
 //   node scripts/release-runner.mjs            watch for requests
 //   node scripts/release-runner.mjs --status   print the state
-// Only five fixed actions exist, and a version must match what this script already knows.
+// Only six fixed actions exist, and a version must match what this script already knows.
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -88,15 +88,31 @@ const run = (cmd, args, opts = {}) =>
   execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024, ...opts }).trim();
 const git = (...args) => run("git", args);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Set while a build runs: the admin's "Arrêter" aborts it. Tests and production switches are never cut. */
+let stopper = null;
+const STOPPED = "Arrêtée à ta demande.";
+function checkStop() {
+  if (stopper?.signal.aborted) throw new Error(STOPPED);
+}
+const pause = async (ms) => {
+  for (let left = ms; left > 0; left -= 1000) {
+    checkStop();
+    await sleep(Math.min(1000, left));
+  }
+  checkStop();
+};
+
 /** Long commands: do not block the status updates. */
 const runLong = (cmd, args, opts = {}) =>
   new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], ...opts });
+    checkStop();
+    const p = spawn(cmd, args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], ...(stopper ? { signal: stopper.signal } : {}), ...opts });
     let tail = "";
     const keep = (d) => (tail = (tail + d).slice(-2000));
     p.stdout.on("data", keep);
     p.stderr.on("data", keep);
-    p.on("error", reject);
+    p.on("error", (err) => reject(stopper?.signal.aborted ? new Error(STOPPED) : err));
     p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} : ${tail.trim().split("\n").slice(-3).join(" | ")}`))));
   });
 
@@ -118,17 +134,26 @@ async function build(version) {
   }
 
   log("Compilation Windows et Linux par GitHub (10 à 20 minutes)");
+  const latestRun = () =>
+    JSON.parse(
+      run("gh", ["run", "list", "--workflow", "release-desktop.yml", "--branch", tag, "--limit", "1", "--json", "databaseId,status,conclusion"]),
+    )[0];
+  // Building again after a stop or a failure: start that compilation over
+  const before = latestRun();
+  if (before?.status === "completed" && before.conclusion !== "success") {
+    run("gh", ["run", "rerun", String(before.databaseId)]);
+    log("Compilation GitHub relancée");
+    await pause(10_000);
+  }
   const until = Date.now() + BUILD_TIMEOUT_MS;
   for (;;) {
     if (Date.now() > until) throw new Error("GitHub met trop de temps.");
-    const [job] = JSON.parse(
-      run("gh", ["run", "list", "--workflow", "release-desktop.yml", "--branch", tag, "--limit", "1", "--json", "status,conclusion"]),
-    );
+    const job = latestRun();
     if (job?.status === "completed") {
       if (job.conclusion !== "success") throw new Error(`La compilation GitHub a échoué (${job.conclusion}).`);
       break;
     }
-    await sleep(20_000);
+    await pause(20_000);
   }
 
   log("Téléchargement et signature des installeurs");
@@ -155,6 +180,7 @@ async function build(version) {
   } finally {
     fs.rmSync(src, { recursive: true, force: true });
   }
+  checkStop();
   state.releases[version] = { builtAt: Date.now() };
   log(`Version ${version} prête à être testée`);
 }
@@ -249,13 +275,62 @@ async function rollback(version) {
   log(`${version} est de retour en production`);
 }
 
-/** One click from the admin: build, then send the same version straight to the test server. */
-async function buildThenTest(version) {
-  await build(version);
-  await toTest(version);
+/** A build can be stopped from the admin: a "stop" request is taken while the build runs. */
+async function stoppable(fn) {
+  stopper = new AbortController();
+  const timer = setInterval(() => {
+    if (takeStopRequest()) {
+      log("Arrêt demandé");
+      stopper.abort();
+    }
+  }, 3000);
+  try {
+    await fn();
+  } finally {
+    clearInterval(timer);
+    // The GitHub compilation of a stopped build is cancelled too
+    if (stopper.signal.aborted && state.job?.version) {
+      try {
+        const [job] = JSON.parse(
+          run("gh", ["run", "list", "--workflow", "release-desktop.yml", "--branch", `v${state.job.version}`, "--limit", "1", "--json", "databaseId,status"]),
+        );
+        if (job && job.status !== "completed") run("gh", ["run", "cancel", String(job.databaseId)]);
+      } catch {
+        // nothing to cancel
+      }
+    }
+    stopper = null;
+  }
 }
 
-const ACTIONS = { build, buildtest: buildThenTest, test: toTest, prod: toProd, rollback };
+function takeStopRequest() {
+  for (const name of fs.existsSync(REQUESTS) ? fs.readdirSync(REQUESTS) : []) {
+    if (!/^\d+-[a-f0-9]{8}\.json$/.test(name)) continue;
+    const file = path.join(REQUESTS, name);
+    try {
+      const st = fs.lstatSync(file);
+      if (!st.isFile() || st.size > 500) continue;
+      if (JSON.parse(fs.readFileSync(file, "utf8")).action !== "stop") continue;
+      fs.rmSync(file, { force: true });
+      return true;
+    } catch {
+      // not a stop request
+    }
+  }
+  return false;
+}
+
+const ACTIONS = {
+  build: (v) => stoppable(() => build(v)),
+  /** One click from the admin: build, then send the same version straight to the test server (that step is never cut). */
+  buildtest: async (v) => {
+    await stoppable(() => build(v));
+    await toTest(v);
+  },
+  test: toTest,
+  prod: toProd,
+  rollback,
+};
 
 function nextRequest() {
   fs.mkdirSync(REQUESTS, { recursive: true });
@@ -267,6 +342,8 @@ function nextRequest() {
     fs.rmSync(file, { force: true, recursive: true });
     try {
       const { action, version } = JSON.parse(text);
+      // "stop" only means something while a build runs (see takeStopRequest)
+      if (action === "stop") continue;
       if (Object.hasOwn(ACTIONS, action) && typeof version === "string" && VERSION.test(version)) return { action, version };
     } catch {
       // ignored below

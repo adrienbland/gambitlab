@@ -4,9 +4,9 @@ import path from "node:path";
 
 /**
  * The admin page can only drop a request here. scripts/release-runner.mjs, outside this container,
- * reads it and runs one of five fixed actions: no Docker, GitHub or signing access in this process.
+ * reads it and runs one of six fixed actions: no Docker, GitHub or signing access in this process.
  */
-export const ACTIONS = ["build", "buildtest", "test", "prod", "rollback"] as const;
+export const ACTIONS = ["build", "buildtest", "stop", "test", "prod", "rollback"] as const;
 export type ReleaseAction = (typeof ACTIONS)[number];
 
 export class Releases {
