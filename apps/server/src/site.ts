@@ -152,7 +152,7 @@ export function registerSiteRoutes(
   const webFile = (name: string, reply: FastifyReply) => {
     const type = WEB_TYPES[path.extname(name)];
     const file = path.join(webDir, name);
-    if (!type || !/^((assets|tuto)\/)?[A-Za-z0-9_.-]+$/.test(name) || name.includes("..") || !fs.existsSync(file)) {
+    if (!type || !/^((assets|tuto)\/|pieces\/[a-z]+\/)?[A-Za-z0-9_.-]+$/.test(name) || name.includes("..") || !fs.existsSync(file)) {
       return reply.status(404).send({ error: "Introuvable." });
     }
     return reply
@@ -160,7 +160,7 @@ export function registerSiteRoutes(
       .header("Cache-Control", name.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache")
       .header(
         "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; " +
+        "default-src 'self'; script-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; " +
           // https: for a player's own AI key, localhost for their own Ollama
           "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'",
       )
@@ -307,7 +307,9 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Coups joués en multijoueur</td><td>Faire fonctionner la partie</td><td>Durée de la salle</td></tr>
 <tr><td>Questions au coach</td><td>Répondre, avec une IA installée sur le serveur</td><td>Non enregistrées</td></tr>
 <tr><td>Synchronisation, seulement si tu l'actives : une copie chiffrée de tes parties, de ton profil et de tes réglages. La clé reste sur tes appareils, le serveur ne peut pas la lire</td><td>Retrouver tes données sur tes appareils</td><td>Jusqu'à ce que tu l'effaces, ou ${SYNC_KEEP_DAYS} jours sans utilisation</td></tr>
-<tr><td>Compte GambitLab, seulement si tu en crées un : identifiant et nom d'utilisateur chez le fournisseur de connexion (GitHub), ton pseudo, les dates de création et de dernière connexion, et pour chaque appareil connecté son type (app Windows, app Linux, navigateur) et ses dates. Aucun mot de passe : la connexion passe par le fournisseur, qui ne nous transmet que ton identifiant et ton nom d'utilisateur</td><td>Te reconnaître et gérer tes connexions</td><td>Jusqu'à la suppression du compte ; une connexion expire après 90 jours sans utilisation</td></tr><tr><td>Sauvegarde du compte, si tu as un compte : tes parties, leurs analyses (les 400 plus récentes), ton profil (pseudo, avatar, présentation, pseudo Chess.com) et tes réglages, pour les retrouver en te connectant sur un autre appareil. Elle n'est pas chiffrée de bout en bout (contrairement à la synchronisation par clé) : le serveur la garde telle quelle, sans la lire ni la transmettre. Les réglages d'IA (adresse, clé) n'en font jamais partie</td><td>Retrouver tes données avec ton compte</td><td>Jusqu'à la suppression de ton compte</td></tr>
+<tr><td>Compte GambitLab, seulement si tu en crées un : identifiant et nom d'utilisateur chez le fournisseur de connexion (GitHub), ton pseudo, les dates de création et de dernière connexion, et pour chaque appareil connecté son type (app Windows, app Linux, navigateur) et ses dates. Aucun mot de passe : la connexion passe par le fournisseur, qui ne nous transmet que ton identifiant et ton nom d'utilisateur</td><td>Te reconnaître et gérer tes connexions</td><td>Jusqu'à la suppression du compte ; une connexion expire après 90 jours sans utilisation</td></tr><tr><td>Photo de profil, seulement si tu en envoies une : l'image, recadrée et réduite (256 × 256) par l'app, débarrassée par le serveur de ses informations cachées (lieu, appareil, date). Visible par tes amis et tes adversaires</td><td>Afficher ton avatar</td><td>Jusqu'à ce que tu la retires ou supprimes ton compte</td></tr>
+<tr><td>Photos publiques Chess.com de tes adversaires : quand une partie Chess.com est affichée, le serveur récupère la photo publique du joueur sur Chess.com et la garde 7 jours, pour que l'app n'ait jamais à contacter Chess.com elle-même</td><td>Afficher l'avatar de l'adversaire</td><td>7 jours</td></tr>
+<tr><td>Sauvegarde du compte, si tu as un compte : tes parties, leurs analyses (les 400 plus récentes), ton profil (pseudo, avatar, présentation, pseudo Chess.com) et tes réglages, pour les retrouver en te connectant sur un autre appareil. Elle n'est pas chiffrée de bout en bout (contrairement à la synchronisation par clé) : le serveur la garde telle quelle, sans la lire ni la transmettre. Les réglages d'IA (adresse, clé) n'en font jamais partie</td><td>Retrouver tes données avec ton compte</td><td>Jusqu'à la suppression de ton compte</td></tr>
 <tr><td>Si tu as un compte : ton code ami, tes amis, les demandes en cours et les joueurs que tu as bloqués</td><td>Faire fonctionner la liste d'amis</td><td>Jusqu'à ce que tu les retires ou que tu supprimes ton compte</td></tr>
 <tr><td>Si tu as un compte : ta présence (en ligne, en partie, dernière activité), visible par tes amis seulement</td><td>Montrer à tes amis si tu es disponible</td><td>En mémoire du serveur, effacée à son redémarrage</td></tr>
 <tr><td>Messages échangés avec tes amis</td><td>Les transmettre</td><td>30 jours. Un message signalé est lu par l'administrateur et gardé un an au plus pour traiter l'abus</td></tr>
@@ -327,7 +329,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       "Conditions d'utilisation",
       `<h1>Conditions d'utilisation</h1>
 <p>GambitLab est gratuit et fourni en l'état, sans garantie de disponibilité ni de résultat.</p>
-<h2>Bon usage</h2><ul><li>Pas de propos injurieux, haineux ou trompeurs dans les pseudos et profils.</li><li>Pas de tentative de perturber le service, de contourner ses limites ou d'accéder aux données d'autrui.</li><li>Pas d'aide extérieure pendant une partie contre une personne sans son accord.</li></ul>
+<h2>Bon usage</h2><ul><li>Pas de propos injurieux, haineux ou trompeurs dans les pseudos et profils.</li><li>Photo de profil : la tienne ou une image qui t'appartient, rien de choquant, d'intime ni la photo de quelqu'un d'autre sans son accord. L'administrateur peut retirer une photo.</li><li>Pas de tentative de perturber le service, de contourner ses limites ou d'accéder aux données d'autrui.</li><li>Pas d'aide extérieure pendant une partie contre une personne sans son accord.</li></ul>
 <h2>Surveillance et accès</h2><p>L'activité du serveur est journalisée comme décrit dans la <a href="/confidentialite">politique de confidentialité</a>. L'accès au serveur peut être limité ou bloqué en cas d'abus. Pour contester un blocage, utilise le <a href="/contact">formulaire de contact</a>.</p>
 <h2>Coach IA</h2><p>Ses réponses sont produites par une IA et peuvent être inexactes.</p>
 <h2>Droits</h2><p>Les composants libres restent soumis à leurs <a href="/licences">licences</a>, qui priment sur ces conditions.</p>`,
@@ -395,6 +397,11 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td><a href="https://github.com/lichess-org/chessground">chessground</a></td><td>GPL-3.0-or-later</td></tr>
 <tr><td><a href="https://github.com/niklasf/chessops">chessops</a></td><td>GPL-3.0-or-later</td></tr>
 <tr><td>Pièces « cburnett », Colin M.L. Burnett</td><td>GPL-2.0-or-later</td></tr>
+<tr><td>Pièces « Merida », Armando Hernandez Marroquin (via Lichess)</td><td>GPL-2.0-or-later</td></tr>
+<tr><td>Pièces « Chessnut », Alexis Luengas (via Lichess)</td><td>Apache-2.0</td></tr>
+<tr><td>Pièces « Celtique », « Fantaisie » et « Spatial », Maurizio Monge (via Lichess)</td><td>MIT</td></tr>
+<tr><td>Pièces « Papier » (papercut), Nikolay Anzarov (via Lichess)</td><td>CC BY 4.0</td></tr>
+<tr><td>Pièces « Minimal » (mpchess), Maxime Chupin (via Lichess)</td><td>GPL-3.0-or-later</td></tr>
 <tr><td>Tauri et ses extensions</td><td>MIT ou Apache-2.0</td></tr>
 <tr><td>React, Fastify, zod, Tailwind CSS</td><td>MIT</td></tr>
 <tr><td>Lucide (icônes)</td><td>ISC</td></tr>

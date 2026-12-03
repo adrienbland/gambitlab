@@ -85,7 +85,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           { img: "profil", caption: "Ton profil : ce que voient tes adversaires en multijoueur." },
           {
             list: [
-              "Pseudo et avatar (icône et couleur) : ils apparaissent sur l'échiquier, dans le résumé des parties et chez tes amis.",
+              "Pseudo et avatar : une icône et sa couleur, ou ta propre photo si tu as un compte (« Ma photo »). Ils apparaissent sur l'échiquier, dans le résumé des parties et chez tes amis.",
               "Présentation et ouverture préférée : visibles quand un adversaire clique sur ton avatar.",
               "Tes statistiques GambitLab : parties, victoires, nulles, défaites.",
               "Compte Chess.com : entre ton pseudo pour récupérer tes dernières parties et tes classements, sans mot de passe.",
@@ -121,6 +121,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
               "« Reprendre » : annule ton dernier coup (si la reprise est autorisée).",
               "« Abandonner » : termine la partie.",
               "« Demander au coach » : pose une question sur la position, ou choisis une suggestion.",
+              "Au-dessus de l'échiquier, le bot te dit ce qu'il voit : « Attention, je menace ta dame », une fourchette, une pièce non défendue...",
             ],
           },
           { tip: "Une partie contre le bot non terminée t'attend sur l'accueil et dans Mes parties : tu la reprends là où tu l'as laissée, pendules comprises." },
@@ -408,10 +409,10 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           { img: "parametres", caption: "Paramètres, onglet Échiquier." },
           {
             list: [
-              "Échiquier : couleurs du plateau, style des pièces, coordonnées, coups possibles, dernier coup surligné, vitesse d'animation.",
+              "Échiquier : couleurs du plateau, 9 jeux de pièces (Net, Classique, Merida, Chessnut, Celtique, Fantaisie, Spatial, Papier, Minimal), coordonnées, coups possibles, dernier coup surligné, vitesse d'animation.",
               "Notation des coups : française (C, F, T, D, R) ou anglaise.",
               "Flèches : flèche du coup joué en analyse, flèches du coach, meilleur coup pendant l'analyse libre.",
-              "Partie : style du bot par défaut, vitesse du bot, barre d'évaluation, commentaires du bot, promotion automatique, coups en avance, confirmation avant d'abandonner.",
+              "Partie : style du bot par défaut, vitesse du bot, barre d'évaluation (et sa version calme contre les bots), commentaires du bot et leur bandeau, promotion automatique, coups en avance, confirmation avant d'abandonner.",
               "Son : activer ou couper les sons.",
             ],
           },

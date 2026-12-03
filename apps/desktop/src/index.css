@@ -2,6 +2,7 @@
 @import "chessground/assets/chessground.brown.css";
 @import "chessground/assets/chessground.cburnett.css";
 @import "./pieces-net.css";
+@import "./pieces-extra.css";
 
 @tailwind base;
 @tailwind components;
@@ -24,7 +25,7 @@
 
 .cg-wrap piece {
   /* Crisp vector shadow for clean visual separation on light & dark squares */
-  filter: drop-shadow(0 2px 2.5px rgba(0, 0, 0, 0.42));
+  filter: drop-shadow(0 1.5px 0.75px rgba(0, 0, 0, 0.38));
 }
 
 .cg-wrap piece.dragging {

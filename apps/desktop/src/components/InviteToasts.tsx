@@ -18,7 +18,7 @@ export function InviteToasts({
       {invites.slice(0, 3).map((i) => (
         <div key={i.id} className="rounded-2xl bg-zinc-900 border border-amber-500/40 shadow-2xl p-3 space-y-2">
           <div className="flex items-center gap-2.5">
-            <Avatar avatar={i.from.avatar} color={i.from.color} size="w-9 h-9" />
+            <Avatar avatar={i.from.avatar} color={i.from.color} photo={i.from.photo} size="w-9 h-9" />
             <div className="min-w-0 flex-1">
               <p className="text-sm text-white">
                 <strong>{i.from.name}</strong> t'invite à jouer

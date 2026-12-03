@@ -39,10 +39,10 @@ function Person({
     <div className="flex items-center gap-3 py-2">
       {onProfile ? (
         <button type="button" title={`Voir le profil de ${p.name}`} onClick={onProfile} className="rounded-xl hover:ring-2 hover:ring-white/30">
-          <Avatar avatar={p.avatar} color={p.color} size="w-9 h-9" />
+          <Avatar avatar={p.avatar} color={p.color} photo={p.photo} size="w-9 h-9" />
         </button>
       ) : (
-        <Avatar avatar={p.avatar} color={p.color} size="w-9 h-9" />
+        <Avatar avatar={p.avatar} color={p.color} photo={p.photo} size="w-9 h-9" />
       )}
       <div className="min-w-0 flex-1">
         {onProfile ? (
@@ -132,7 +132,7 @@ function Chat({
           <ArrowLeft className="w-4 h-4" />
         </button>
         <button type="button" title={`Voir le profil de ${friend.name}`} onClick={onProfile} className="rounded-xl hover:ring-2 hover:ring-white/30">
-          <Avatar avatar={friend.avatar} color={friend.color} size="w-8 h-8" />
+          <Avatar avatar={friend.avatar} color={friend.color} photo={friend.photo} size="w-8 h-8" />
         </button>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={onProfile} className="block max-w-full text-left text-sm font-semibold text-white truncate hover:underline underline-offset-4">

@@ -47,6 +47,7 @@ import { askCoach } from "@gambitlab/ai-coach";
 import {
   BOT_PLAYSTYLE_CATALOG,
   type BotPlaystyle,
+  type BotMoveResponse,
   type CriticalBlunderPuzzle,
   type EngineAnalyzeResponse,
   type GameReviewResponse,
@@ -101,6 +102,7 @@ import {
   fetchFullGameReview,
 } from "./bridge/engine";
 import { linkSync, loadSync, parseCode, syncNow } from "./bridge/sync";
+import { setServerUrl } from "./bridge/serverUrl";
 import { accountSyncNow, fetchReview, pushReview, syncReviews } from "./bridge/accountSync";
 import {
   computeStats,
@@ -146,6 +148,8 @@ interface BotClocks {
 }
 
 interface BotMatch {
+  /** Guided tour: scripted bot, no account, never saved */
+  demo?: boolean;
   id: string;
   startedAt: number;
   humanColor: Side;
@@ -179,6 +183,14 @@ interface BarEval {
 }
 
 const EVEN: BarEval = { evalCpWhite: 0, mateWhite: null, winPercentWhite: 50 };
+/** Guided tour: the bot's answers, by move number (the first legal one is played) */
+const DEMO_REPLIES: string[][] = [
+  ["e7e5", "d7d5", "g8f6"],
+  ["b8c6", "g8f6", "d7d6"],
+  ["d8h4", "f8c5", "g8f6"],
+  ["f8c5", "g8f6", "d7d6"],
+  ["g8f6", "d7d6", "a7a6"],
+];
 const SCREEN_TITLE: Record<ScreenMode, string> = {
   home: "Jouer",
   games: "Mes parties",
@@ -280,6 +292,7 @@ export function App() {
     setDirty((n) => n + 1);
   }, []);
   const serverUrl = channel().test ? channel().url : (settings.serverUrl ?? resolveDefaultServerUrl());
+  setServerUrl(serverUrl);
   const [byokApiKey, setByokApiKey] = useState("");
   /** Optional account (sign-in through GitHub...) */
   const [account, setAccount] = useState<Account | null>(() => loadAccount()?.account ?? null);
@@ -331,7 +344,7 @@ export function App() {
     null,
   );
   const myName = settings.name.trim() || "Joueur";
-  const myProfile = useMemo(() => toPublicProfile(settings, games), [settings, games]);
+  const myProfile = useMemo(() => toPublicProfile(settings, games, account?.photo), [settings, games, account?.photo]);
 
   // Match and analysis keep separate trees: opening one never alters the other.
   const matchTree = useRef(new GameTree());
@@ -359,6 +372,9 @@ export function App() {
   }, []);
   const turnStartedAt = useRef<number | null>(null);
   const [hintStage, setHintStage] = useState<0 | 1 | 2>(0);
+  /** For the guided tour, which reads it outside React's render */
+  const hintStageRef = useRef(hintStage);
+  hintStageRef.current = hintStage;
   const [hintText, setHintText] = useState<string | null>(null);
 
   // Analysis
@@ -620,7 +636,7 @@ export function App() {
               state.yourColor === "white" || state.yourColor === "black"
                 ? (() => {
                     const p = state.profiles?.[state.yourColor === "white" ? "black" : "white"];
-                    return p ? { avatar: p.avatar, color: p.color } : known?.opponentAvatar;
+                    return p ? { avatar: p.avatar, color: p.color, photo: p.photo ?? null } : known?.opponentAvatar;
                   })()
                 : known?.opponentAvatar,
             pgn: tree.toPgn(),
@@ -653,7 +669,7 @@ export function App() {
 
   ensureWsRef.current = ensureWs;
   joinMessage.current = (roomCode) =>
-    JSON.stringify({ type: "join_room", sessionId, clientId: clientId(), appVersion: APP_VERSION, roomCode, playerName: myName, profile: myProfile });
+    JSON.stringify({ type: "join_room", sessionId, clientId: clientId(), appVersion: APP_VERSION, roomCode, playerName: myName, profile: myProfile, ...(accountRef.current ? { authToken: loadAccount()?.token } : {}) });
 
   const sendWs = (payload: Record<string, unknown>) =>
     wsRef.current?.send(JSON.stringify({ sessionId, ...payload }));
@@ -775,14 +791,31 @@ export function App() {
     (screen === "analysis" && !drill) ||
     (screen === "bot_match" && match !== null && !matchEnd && status.turn === match.humanColor);
 
+  /** Last evaluation shown during a bot game, to spot a sudden swing */
+  const lastMatchWin = useRef<number | null>(null);
   useEffect(() => {
     setHintStage(0);
     setHintText(null);
     if (!shouldEvaluate) return;
     const controller = new AbortController();
-    fetchEngineAnalysis(serverUrl, fen, sans, screen === "analysis" ? 13 : 10, 3, controller.signal)
-      .then(setLive)
-      .catch(() => {});
+    const inMatch = screen === "bot_match";
+    void (async () => {
+      let res = await fetchEngineAnalysis(serverUrl, fen, sans, 13, 3, controller.signal);
+      if (inMatch) {
+        // A big swing is checked deeper before the bar moves, unless it comes from a capture or a check
+        const top = res.lines[0];
+        const win = top ? (top.mateWhite != null ? (top.mateWhite > 0 ? 100 : 0) : cpToWinPercent(top.evalCpWhite)) : 50;
+        const last = lastMatchWin.current;
+        const node = matchTree.current.current;
+        const forced = Boolean(node.san && /[x+#]/.test(node.san));
+        if (last != null && Math.abs(win - last) >= 20 && !forced) {
+          res = await fetchEngineAnalysis(serverUrl, fen, sans, 17, 3, controller.signal).catch(() => res);
+        }
+        const t2 = res.lines[0];
+        lastMatchWin.current = t2 ? (t2.mateWhite != null ? (t2.mateWhite > 0 ? 100 : 0) : cpToWinPercent(t2.evalCpWhite)) : last;
+      }
+      setLive(res);
+    })().catch(() => {});
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shouldEvaluate, screen, serverUrl, fen]);
@@ -855,16 +888,21 @@ export function App() {
     } else if (status.isGameOver) next = EVEN;
     else if (matched) next = matched;
     else if (liveHere) next = liveHere;
+    // Bot games: a gentler curve, so that winning a pawn does not fill three quarters of the bar
+    if (next && screen === "bot_match" && settings.calmBar !== false && next.mateWhite == null) {
+      const cp = Math.max(-1500, Math.min(1500, next.evalCpWhite));
+      next = { ...next, winPercentWhite: 50 + 50 * (2 / (1 + Math.exp(-0.0019 * cp)) - 1) };
+    }
     // No fresh number yet: keep the previous one instead of jumping back to 0
     if (next) lastEval.current = next;
     return next ?? lastEval.current;
-  }, [status, matched, liveHere]);
+  }, [status, matched, liveHere, screen, settings.calmBar]);
 
   // ---------------------------------------------------------------- Bot match
   const saveMatch = useCallback(
     (m: BotMatch, end?: { label: string; result: PlayerResult }) => {
       const t = matchTree.current;
-      if (t.root.children.length === 0) return;
+      if (m.demo || t.root.children.length === 0) return;
       const bot = `Bot ${BOT_PLAYSTYLE_CATALOG[m.playstyle].label} (${m.elo})`;
       upsertGame({
         id: m.id,
@@ -944,9 +982,9 @@ export function App() {
 
   const startMatch = (
     color: Side | "random",
-    opts: { fen?: string; resume?: SavedGameRecord } = {},
+    opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean } = {},
   ) => {
-    if (!accountRef.current) {
+    if (!accountRef.current && !opts.demo) {
       needAccount("Jouer contre les bots demande un compte.", () => startMatch(color, opts));
       return;
     }
@@ -955,21 +993,22 @@ export function App() {
       saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
     const now = Date.now();
     const m: BotMatch = {
+      ...(opts.demo ? { demo: true } : {}),
       id: saved?.id ?? `bot_${now}_${Math.random().toString(36).slice(2, 6)}`,
       startedAt: saved?.timestamp ?? now,
       humanColor,
       elo: saved?.bot?.elo ?? settings.botElo,
       playstyle: saved?.bot?.playstyle ?? settings.botPlaystyle,
       // A resumed game keeps the time each side had after the last move
-      minutes: saved ? (saved.clocks?.minutes ?? 0) : settings.botMinutes,
-      increment: saved ? (saved.clocks?.increment ?? 0) : settings.botIncrement,
-      hints: settings.botHints,
-      takeback: settings.botTakeback,
-      coach: settings.botCoach,
+      minutes: opts.demo ? 0 : saved ? (saved.clocks?.minutes ?? 0) : settings.botMinutes,
+      increment: opts.demo ? 0 : saved ? (saved.clocks?.increment ?? 0) : settings.botIncrement,
+      hints: opts.demo || settings.botHints,
+      takeback: opts.demo || settings.botTakeback,
+      coach: opts.demo || settings.botCoach,
     };
     hasMatch.current = true;
     // Chess960 draws a new position for each game
-    matchTree.current = new GameTree(opts.fen ?? (resolveStartFen(settings.botFen) || INITIAL_FEN));
+    matchTree.current = new GameTree(opts.demo ? INITIAL_FEN : (opts.fen ?? (resolveStartFen(settings.botFen) || INITIAL_FEN)));
     if (saved) matchTree.current.loadPgnMoves(saved.pgn);
     const ms = m.minutes * 60_000 || null;
     const resumedClocks = saved?.clocks && matchTree.current.root.children.length > 0;
@@ -987,6 +1026,7 @@ export function App() {
     setBotError(null);
     setBotBubble(null);
     lastEval.current = EVEN;
+    lastMatchWin.current = null;
     resetCoach();
     navigate("bot_match");
     bumpTree();
@@ -1011,8 +1051,16 @@ export function App() {
     let cancelled = false;
     setBotThinking(true);
     setBotError(null);
+    // Guided tour: a scripted reply, worked out here (no server, no account)
+    const demoMove = (): Promise<BotMoveResponse> => {
+      const legal = t.getLegalDests();
+      const ok = (u: string) => legal.get(u.slice(0, 2))?.includes(u.slice(2, 4));
+      const ply = Math.floor(t.current.ply / 2);
+      const wanted = DEMO_REPLIES[ply]?.find(ok) ?? [...legal].flatMap(([from, tos]) => tos.map((to) => from + to))[0]!;
+      return Promise.resolve({ uci: wanted, san: "", evalCpWhite: 0, source: "style_engine", flavorLine: "À toi de jouer !" });
+    };
     void Promise.all([
-      fetchBotMove(serverUrl, t.current.fen, sansOf(t.getPathToCurrent()), {
+      match.demo ? demoMove() : fetchBotMove(serverUrl, t.current.fen, sansOf(t.getPathToCurrent()), {
         engine: "maia2",
         elo: match.elo,
         adaptive: false,
@@ -1789,7 +1837,7 @@ export function App() {
 
   // ------------------------------------------------------------------- Players
   const material = useMemo(() => getMaterialSummary(boardFen, tree.root.fen), [boardFen, tree]);
-  const myAvatar = <Avatar avatar={settings.avatar} color={settings.avatarColor} />;
+  const myAvatar = <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} />;
 
   const renderPlayer = (side: Side) => {
     const common = {
@@ -1807,7 +1855,7 @@ export function App() {
           name={name ?? "En attente d'un joueur..."}
           subtitle={room.yourColor === side ? "Toi" : undefined}
           avatar={
-            <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} />
+            <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} photo={profile?.photo} />
           }
           onShowProfile={name && profile ? () => setShownProfile({ name, profile }) : undefined}
           baseClockMs={room.clocks.initialSeconds === 0 ? null : side === "white" ? room.clocks.whiteMs : room.clocks.blackMs}
@@ -2109,6 +2157,22 @@ export function App() {
     }, 900);
     return () => clearTimeout(t);
   }, [tour, news, updateRequired, unread, screen, account]);
+  /** The tour's practice game: started once, thrown away at the end */
+  const demoActive = useRef(false);
+  const startDemo = () => {
+    demoActive.current = true;
+    startMatch("white", { demo: true });
+  };
+  const exitDemo = () => {
+    if (!demoActive.current) return;
+    demoActive.current = false;
+    hasMatch.current = false;
+    setMatch(null);
+    setMatchEnd(null);
+    setBotBubble(null);
+    matchTree.current = new GameTree();
+    bumpTree();
+  };
   const startTour = () => {
     setTourOffer(false);
     // Never two windows in one launch: the tour itself ends on the account
@@ -2132,12 +2196,54 @@ export function App() {
       title: "Jouer contre un bot",
       text: "Choisis sa force en Elo, son style de jeu, la cadence et ta couleur, puis « Jouer ». « Plus de réglages » ajoute les indices, la reprise de coup, le coach ou une position de départ à toi.",
       target: '[data-tour="bot"]',
-      before: () => goTo("home"),
+      before: () => {
+        exitDemo();
+        goTo("home");
+      },
+    },
+    {
+      title: "Essaie : une partie pour de faux",
+      text: "Une vraie partie contre le bot, sauf qu'elle ne compte pas et n'est pas enregistrée. Tu as les Blancs : joue ton premier coup en glissant une pièce.",
+      target: ".cg-wrap",
+      before: () => {
+        if (!demoActive.current) startDemo();
+      },
+      waitFor: () => matchTree.current.root.children.length > 0,
+      waitText: "En attente de ton coup...",
+    },
+    {
+      title: "Le bot te répond",
+      text: "Il joue, puis te dit ce qu'il voit : une menace sur ta dame, une pièce non défendue, un échec... Ce bandeau se règle dans Paramètres, onglet Partie.",
+      target: '[data-tour="bot-band"]',
+      before: () => {
+        if (!demoActive.current) startDemo();
+      },
+      waitFor: () => matchTree.current.current.ply >= 2,
+      waitText: "Le bot réfléchit...",
+    },
+    {
+      title: "Demande un indice",
+      text: "Bloqué ? « Un indice » entoure la pièce à jouer ; un deuxième clic montre le coup en flèche. À essayer maintenant.",
+      target: '[data-tour="hint"]',
+      before: () => {
+        if (!demoActive.current) startDemo();
+      },
+      waitFor: () => hintStageRef.current > 0,
+      waitText: "Clique sur « Un indice »...",
+    },
+    {
+      title: "Quelques gestes utiles",
+      text: "Tu peux jouer pendant le tour du bot : ton coup part dès qu'il a joué (coup en avance). Clic droit et glisser pour dessiner une flèche, clic molette pour les effacer.",
+      target: ".cg-wrap",
     },
     {
       title: "Jouer avec un ami",
       text: "« Créer une salle » donne un code à 4 chiffres à envoyer à ton ami. Pour rejoindre la salle d'un ami, entre son code dans « Rejoindre » : pas besoin de compte pour ça.",
       target: '[data-tour="friend"]',
+      before: () => {
+        exitDemo();
+        goTo("home");
+      },
     },
     {
       title: "Des idées de modes",
@@ -2266,7 +2372,7 @@ export function App() {
       // In the app: a small card for a new message, unless the conversation panel is open
       if (friendsOpen) return;
       const f = social.friends.find((x) => x.unread > (before.friends.find((y) => y.id === x.id)?.unread ?? 0));
-      if (f) setMsgToast({ id: f.id, name: f.name, avatar: f.avatar, color: f.color, count: f.unread });
+      if (f) setMsgToast({ id: f.id, name: f.name, avatar: f.avatar, color: f.color, photo: f.photo, count: f.unread });
       return;
     }
     for (const f of social.friends) {
@@ -2283,7 +2389,7 @@ export function App() {
   const socialBadge = social
     ? social.incoming.length + social.invites.length + social.friends.reduce((n, f) => n + f.unread, 0)
     : 0;
-  const [msgToast, setMsgToast] = useState<{ id: string; name: string; avatar: string; color: string; count: number } | null>(null);
+  const [msgToast, setMsgToast] = useState<{ id: string; name: string; avatar: string; color: string; photo?: string | null; count: number } | null>(null);
   const [chatTarget, setChatTarget] = useState<string | null>(null);
   useEffect(() => {
     if (!msgToast) return;
@@ -2354,7 +2460,7 @@ export function App() {
 
   return (
     <div
-      className={`app-shell flex flex-col text-zinc-100 ${settings.pieceSet === "net" ? "pieces-net" : ""} ${phone ? "is-phone" : ""}`}
+      className={`app-shell flex flex-col text-zinc-100 ${settings.pieceSet === "classic" ? "" : `pieces-${settings.pieceSet}`} ${phone ? "is-phone" : ""}`}
     >
       {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
       {friendsOpen && (
@@ -2391,7 +2497,7 @@ export function App() {
           }}
           className="fixed z-[60] top-16 right-3 w-72 text-left rounded-2xl bg-zinc-900 border border-sky-500/40 shadow-2xl p-3 flex items-center gap-2.5 hover:border-sky-400 transition"
         >
-          <Avatar avatar={msgToast.avatar} color={msgToast.color} size="w-9 h-9" />
+          <Avatar avatar={msgToast.avatar} color={msgToast.color} photo={msgToast.photo} size="w-9 h-9" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm text-white truncate">
               <strong>{msgToast.name}</strong> t'a écrit
@@ -2421,7 +2527,7 @@ export function App() {
         <div className="fixed inset-0 z-[70] bg-black/60 grid place-items-center p-4" role="dialog" aria-label={`Défier ${challenge.name}`} onClick={() => setChallenge(null)}>
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-zinc-900 border border-white/10 shadow-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3">
-              <Avatar avatar={challenge.avatar} color={challenge.color} size="w-10 h-10" />
+              <Avatar avatar={challenge.avatar} color={challenge.color} photo={challenge.photo} size="w-10 h-10" />
               <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-bold text-white truncate">Défier {challenge.name}</h2>
                 <p className="text-xs text-zinc-400">Choisis les règles : la salle se crée et {challenge.name} reçoit l'invitation.</p>
@@ -2487,7 +2593,19 @@ export function App() {
           }}
         />
       )}
-      {tour && <Tour steps={tourSteps} onClose={() => setTour(false)} />}
+      {tour && (
+        <Tour
+          steps={tourSteps}
+          onClose={() => {
+            setTour(false);
+            // Never leave the practice game behind
+            if (demoActive.current) {
+              exitDemo();
+              goTo("home");
+            }
+          }}
+        />
+      )}
       {accountGate && !updateRequired && (
         <LoginPrompt
           serverUrl={serverUrl}
@@ -2651,7 +2769,7 @@ export function App() {
             onClick={() => goTo("profile")}
             className="relative"
           >
-            <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-8 h-8" />
+            <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-8 h-8" />
             {account && (
               <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-zinc-950" />
             )}
@@ -2665,7 +2783,7 @@ export function App() {
           <UpdateBanner serverUrl={serverUrl} />
           <section className="home-hero rounded-3xl border border-white/10 p-4 sm:p-6 lg:p-8 flex flex-wrap items-center gap-4 sm:gap-6">
             <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
-              <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-14 h-14 sm:w-16 sm:h-16" />
+              <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-14 h-14 sm:w-16 sm:h-16" />
             </button>
             <div className="flex-1 min-w-[10rem]">
               <h1 className="font-display text-3xl lg:text-4xl text-white">Bonjour {myName}</h1>
@@ -3113,9 +3231,9 @@ export function App() {
         <main className="board-main flex-1 w-full max-w-[1720px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
           <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
             <div className="board-col">{renderPlayer(opposite(orientation))}</div>
-            {screen === "bot_match" && match && settings.showBotChat && settings.botChatTop !== false && (
+            {screen === "bot_match" && match && ((settings.showBotChat && settings.botChatTop !== false) || match.demo) && (
               // Always the same height: the board must not move when the bot speaks
-              <div className="board-col">
+              <div className="board-col" data-tour="bot-band">
                 <div
                   aria-live="polite"
                   className={`h-11 rounded-xl px-3 flex items-center gap-2.5 text-sm border transition-colors ${
@@ -3260,13 +3378,13 @@ export function App() {
                   <Card className="!p-4 space-y-3">
                     {botError && <p className="text-sm text-red-300">{botError}</p>}
                     <div className={match.hints && match.takeback ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
-                      {match.hints && <Btn
+                      {match.hints && <span data-tour="hint" className="contents"><Btn
                         disabled={status.turn !== match.humanColor}
                         onClick={() => void showHint(hintStage === 0 ? 1 : 2)}
                       >
                         <Lightbulb className="w-4 h-4 text-amber-400" />
                         {hintStage === 0 ? "Un indice" : "La solution"}
-                      </Btn>}
+                      </Btn></span>}
                       {match.takeback && <Btn disabled={matchTree.current.current.ply === 0} onClick={takeBack}>
                         <Undo2 className="w-4 h-4" /> Reprendre
                       </Btn>}
@@ -3349,7 +3467,7 @@ export function App() {
                           <div className="space-y-1.5 max-h-48 overflow-y-auto">
                             {invitable.map((f) => (
                               <div key={f.id} className="flex items-center gap-2">
-                                <Avatar avatar={f.avatar} color={f.color} size="w-7 h-7" />
+                                <Avatar avatar={f.avatar} color={f.color} photo={f.photo} size="w-7 h-7" />
                                 <span className="min-w-0 flex-1">
                                   <span className="block text-sm text-zinc-100 truncate">{f.name}</span>
                                   <span className="block text-[11px] text-zinc-500">

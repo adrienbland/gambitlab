@@ -20,6 +20,8 @@ export interface SocialPerson {
   name: string;
   avatar: string;
   color: string;
+  /** Own picture ("/api/photos/..."), or null */
+  photo: string | null;
 }
 export interface SocialFriend extends SocialPerson {
   status: "online" | "playing" | "offline";
@@ -95,7 +97,9 @@ export function registerSocialRoutes(
     code: db.prepare("SELECT code FROM friend_codes WHERE user_id = ?"),
     addCode: db.prepare("INSERT INTO friend_codes (user_id, code) VALUES (?, ?)"),
     byCode: db.prepare("SELECT user_id FROM friend_codes WHERE code = ?"),
-    person: db.prepare("SELECT id, name, avatar, color FROM users WHERE id = ?"),
+    person: db.prepare(
+      "SELECT id, name, avatar, color, CASE WHEN photo_v > 0 THEN '/api/photos/' || id || '?v=' || photo_v END AS photo FROM users WHERE id = ?",
+    ),
     friendship: db.prepare("SELECT status, requested_by FROM friendships WHERE a = ? AND b = ?"),
     friendships: db.prepare("SELECT a, b, status, requested_by FROM friendships WHERE a = ? OR b = ?"),
     request: db.prepare("INSERT INTO friendships (a, b, status, requested_by, created_at) VALUES (?, ?, 'pending', ?, ?)"),
@@ -234,6 +238,7 @@ export function registerSocialRoutes(
       profile: {
         avatar: person.avatar,
         color: person.color,
+        ...(person.photo ? { photo: person.photo } : {}),
         bio: text(st.bio, 160),
         favoriteOpening: text(st.favoriteOpening, 60),
         stats: { games: done.length, wins: count("win"), draws: count("draw"), losses: count("loss") },

@@ -1,5 +1,8 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import Database from "better-sqlite3";
+import { cleanPhoto } from "./photo.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 /**
@@ -148,9 +151,14 @@ export interface AccountUser {
   name: string;
   avatar: string;
   color: string;
+  /** Own picture, served by us ("/api/photos/<id>?v=<n>"), or null */
+  photo: string | null;
   createdAt: number;
   identities: { provider: string; login: string }[];
 }
+
+/** Address of a player's picture, versioned so that a new one is not hidden by caches */
+export const photoPath = (id: string, v: number) => (v > 0 ? `/api/photos/${id}?v=${v}` : null);
 
 export function registerAccountRoutes(
   app: FastifyInstance,
@@ -178,6 +186,11 @@ export function registerAccountRoutes(
   const columns = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("avatar")) db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT 'knight'");
   if (!columns.includes("color")) db.exec("ALTER TABLE users ADD COLUMN color TEXT NOT NULL DEFAULT 'amber'");
+  if (!columns.includes("photo_v")) db.exec("ALTER TABLE users ADD COLUMN photo_v INTEGER NOT NULL DEFAULT 0");
+  const photoDir = path.join(path.dirname(dbFile), "photos");
+  fs.mkdirSync(photoDir, { recursive: true });
+  const photoFiles = (id: string) => ["webp", "jpg"].map((ext) => path.join(photoDir, `${id}.${ext}`));
+  const removePhotoFiles = (id: string) => photoFiles(id).forEach((f) => fs.rmSync(f, { force: true }));
 
   const q = {
     identity: db.prepare("SELECT user_id FROM identities WHERE provider = ? AND subject = ?"),
@@ -188,7 +201,9 @@ export function registerAccountRoutes(
     session: db.prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?"),
     touchSession: db.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?"),
     touchUser: db.prepare("UPDATE users SET last_seen = ? WHERE id = ?"),
-    user: db.prepare("SELECT id, name, avatar, color, created_at FROM users WHERE id = ?"),
+    user: db.prepare("SELECT id, name, avatar, color, photo_v, created_at FROM users WHERE id = ?"),
+    setPhoto: db.prepare("UPDATE users SET photo_v = ? WHERE id = ?"),
+    withPhotos: db.prepare("SELECT id, name, photo_v FROM users WHERE photo_v > 0 ORDER BY name"),
     identities: db.prepare("SELECT provider, login FROM identities WHERE user_id = ?"),
     sessions: db.prepare("SELECT device, created_at, expires_at FROM sessions WHERE user_id = ?"),
     rename: db.prepare("UPDATE users SET name = ?, avatar = ?, color = ? WHERE id = ?"),
@@ -214,13 +229,14 @@ export function registerAccountRoutes(
   };
 
   const userOf = (id: string): AccountUser | null => {
-    const u = q.user.get(id) as { id: string; name: string; avatar: string; color: string; created_at: number } | undefined;
+    const u = q.user.get(id) as { id: string; name: string; avatar: string; color: string; photo_v: number; created_at: number } | undefined;
     if (!u) return null;
     return {
       id: u.id,
       name: u.name,
       avatar: u.avatar,
       color: u.color,
+      photo: photoPath(u.id, u.photo_v),
       createdAt: u.created_at,
       identities: q.identities.all(id) as AccountUser["identities"],
     };
@@ -536,7 +552,45 @@ export function registerAccountRoutes(
     return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, exportedAt: new Date().toISOString() };
   });
 
+  // ------------------------------------------------------------------ Profile picture
+  app.put<{ Body: { image?: unknown } }>(
+    "/api/me/photo",
+    { preHandler: requireUser, bodyLimit: 400 * 1024, config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } },
+    async (request, reply) => {
+      const raw = request.body?.image;
+      const photo = typeof raw === "string" && /^[A-Za-z0-9+/=]+$/.test(raw) ? cleanPhoto(Buffer.from(raw, "base64")) : null;
+      if (!photo) return reply.status(400).send({ error: "Image refusée : une photo WebP ou JPEG de moins de 200 Ko." });
+      const id = authOf(request).userId;
+      removePhotoFiles(id);
+      fs.writeFileSync(path.join(photoDir, `${id}.${photo.type}`), photo.bytes, { mode: 0o644 });
+      const current = (q.user.get(id) as { photo_v: number }).photo_v;
+      q.setPhoto.run(Math.max(current, 0) + 1, id);
+      return userOf(id);
+    },
+  );
+  app.delete("/api/me/photo", { preHandler: requireUser }, async (request) => {
+    const id = authOf(request).userId;
+    removePhotoFiles(id);
+    q.setPhoto.run(0, id);
+    return userOf(id);
+  });
+  app.get<{ Params: { id: string } }>(
+    "/api/photos/:id",
+    { schema: { params: { type: "object", properties: { id: { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" } } } } },
+    async (request, reply) => {
+      const file = photoFiles(request.params.id).find((f) => fs.existsSync(f));
+      if (!file) return reply.status(404).send({ error: "Pas de photo." });
+      return reply
+        .type(file.endsWith(".webp") ? "image/webp" : "image/jpeg")
+        // Versioned address: a new picture has a new ?v=, so the old one can stay cached
+        .header("Cache-Control", "public, max-age=604800")
+        .header("X-Content-Type-Options", "nosniff")
+        .send(fs.readFileSync(file));
+    },
+  );
+
   app.delete("/api/me", { preHandler: requireUser }, async (request) => {
+    removePhotoFiles(authOf(request).userId);
     q.deleteUser.run(authOf(request).userId); // identities and sessions follow (ON DELETE CASCADE)
     return { ok: true };
   });
@@ -555,6 +609,13 @@ export function registerAccountRoutes(
     userOf,
     signedIn: (request) => authenticate(request)?.userId ?? null,
     userIdOfToken,
+    photos: {
+      list: () => (q.withPhotos.all() as { id: string; name: string; photo_v: number }[]).map((u) => ({ id: u.id, name: u.name, photo: photoPath(u.id, u.photo_v)! })),
+      remove: (id: string) => {
+        removePhotoFiles(id);
+        q.setPhoto.run(0, id);
+      },
+    },
   };
 }
 
@@ -567,4 +628,6 @@ export interface AccountsApi {
   /** Signed-in player of a request ("Authorization: Bearer"), or null */
   signedIn: (request: FastifyRequest) => string | null;
   userIdOfToken: (token: unknown) => string | null;
+  /** Profile pictures, for the admin (moderation) */
+  photos: { list: () => { id: string; name: string; photo: string }[]; remove: (id: string) => void };
 }

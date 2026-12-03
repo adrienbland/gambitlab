@@ -4,7 +4,7 @@ import type { AppSettings, SavedGameRecord } from "../bridge/storage";
 import { computeStats } from "../bridge/storage";
 import { SyncCard } from "./SyncCard";
 import { AccountCard } from "./AccountCard";
-import type { Account } from "../bridge/account";
+import { removePhoto, uploadPhoto, type Account } from "../bridge/account";
 import { Avatar, AVATAR_COLORS, AVATARS, Btn, Card, Field, INPUT, Toggle } from "./ui";
 
 export function ProfileScreen({
@@ -31,6 +31,8 @@ export function ProfileScreen({
 }) {
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const stats = computeStats(games);
   const winRate = stats.games ? Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100) : 0;
@@ -55,7 +57,7 @@ export function ProfileScreen({
     <div className="max-w-4xl w-full mx-auto px-4 py-8 grid md:grid-cols-2 gap-5 items-start">
       <Card>
         <div className="flex items-center gap-4 mb-3">
-          <Avatar avatar={settings.avatar} color={settings.avatarColor} size="w-16 h-16" />
+          <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-16 h-16" />
           <div>
             <h1 className="text-xl font-bold text-white">{settings.name || "Joueur"}</h1>
             <p className="text-sm text-zinc-400">
@@ -76,6 +78,18 @@ export function ProfileScreen({
         <div className="py-2 space-y-2">
           <span className="block text-sm text-zinc-100">Avatar</span>
           <div className="flex flex-wrap gap-2">
+            {account?.photo && (
+              <button
+                type="button"
+                title="Ma photo"
+                onClick={() => update({ avatar: "photo" })}
+                className={`rounded-xl ring-2 transition ${
+                  settings.avatar === "photo" ? "ring-white" : "ring-transparent opacity-60 hover:opacity-100"
+                }`}
+              >
+                <Avatar avatar="photo" color={settings.avatarColor} photo={account.photo} />
+              </button>
+            )}
             {Object.keys(AVATARS).map((id) => (
               <button
                 key={id}
@@ -103,6 +117,65 @@ export function ProfileScreen({
               />
             ))}
           </div>
+        </div>
+
+        <div className="py-2 space-y-1.5">
+          <span className="block text-sm text-zinc-100">Ma photo</span>
+          {account ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <label className={`px-3 py-2 rounded-xl text-sm border border-zinc-700 hover:border-zinc-500 cursor-pointer ${photoBusy ? "opacity-50 pointer-events-none" : ""}`}>
+                  {account.photo ? "Changer la photo" : "Ajouter une photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      setPhotoBusy(true);
+                      setPhotoMsg(null);
+                      void uploadPhoto(serverUrl, file)
+                        .then((a) => {
+                          onAccountChange(a);
+                          update({ avatar: "photo" });
+                          setPhotoMsg("Photo enregistrée : tes amis et tes adversaires la voient.");
+                        })
+                        .catch((err: unknown) => setPhotoMsg(err instanceof Error ? err.message : String(err)))
+                        .finally(() => setPhotoBusy(false));
+                    }}
+                  />
+                </label>
+                {account.photo && (
+                  <button
+                    type="button"
+                    disabled={photoBusy}
+                    onClick={() => {
+                      setPhotoBusy(true);
+                      void removePhoto(serverUrl)
+                        .then((a) => {
+                          onAccountChange(a);
+                          if (settings.avatar === "photo") update({ avatar: "knight" });
+                          setPhotoMsg("Photo retirée.");
+                        })
+                        .catch((err: unknown) => setPhotoMsg(err instanceof Error ? err.message : String(err)))
+                        .finally(() => setPhotoBusy(false));
+                    }}
+                    className="px-3 py-2 rounded-xl text-sm text-zinc-400 hover:text-red-300"
+                  >
+                    Retirer
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-zinc-500">
+                Recadrée en carré et allégée sur ton appareil ; les informations cachées de la photo (lieu, appareil) sont retirées. Pas de photo choquante ou de quelqu'un d'autre.
+              </p>
+            </>
+          ) : (
+            <p className="text-xs text-zinc-500">Connecte-toi (carte Compte, plus bas) pour mettre ta propre photo.</p>
+          )}
+          {photoMsg && <p className="text-xs text-amber-300">{photoMsg}</p>}
         </div>
 
         <Field label="Présentation">

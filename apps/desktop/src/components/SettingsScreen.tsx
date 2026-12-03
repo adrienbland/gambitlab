@@ -106,11 +106,18 @@ export function SettingsScreen({
             </div>
             <div className="py-2 space-y-2">
               <span className="block text-sm text-zinc-100">Pièces</span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(
                   [
                     ["net", "Net", "gras, lisible partout"],
                     ["classic", "Classique", "traits fins"],
+                    ["merida", "Merida", "le style des livres d'échecs"],
+                    ["chessnut", "Chessnut", "moderne, contrasté"],
+                    ["celtic", "Celtique", "élégant, ombré"],
+                    ["fantasy", "Fantaisie", "détaillé, médiéval"],
+                    ["spatial", "Spatial", "lignes effilées"],
+                    ["papercut", "Papier", "doux, découpé"],
+                    ["mpchess", "Minimal", "silhouettes pleines"],
                   ] as const
                 ).map(([id, label, hint]) => (
                   <button
@@ -169,6 +176,11 @@ export function SettingsScreen({
               label="Messages du bot en grand, au-dessus de l'échiquier (menaces, échecs, pièces en prise)"
               value={settings.botChatTop !== false}
               onChange={(v) => update({ botChatTop: v })}
+            />
+            <Toggle
+              label="Barre d'évaluation calme contre les bots (moins de grands sauts)"
+              value={settings.calmBar !== false}
+              onChange={(v) => update({ calmBar: v })}
             />
             <Toggle label="Promotion automatique en dame" value={settings.autoQueen} onChange={(v) => update({ autoQueen: v })} />
             <Toggle label="Coups en avance" hint="Joue pendant le tour de l'adversaire : ton coup part dès qu'il a joué" value={settings.premoves} onChange={(v) => update({ premoves: v })} />

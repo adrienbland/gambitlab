@@ -47,6 +47,7 @@ import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
+import { registerChessComAvatars } from "./chesscom-avatars.js";
 import { resolveDefaultStockfishPath, StockfishPool, UnsupportedPositionError } from "./stockfish.js";
 import {
   fetchChessComProfileAndGames,
@@ -111,6 +112,16 @@ interface LiveRoom {
 }
 
 const rooms = new Map<string, LiveRoom>();
+/** A room profile keeps a picture only if it is the signed-in player's own */
+const ownProfile = (profile: PlayerProfile | undefined, token: unknown): PlayerProfile | null => {
+  if (!profile) return null;
+  if (!profile.photo) return profile;
+  const id = accounts.userIdOfToken(token);
+  const mine = id ? accounts.userOf(id)?.photo : null;
+  if (mine === profile.photo) return profile;
+  const { photo: _photo, ...rest } = profile;
+  return rest;
+};
 const ROOMS_FILE = path.join(REPO_ROOT, "apps/server/data/rooms.json");
 const MAX_ROOMS = 500;
 const EMPTY_ROOM_TTL_MS = 30 * 60_000;
@@ -379,6 +390,7 @@ app.addHook("onSend", async (_request, reply, payload) => {
 
 const site = registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
 registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
+registerChessComAvatars(app, path.join(DATA_DIR, "chesscom-avatars"));
 const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambitlab.db"), page: site.page });
 registerSocialRoutes(app, {
   accounts,
@@ -408,6 +420,7 @@ registerAdminRoutes(app, {
   aiOk: checkOllamaStatus,
   blocks,
   messages,
+  photos: accounts.photos,
   releases: SITE_ENV === "test" ? null : new Releases(path.join(DATA_DIR, "control")),
   onBlocked: (block) => {
     for (const c of connections) {
@@ -722,8 +735,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
             black: creatorIsWhite ? null : evt.playerName,
           },
           profiles: {
-            white: creatorIsWhite ? (evt.profile ?? null) : null,
-            black: creatorIsWhite ? null : (evt.profile ?? null),
+            white: creatorIsWhite ? ownProfile(evt.profile, evt.authToken) : null,
+            black: creatorIsWhite ? null : ownProfile(evt.profile, evt.authToken),
           },
           initialSeconds: evt.initialSeconds,
           incrementSeconds: evt.incrementSeconds,
@@ -771,8 +784,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           room.blackSessionId = evt.sessionId;
           room.players.black = evt.playerName;
         }
-        if (room.whiteSessionId === evt.sessionId) room.profiles.white = evt.profile ?? null;
-        else if (room.blackSessionId === evt.sessionId) room.profiles.black = evt.profile ?? null;
+        if (room.whiteSessionId === evt.sessionId) room.profiles.white = ownProfile(evt.profile, evt.authToken);
+        else if (room.blackSessionId === evt.sessionId) room.profiles.black = ownProfile(evt.profile, evt.authToken);
 
         if (room.whiteSessionId && room.blackSessionId && room.status === "waiting") {
           room.status = "active";

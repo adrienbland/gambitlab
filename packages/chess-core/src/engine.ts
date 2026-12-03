@@ -39,6 +39,8 @@ export function parseUciAnalysis(fen: string, rawLines: string[]): RawMultiPvRes
 
   for (const line of rawLines) {
     if (!line.startsWith("info ") || !line.includes(" pv ")) continue;
+    // A score marked lowerbound/upperbound is a provisional bound from a re-search, not an evaluation
+    if (/\b(lowerbound|upperbound)\b/.test(line)) continue;
     const depthMatch = /\bdepth (\d+)/.exec(line);
     const mpvMatch = /\bmultipv (\d+)/.exec(line);
     const scoreMatch = /\bscore (cp|mate) (-?\d+)/.exec(line);

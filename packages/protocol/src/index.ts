@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// In the app (browser, Tauri), the security policy forbids eval: tell zod not to probe for it,
+// otherwise its test shows a CSP warning in the console. The server keeps the fast path.
+if ("document" in globalThis) z.config({ jitless: true });
+
 // ============================================================================
 // 1. Bot Engine & Playstyle Matrix (Elo x Playstyle)
 // ============================================================================
@@ -409,6 +413,8 @@ export const PlayerProfileSchema = z.object({
   color: z.string().max(20),
   bio: z.string().max(160).default(""),
   favoriteOpening: z.string().max(60).default(""),
+  /** Own picture, only as served by GambitLab (never an outside address: no tracking pixels) */
+  photo: z.string().regex(/^\/api\/photos\/[A-Za-z0-9_-]{1,64}\?v=\d{1,9}$/).optional(),
   stats: z.object({
     games: z.number().int().min(0),
     wins: z.number().int().min(0),
@@ -453,6 +459,8 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     clientId: z.string().regex(/^[a-z0-9]{16,40}$/),
     appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
     profile: PlayerProfileSchema.optional(),
+    /** Session token, when signed in: proves the picture in the profile is the player's own */
+    authToken: z.string().max(200).optional(),
   }),
   z.object({
     type: z.literal("make_move"),

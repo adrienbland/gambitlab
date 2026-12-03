@@ -6,6 +6,8 @@ export interface SocialPerson {
   name: string;
   avatar: string;
   color: string;
+  /** Own picture ("/api/photos/..."), or null */
+  photo?: string | null;
 }
 export interface SocialFriend extends SocialPerson {
   status: "online" | "playing" | "offline";

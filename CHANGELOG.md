@@ -5,6 +5,10 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ## [0.7.8] - 2026-12-03
 
 ### Nouveau
+- Photo de profil : mets ta propre photo (si tu as un compte). Elle est recadrée, allégée et débarrassée de ses informations cachées (lieu, appareil).
+- 7 nouveaux jeux de pièces : Merida, Chessnut, Celtique, Fantaisie, Spatial, Papier et Minimal.
+- La visite guidée te fait jouer une petite partie d'essai contre le bot (sans compte, rien n'est enregistré) : ton premier coup, la réponse du bot, un indice.
+- Les vraies photos Chess.com de tes adversaires dans Mes parties et le résumé.
 - Défier un ami : tu choisis maintenant la cadence, ta couleur et la position (ou un de tes modes) avant d'envoyer le défi.
 - Salle d'attente : invite tes amis directement depuis la salle que tu viens de créer.
 - Profil de tes amis : clique sur leur avatar ou leur pseudo pour voir leur présentation, leur ouverture préférée et leurs statistiques.
@@ -12,6 +16,11 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
 
 ### Corrigé
+- Barre d'évaluation contre les bots plus calme : calcul plus poussé, échelle plus douce, et les grands sauts sont vérifiés avant d'être affichés (réglable).
+- Les évaluations provisoires de Stockfish (pendant qu'il affine sa recherche) ne sont plus prises pour de vraies évaluations.
+- Linux : le son marche dans l'AppImage.
+- Plus d'avertissement de sécurité dans la console de la version web.
+- Ombre des pièces « Classique » plus nette.
 - Admin : plus de déconnexion à chaque passage en production.
 
 ## [0.7.7] - 2026-12-03

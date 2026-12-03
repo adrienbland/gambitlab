@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { serverUrlNow } from "../bridge/serverUrl";
 import { Bot, FileUp, Globe, Play, Search, Trash2, Users } from "lucide-react";
 import type { GameMode, SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
@@ -97,8 +98,31 @@ export const opponentOf = (g: SavedGameRecord) => (g.playerColor === "black" ? g
 /** Round avatar of the opponent: the bot icon, or their initial on a colour of their own */
 export function OpponentAvatar({ game, size = "w-7 h-7 text-xs" }: { game: SavedGameRecord; size?: string }) {
   const name = opponentOf(game) || "?";
-  if (game.opponentAvatar) return <Avatar avatar={game.opponentAvatar.avatar} color={game.opponentAvatar.color} size={size} />;
+  if (game.opponentAvatar) return <Avatar avatar={game.opponentAvatar.avatar} color={game.opponentAvatar.color} photo={game.opponentAvatar.photo} size={size} />;
+  if (game.mode === "chesscom" && /^[A-Za-z0-9_-]{2,40}$/.test(name)) return <ChessComAvatar name={name} size={size} />;
   return <NameAvatar name={name} bot={game.mode === "bot"} size={size} />;
+}
+
+/** Players without a picture on Chess.com, so their initial shows at once next time */
+const noPicture = new Set<string>();
+/** The Chess.com picture of a player, through our server; the initial if there is none */
+function ChessComAvatar({ name, size }: { name: string; size: string }) {
+  const [failed, setFailed] = useState(noPicture.has(name.toLowerCase()));
+  const base = serverUrlNow();
+  if (failed || !base) return <NameAvatar name={name} size={size} />;
+  return (
+    <img
+      src={`${base}/api/chesscom/avatar/${encodeURIComponent(name)}`}
+      alt={name}
+      title={name}
+      loading="lazy"
+      className={`${size} shrink-0 rounded-full object-cover bg-zinc-800`}
+      onError={() => {
+        noPicture.add(name.toLowerCase());
+        setFailed(true);
+      }}
+    />
+  );
 }
 
 /** Avatar from a name alone: the bot icon, or the initial on a colour of its own */
