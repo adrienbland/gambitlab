@@ -277,7 +277,7 @@ export function AccountCard({
         />
       )}
       <p className="text-xs text-zinc-500">
-        Tes parties, ton profil et tes réglages sont sauvegardés avec ton compte : connecte-toi sur un autre appareil pour tout retrouver. Ton compte sert aussi pour tes amis, leurs messages et les invitations à jouer.
+        Tes parties, leurs analyses, ton profil et tes réglages sont sauvegardés avec ton compte : connecte-toi sur un autre appareil pour tout retrouver. Ton compte sert aussi pour tes amis, leurs messages et les invitations à jouer.
       </p>
       <div className="grid sm:grid-cols-2 gap-2">
         <Btn disabled={busy} onClick={() => void run("Déconnexion", async () => (await logout(serverUrl), onChange(null)))}>

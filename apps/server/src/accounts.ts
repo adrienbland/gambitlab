@@ -488,6 +488,48 @@ export function registerAccountRoutes(
     },
   );
 
+  // ------------------------------------------- Game reviews (one per game, too big for the save)
+  db.exec(`CREATE TABLE IF NOT EXISTS user_reviews (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, key)
+  )`);
+  const reviewQ = {
+    keys: db.prepare("SELECT key FROM user_reviews WHERE user_id = ?"),
+    get: db.prepare("SELECT data FROM user_reviews WHERE user_id = ? AND key = ?"),
+    put: db.prepare(
+      "INSERT INTO user_reviews (user_id, key, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+    ),
+    // Keeps the most recent ones
+    trim: db.prepare(
+      "DELETE FROM user_reviews WHERE user_id = ? AND key NOT IN (SELECT key FROM user_reviews WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?)",
+    ),
+  };
+  const REVIEWS_MAX = 400;
+  const keyParams = { params: { type: "object", properties: { key: { type: "string", pattern: "^[a-f0-9]{1,8}-[0-9]{1,6}$" } } } } as const;
+  app.get("/api/me/reviews", { preHandler: requireUser }, async (request, reply) =>
+    reply.header("Cache-Control", "no-store").send((reviewQ.keys.all(authOf(request).userId) as { key: string }[]).map((r) => r.key)),
+  );
+  app.get<{ Params: { key: string } }>("/api/me/reviews/:key", { preHandler: requireUser, schema: keyParams }, async (request, reply) => {
+    const row = reviewQ.get.get(authOf(request).userId, request.params.key) as { data: string } | undefined;
+    if (!row) return reply.status(404).send({ error: "Pas d'analyse." });
+    return reply.header("Cache-Control", "no-store").type("application/json").send(row.data);
+  });
+  app.put<{ Params: { key: string }; Body: { v?: unknown; review?: unknown } }>(
+    "/api/me/reviews/:key",
+    { preHandler: requireUser, schema: keyParams, bodyLimit: 2 * 1024 * 1024, config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const { v, review } = request.body ?? {};
+      if (typeof v !== "number" || typeof review !== "object" || review === null || !Array.isArray((review as { plies?: unknown }).plies)) {
+        return reply.status(400).send({ error: "Analyse invalide." });
+      }
+      const id = authOf(request).userId;
+      reviewQ.put.run(id, request.params.key, JSON.stringify({ v, review }), Date.now());
+      reviewQ.trim.run(id, id, REVIEWS_MAX);
+      return { ok: true };
+    },
+  );
+
   app.get("/api/me/export", { preHandler: requireUser }, async (request) => {
     const id = authOf(request).userId;
     const save = dataQ.get.get(id) as { data: string } | undefined;

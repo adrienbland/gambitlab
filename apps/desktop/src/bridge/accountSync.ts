@@ -1,6 +1,8 @@
 import { authed } from "./account";
 import { applySynced, loadJson, saveJson } from "./storage";
 import { localPayload, mergePayloads, type Payload, type SyncResult } from "./sync";
+import type { GameReviewResponse } from "@gambitlab/protocol";
+import { allCachedReviews, cacheReviewByKey, keyOf, REVIEW_VERSION } from "./reviewCache";
 
 /**
  * The player's save kept with their account: games, profile (pseudo, avatar, presentation,
@@ -47,4 +49,48 @@ async function run(serverUrl: string, userId: string): Promise<SyncResult> {
 function done(userId: string, result: SyncResult): SyncResult {
   saveJson(STATE_KEY, { userId, syncedAt: Date.now() } satisfies State);
   return result;
+}
+
+// ------------------------------------------------------------------ Game reviews
+// Kept one by one with the account: a game analysed on one device opens analysed on the others.
+
+/** Sends one review (after it is computed); failures are retried at the next sync. */
+export async function pushReview(serverUrl: string, pgn: string, review: GameReviewResponse): Promise<void> {
+  await authed(serverUrl, `/api/me/reviews/${keyOf(pgn)}`, { method: "PUT", body: JSON.stringify({ v: REVIEW_VERSION, review }) });
+}
+
+/** The account's review of this game, if any (and of the current format). */
+export async function fetchReview(serverUrl: string, pgn: string): Promise<GameReviewResponse | null> {
+  try {
+    const r = await authed<{ v: number; review: GameReviewResponse }>(serverUrl, `/api/me/reviews/${keyOf(pgn)}`);
+    if (r.v !== REVIEW_VERSION) return null;
+    cacheReviewByKey(keyOf(pgn), r.review);
+    return r.review;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Both ways, a few at a time: reviews made here go up, the account's ones come down (so the
+ * level played shows in Mes parties without reopening each game).
+ */
+export async function syncReviews(serverUrl: string, max = 25): Promise<number> {
+  const remote = new Set(await authed<string[]>(serverUrl, "/api/me/reviews"));
+  const local = allCachedReviews();
+  let moved = 0;
+  for (const [key, review] of local) {
+    if (moved >= max) break;
+    if (remote.has(key)) continue;
+    await authed(serverUrl, `/api/me/reviews/${key}`, { method: "PUT", body: JSON.stringify({ v: REVIEW_VERSION, review }) });
+    moved++;
+  }
+  for (const key of remote) {
+    if (moved >= max) break;
+    if (local.has(key)) continue;
+    const r = await authed<{ v: number; review: GameReviewResponse }>(serverUrl, `/api/me/reviews/${key}`).catch(() => null);
+    if (r?.v === REVIEW_VERSION) cacheReviewByKey(key, r.review);
+    moved++;
+  }
+  return moved;
 }

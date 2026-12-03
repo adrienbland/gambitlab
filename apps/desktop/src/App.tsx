@@ -99,7 +99,7 @@ import {
   fetchFullGameReview,
 } from "./bridge/engine";
 import { linkSync, loadSync, parseCode, syncNow } from "./bridge/sync";
-import { accountSyncNow } from "./bridge/accountSync";
+import { accountSyncNow, fetchReview, pushReview, syncReviews } from "./bridge/accountSync";
 import {
   computeStats,
   deleteGameRecord,
@@ -501,6 +501,10 @@ export function App() {
       const r = await accountSyncNow(serverUrl, acc.id);
       setGames(r.games);
       setSettings(r.settings);
+      // Analyses in the background; new ones refresh the levels shown in Mes parties
+      void syncReviews(serverUrl)
+        .then((n) => n > 0 && setGames((g) => [...g]))
+        .catch(() => {});
     }
     if (loadSync()) {
       const r = await syncNow(serverUrl);
@@ -1068,9 +1072,14 @@ export function App() {
       const kept = cachedReview(pgn);
       setReviewLoading(!kept);
       try {
-        const res = kept ?? (await fetchFullGameReview(serverUrl, pgn));
+        // Analysed on another device: from the account, else Stockfish now
+        const fromAccount = !kept && accountRef.current ? await fetchReview(serverUrl, pgn) : null;
+        const res = kept ?? fromAccount ?? (await fetchFullGameReview(serverUrl, pgn));
         if (analysisTree.current !== fresh) return; // another game was opened meanwhile
-        if (!kept) cacheReview(pgn, res);
+        if (!kept && !fromAccount) {
+          cacheReview(pgn, res);
+          if (accountRef.current) void pushReview(serverUrl, pgn, res).catch(() => {});
+        }
         setReview(res);
         if (record) {
           upsertGame({
