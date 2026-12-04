@@ -33,7 +33,7 @@ export function PromotionModal({ color, onSelect, onCancel }: PromotionModalProp
               key={opt.id}
               type="button"
               onClick={() => onSelect(opt.id)}
-              className="flex flex-col items-center gap-1 p-3 rounded-xl bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 transition border border-zinc-700"
+              className="flex flex-col items-center gap-1 p-3 rounded-xl bg-zinc-800 hover:bg-amber-500 hover:text-white transition border border-zinc-700"
             >
               <span className="text-3xl leading-none">
                 {color === "white" ? opt.whiteGlyph : opt.blackGlyph}

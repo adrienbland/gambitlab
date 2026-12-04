@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Ban, Check, Copy, Flag, MessageCircle, Send, Swords, UserMinus, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronRight, Copy, Flag, MessageCircle, Send, Swords, UserMinus, UserPlus, X } from "lucide-react";
 import { copyTextUniversal } from "../bridge/clipboard";
 import {
   acceptFriend,
@@ -161,7 +161,7 @@ function Chat({
           <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"} group`}>
             <div
               className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
-                m.mine ? "bg-amber-500 text-zinc-950 rounded-br-md" : "bg-zinc-800 text-zinc-100 rounded-bl-md"
+                m.mine ? "bg-amber-500 text-white rounded-br-md" : "bg-zinc-800 text-zinc-100 rounded-bl-md"
               }`}
             >
               {m.invite ? (
@@ -181,7 +181,7 @@ function Chat({
                           setMessages((list) => list.map((x) => (x.id === m.id && x.invite ? { ...x, invite: { ...x.invite, valid: false } } : x)));
                           onAnswer({ id: m.invite!.inviteId!, roomCode: m.invite!.roomCode }, true);
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 text-xs font-bold hover:bg-amber-400"
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold hover:bg-amber-600"
                       >
                         Rejoindre
                       </button>
@@ -234,7 +234,7 @@ function Chat({
         }}
       >
         <input className={INPUT} maxLength={500} placeholder={`Message à ${friend.name}`} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" title="Envoyer" disabled={!text.trim()} className="px-3 rounded-xl bg-amber-500 text-zinc-950 disabled:opacity-40">
+        <button type="submit" title="Envoyer" disabled={!text.trim()} className="px-3 rounded-xl bg-amber-500 text-white disabled:opacity-40">
           <Send className="w-4 h-4" />
         </button>
       </form>
@@ -258,7 +258,10 @@ export function FriendsPanel({
   openChat,
   onProfile,
   onAnswerInvite,
+  docked = false,
 }: {
+  /** Beside the page (wide screens) instead of over it */
+  docked?: boolean;
   /** Join (true) or decline (false) a friend's invite */
   onAnswerInvite: (invite: { id: string; roomCode: string }, join: boolean) => void;
   /** Opens a friend's profile */
@@ -291,9 +294,16 @@ export function FriendsPanel({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Amis">
-      <button type="button" aria-label="Fermer" className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <aside className="relative w-full sm:w-[24rem] h-full bg-zinc-900 border-l border-white/10 p-4 flex flex-col shadow-2xl">
+    <div
+      className={docked ? "contents" : "fixed inset-0 z-40 flex justify-end"}
+      {...(docked ? {} : { role: "dialog", "aria-modal": true })}
+      aria-label="Amis"
+    >
+      {!docked && <button type="button" aria-label="Fermer" className="absolute inset-0 bg-black/50" onClick={onClose} />}
+      <aside
+        aria-label="Amis"
+        className={`${docked ? "w-[24rem] shrink-0 animate-[fadeIn_150ms_ease-out]" : "relative w-full sm:w-[24rem] shadow-2xl"} h-full bg-zinc-900 border-l border-white/10 p-4 flex flex-col`}
+      >
         {friend ? (
           <Chat
             serverUrl={serverUrl}
@@ -311,8 +321,8 @@ export function FriendsPanel({
           <>
             <div className="flex items-center justify-between pb-3">
               <h2 className="font-display text-2xl text-white">Amis</h2>
-              <button type="button" title="Fermer" className={iconBtn} onClick={onClose}>
-                <X className="w-4 h-4" />
+              <button type="button" title={docked ? "Replier le panneau" : "Fermer"} className={iconBtn} onClick={onClose}>
+                {docked ? <ChevronRight className="w-4 h-4" /> : <X className="w-4 h-4" />}
               </button>
             </div>
             {!signedIn ? (
@@ -404,7 +414,7 @@ export function FriendsPanel({
                             type="button"
                             title={`Rejoindre la partie de ${f.name}`}
                             onClick={() => onAnswerInvite(f.invite!, true)}
-                            className="px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 text-xs font-bold hover:bg-amber-400"
+                            className="px-2 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold hover:bg-amber-600"
                           >
                             Jouer
                           </button>
@@ -422,7 +432,7 @@ export function FriendsPanel({
                       <button type="button" title="Message" className={`${iconBtn} relative`} onClick={() => setChatWith(f.id)}>
                         <MessageCircle className="w-4 h-4" />
                         {f.unread > 0 && (
-                          <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center">
+                          <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
                             {f.unread}
                           </span>
                         )}

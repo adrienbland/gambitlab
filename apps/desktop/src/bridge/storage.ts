@@ -115,7 +115,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   favoriteOpening: "",
   shareChessCom: true,
   chesscom: null,
-  boardTheme: "emerald",
+  boardTheme: "ink",
   pieceSet: "net",
   coordinates: true,
   showDests: true,

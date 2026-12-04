@@ -3,6 +3,12 @@ import { BOARD_THEMES, type BoardTheme } from "./Board2D";
 
 const ROLE: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
+/** The 32 dark squares of an 8 × 8 board, as one path */
+const DARK_SQUARES = Array.from({ length: 64 }, (_, i) => [i % 8, Math.floor(i / 8)] as const)
+  .filter(([x, y]) => (x + y) % 2 === 1)
+  .map(([x, y]) => `M${x} ${y}h1v1h-1z`)
+  .join("");
+
 // Chessground's own element name, so its piece images apply
 const Piece = "piece" as unknown as "i";
 
@@ -42,10 +48,12 @@ export const MiniBoard = memo(function MiniBoard({
     <div
       aria-hidden="true"
       className="cg-wrap mini-board w-full aspect-square rounded-lg overflow-hidden pointer-events-none"
-      style={{
-        background: `conic-gradient(${colors.dark} 90deg, ${colors.light} 0 180deg, ${colors.dark} 0 270deg, ${colors.light} 0) 0 0 / 25% 25%`,
-      }}
+      style={{ background: colors.light }}
     >
+      {/* Real squares: a repeated gradient left one-pixel steps between them at most sizes */}
+      <svg viewBox="0 0 8 8" preserveAspectRatio="none" shapeRendering="crispEdges" className="absolute inset-0 w-full h-full" aria-hidden="true">
+        <path d={DARK_SQUARES} fill={colors.dark} />
+      </svg>
       {arrows.length > 0 && (
         <svg viewBox="0 0 8 8" className="absolute inset-0 w-full h-full z-[3]" aria-hidden="true">
           <defs>

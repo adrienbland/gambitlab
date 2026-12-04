@@ -14,7 +14,6 @@ import { channel, isTestUrl } from "../bridge/channel";
 import { isDesktop } from "../bridge/native";
 import { BOARD_THEMES } from "./Board2D";
 import { Btn, Card, Field, INPUT, Toggle } from "./ui";
-import { TutorialGuides } from "./tutorial/TutorialGuides";
 import { CSS_SET_PREVIEWS } from "./piecePreviews";
 
 /** A white knight and a black king of a piece set, on two squares, for the picker */
@@ -23,13 +22,13 @@ function SetPreview({ id }: { id: AppSettings["pieceSet"] }) {
     id === "net" || id === "classic" ? CSS_SET_PREVIEWS[id][code] : `${import.meta.env.BASE_URL}pieces/${id}/${code}.svg`;
   return (
     <span className="flex shrink-0 rounded-md overflow-hidden" aria-hidden="true">
-      <img src={src("wN")} alt="" className="w-8 h-8 p-0.5 bg-[#769656]" />
-      <img src={src("bK")} alt="" className="w-8 h-8 p-0.5 bg-[#eeeed2]" />
+      <img src={src("wN")} alt="" className="w-8 h-8 p-0.5 bg-[#5a5a62]" />
+      <img src={src("bK")} alt="" className="w-8 h-8 p-0.5 bg-[#ede6d6]" />
     </span>
   );
 }
 
-const TABS = ["Échiquier", "Partie", "Son", "Coach IA", "Données", "Tuto"] as const;
+const TABS = ["Échiquier", "Partie", "Son", "Coach IA", "Données"] as const;
 
 export function SettingsScreen({
   settings,
@@ -39,9 +38,7 @@ export function SettingsScreen({
   setByokApiKey,
   onGamesChanged,
   initialTab,
-  onStartTour,
 }: {
-  onStartTour?: () => void;
   /** Opens on this tab (the help button opens the Tuto) */
   initialTab?: string;
   settings: AppSettings;
@@ -71,7 +68,7 @@ export function SettingsScreen({
   );
 
   return (
-    <div className={`${tab === "Tuto" ? "max-w-5xl" : "max-w-3xl"} w-full mx-auto px-4 py-8 space-y-4`}>
+    <div className="max-w-3xl w-full mx-auto px-4 py-8 space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-white">Paramètres</h1>
         <p className="text-sm text-zinc-400">Enregistrés automatiquement sur cet appareil.</p>
@@ -83,7 +80,7 @@ export function SettingsScreen({
             type="button"
             onClick={() => setTab(t)}
             className={`px-3.5 py-2 rounded-xl text-sm ${
-              tab === t ? "bg-amber-500 text-zinc-950 font-bold" : "bg-zinc-900 text-zinc-300"
+              tab === t ? "bg-amber-500 text-white font-bold" : "bg-zinc-900 text-zinc-300"
             }`}
           >
             {t}
@@ -336,7 +333,6 @@ export function SettingsScreen({
             {message && <p className="text-sm text-amber-300">{message}</p>}
           </div>
         )}
-        {tab === "Tuto" && <TutorialGuides onStartTour={onStartTour} />}
       </Card>
     </div>
   );

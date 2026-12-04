@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Eye, Lightbulb } from "lucide-react";
+import { GameTree } from "@gambitlab/chess-core";
+import type { PuzzleData } from "@gambitlab/protocol";
+import { Board2D, type BoardArrowShape, type BoardTheme } from "../Board2D";
+import { NyxSays, nyxLine } from "./Nyx";
+
+export interface BoardLook {
+  theme: BoardTheme;
+  coordinates: boolean;
+  showDests: boolean;
+  highlightLastMove: boolean;
+  animationMs: number;
+  autoQueen: boolean;
+}
+
+/** Castling written king onto rook (e1h1) and king two squares (e1g1) are the same move */
+const CASTLE: Record<string, string> = { e1h1: "e1g1", e1a1: "e1c1", e8h8: "e8g8", e8a8: "e8c8" };
+const sameMove = (a: string, b: string) => a === b || CASTLE[a] === b || CASTLE[b] === a;
+
+type Phase = "intro" | "play" | "wrong" | "solved" | "shown";
+
+/**
+ * One puzzle on a board. The opponent's move is played first; then the player finds the line,
+ * the opponent answering each right move. A wrong move counts as a miss (reported once), and the
+ * player may try again or see the solution. `onResult` is called once per puzzle, `onDone` when
+ * the line has been played to the end.
+ */
+export function PuzzlePlayer({
+  puzzle,
+  look,
+  hints = true,
+  autoNext = false,
+  onResult,
+  onDone,
+  actions,
+}: {
+  /** Shown under Nyx (rating change, "next puzzle") */
+  actions?: ReactNode;
+  puzzle: PuzzleData;
+  look: BoardLook;
+  /** Hints and the solution are allowed (not in timed series) */
+  hints?: boolean;
+  /** Timed series: a miss ends the puzzle at once */
+  autoNext?: boolean;
+  onResult: (success: boolean, hintUsed: boolean) => void;
+  onDone: (success: boolean) => void;
+}) {
+  const tree = useRef(new GameTree(puzzle.fen));
+  const [, setTick] = useState(0);
+  const bump = () => setTick((n) => n + 1);
+  const [step, setStep] = useState(1);
+  const [phase, setPhase] = useState<Phase>("intro");
+  const [hintSquare, setHintSquare] = useState<string | null>(null);
+  const reported = useRef<boolean | null>(null);
+  const hintUsed = useRef(false);
+  const [line, setLine] = useState(() => nyxLine("start"));
+  const timers = useRef<number[]>([]);
+  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
+
+  // The side the player plays: the one to move after the opponent's first move
+  const playerColor = useMemo<"white" | "black">(() => (puzzle.fen.split(" ")[1] === "w" ? "black" : "white"), [puzzle.fen]);
+
+  const report = useCallback(
+    (success: boolean) => {
+      if (reported.current !== null) return;
+      reported.current = success;
+      onResult(success, hintUsed.current);
+    },
+    [onResult],
+  );
+
+  // A new puzzle: reset, then play the opponent's move
+  useEffect(() => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    tree.current = new GameTree(puzzle.fen);
+    reported.current = null;
+    hintUsed.current = false;
+    setStep(1);
+    setHintSquare(null);
+    setPhase("intro");
+    setLine(nyxLine("start"));
+    bump();
+    later(() => {
+      tree.current.playUci(puzzle.moves[0]!);
+      setPhase("play");
+      bump();
+    }, 650);
+    return () => timers.current.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzle.id]);
+
+  const finish = (success: boolean) => {
+    setPhase(success ? "solved" : "shown");
+    onDone(success);
+  };
+
+  const onMove = (uci: string) => {
+    if (phase !== "play" && phase !== "wrong") return;
+    const expected = puzzle.moves[step]!;
+    // Any mate on the last move is right too
+    const probe = new GameTree(tree.current.current.fen);
+    const mates = probe.playUci(uci) !== null && probe.getStatus().isCheckmate;
+    if (sameMove(uci, expected) || mates) {
+      tree.current.playUci(mates && !sameMove(uci, expected) ? uci : expected);
+      setHintSquare(null);
+      bump();
+      const next = step + 1;
+      if (next >= puzzle.moves.length || mates) {
+        const clean = reported.current === null;
+        report(true);
+        setLine(nyxLine(clean ? (hintUsed.current ? "solvedHint" : "solved") : "solvedLate"));
+        finish(clean && !hintUsed.current);
+        return;
+      }
+      setPhase("play");
+      setLine(nyxLine("good"));
+      later(() => {
+        tree.current.playUci(puzzle.moves[next]!);
+        setStep(next + 1);
+        bump();
+      }, 420);
+      return;
+    }
+    // Wrong: shown for a moment, then taken back
+    report(false);
+    setLine(nyxLine("wrong"));
+    if (tree.current.playUci(uci)) {
+      bump();
+      later(() => {
+        tree.current.goBack();
+        bump();
+        if (autoNext) finish(false);
+        else setPhase("wrong");
+      }, 550);
+    } else if (autoNext) finish(false);
+    else setPhase("wrong");
+  };
+
+  const showHint = () => {
+    hintUsed.current = true;
+    setHintSquare(puzzle.moves[step]!.slice(0, 2));
+    setLine(nyxLine("hint"));
+  };
+
+  const showSolution = () => {
+    report(false);
+    setLine(nyxLine("solution"));
+    setPhase("shown");
+    let i = step;
+    const playNext = () => {
+      if (i >= puzzle.moves.length) {
+        onDone(false);
+        return;
+      }
+      tree.current.playUci(puzzle.moves[i]!);
+      i++;
+      bump();
+      later(playNext, 700);
+    };
+    playNext();
+  };
+
+  const node = tree.current.current;
+  const status = tree.current.getStatus();
+  const lastMove: [string, string] | undefined = node.uci ? [node.uci.slice(0, 2), node.uci.slice(2, 4)] : undefined;
+  const canMove = (phase === "play" || phase === "wrong") && status.turn === playerColor;
+  const shapes: BoardArrowShape[] = hintSquare ? [{ orig: hintSquare, brush: "green" }] : [];
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
+      <div className="mx-auto" style={{ "--board": "clamp(260px, min(600px, 100vw - 32px, 100dvh - 19rem), 600px)" } as CSSProperties}>
+        <Board2D
+          fen={node.fen}
+          turnColor={status.turn}
+          movableColor={canMove ? playerColor : "none"}
+          orientation={playerColor}
+          dests={canMove ? tree.current.getLegalDests() : new Map()}
+          lastMove={lastMove}
+          isCheck={status.isCheck}
+          theme={look.theme}
+          coordinates={look.coordinates}
+          showDests={look.showDests}
+          highlightLastMove={look.highlightLastMove}
+          animationMs={look.animationMs}
+          autoQueen={look.autoQueen}
+          autoShapes={shapes}
+          onMove={onMove}
+        />
+      </div>
+      <div className="space-y-3">
+        <p className="text-sm text-zinc-300">
+          {phase === "intro" ? "L'adversaire joue..." : `Les ${playerColor === "white" ? "blancs" : "noirs"} jouent et gagnent.`}
+        </p>
+        <NyxSays line={line} />
+        {hints && (phase === "play" || phase === "wrong") && (
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={showHint} className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-100">
+              <Lightbulb className="w-4 h-4 text-amber-400" /> Un indice
+            </button>
+            <button type="button" onClick={showSolution} className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-100">
+              <Eye className="w-4 h-4 text-amber-400" /> La solution
+            </button>
+          </div>
+        )}
+        {actions}
+        <p className="text-xs text-zinc-500">
+          Problème {puzzle.id} · niveau {puzzle.rating} · tiré de la base libre de Lichess
+        </p>
+      </div>
+    </div>
+  );
+}

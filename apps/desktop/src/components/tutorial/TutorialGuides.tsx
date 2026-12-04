@@ -18,7 +18,7 @@ function Block({ b, onZoom }: { b: GuideBlock; onZoom: (img: string, caption: st
       <ol className="space-y-1.5">
         {b.steps.map((s, i) => (
           <li key={i} className="flex gap-2.5 text-sm text-zinc-200">
-            <span className="w-5 h-5 shrink-0 rounded-full bg-amber-500 text-zinc-950 text-xs font-bold grid place-items-center">{i + 1}</span>
+            <span className="w-5 h-5 shrink-0 rounded-full bg-amber-500 text-white text-xs font-bold grid place-items-center">{i + 1}</span>
             {s}
           </li>
         ))}
@@ -70,7 +70,7 @@ export function TutorialGuides({ initial, onStartTour }: { initial?: string; onS
           <p className="text-sm text-zinc-200 flex-1 min-w-[12rem]">
             <strong className="text-white">Visite guidée</strong> : fais le tour de l'app pas à pas, directement sur les vrais écrans.
           </p>
-          <button type="button" onClick={onStartTour} className="px-3 py-2 rounded-xl bg-amber-500 text-zinc-950 text-sm font-bold hover:bg-amber-400">
+          <button type="button" onClick={onStartTour} className="px-3 py-2 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600">
             Lancer la visite
           </button>
         </div>

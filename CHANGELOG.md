@@ -2,6 +2,33 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.13] - 2026-12-04
+
+### Nouveau
+- Nouvelle allure : encre, ivoire et rouge, titres en capitales, et un nouveau logo (le fou dans une goutte rouge) pour l'app, ses icônes et le site.
+- Nouvelle barre du haut : Jouer, Entraînement, Analyser, Mes parties. Ton avatar ouvre ton menu : ta page, ton profil et ton compte, les paramètres, l'aide, la visite guidée et le son.
+- Accueil réorganisé : une « Partie rapide » relance ta dernière partie contre le bot en un clic, ta partie en cours est juste à côté, et tes amis en ligne apparaissent dans « Avec un ami » avec un bouton « Défier ».
+- Nouvel espace Entraînement : « Mes points faibles » (le diagnostic) y est rangé, en attendant les problèmes, les cours et l'histoire.
+- En partie, les options (barre d'évaluation, barre calme, messages du bot, son) se replient sous « Options de la partie ».
+- Les erreurs passent en jaune et orange, le rouge étant la couleur de l'app ; nouvel échiquier « Encre et ivoire » par défaut.
+- Le Tuto a de nouvelles captures.
+- **Problèmes** (Entraînement, avec un compte) : 70 000 problèmes tirés de vraies parties, avec Nyx la chauve-souris pour t'accompagner.
+  - **Du jour** : 5 problèmes, les mêmes pour tout le monde, du plus facile au plus dur ; ta série de jours, et le classement du jour entre amis.
+  - **Classés** : des problèmes à ton niveau qui font monter ou descendre ton classement problèmes.
+  - **Contre la montre** (3 minutes, une erreur coûte 10 secondes) et **Survie** (3 vies), avec tes records.
+  - **Par thème** : 47 thèmes en français (fourchette, clouage, mat en 2, finales de tours...).
+  - Indice et solution à tout moment, et tes chiffres de problèmes sur ta page joueur et celle de tes amis.
+- **Jouer contre les bots sans compte** : plus besoin de te connecter pour affronter un bot. Le compte reste nécessaire pour le coach IA, les problèmes, les salles et les amis.
+- **Ma page** réunit tout : ce que voient tes amis, et le bouton « Modifier ma page » pour ton pseudo, ton avatar, ta photo, ton compte, Chess.com et la synchronisation.
+- **Aide** : une page à part (menu de ton avatar), avec les guides illustrés et la visite guidée.
+- **Le panneau Amis** s'ouvre à droite et décale la page au lieu de la recouvrir ; le bouton Amis ou la flèche le replient.
+- **Retour** ramène à l'écran d'où tu viens ; les onglets du haut sont des points de départ.
+- Connexion avec **Google** prête (le bouton apparaît dès que GambitLab est enregistré chez Google).
+
+### Corrigé
+- Les défaites s'affichent en vrai rouge, les avatars par défaut ne ressemblent plus à l'ancien logo, la fenêtre « Nouveautés » n'est plus transparente, et le menu de ton avatar ne s'ouvre plus avec une ligne déjà surlignée.
+- Les petits échiquiers (dernières parties, modes, Mes parties) ont des cases nettes : leurs bords étaient crénelés et les pièces légèrement décalées.
+
 ## [0.7.12] - 2026-12-04
 
 ### Nouveau

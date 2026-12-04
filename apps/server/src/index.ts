@@ -45,6 +45,7 @@ import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
+import { registerPuzzleRoutes } from "./puzzles.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
 import { registerChessComAvatars } from "./chesscom-avatars.js";
@@ -341,7 +342,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.12";
+const SERVER_VERSION = "0.7.13";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -397,6 +398,7 @@ const site = registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: pa
 registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
 registerChessComAvatars(app, path.join(DATA_DIR, "chesscom-avatars"));
 const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambitlab.db"), page: site.page });
+registerPuzzleRoutes(app, { accounts, contentFile: path.join(REPO_ROOT, "apps/server/content/puzzles-v1.tsv.gz") });
 registerSocialRoutes(app, {
   accounts,
   roomInfo: (code) => {
@@ -543,12 +545,8 @@ app.post("/api/chesscom/scan", { config: { rateLimit: { max: 10, timeWindow: "1 
   }
 });
 
-const ACCOUNT_NEEDED = "Connecte-toi à ton compte GambitLab pour jouer contre les bots.";
-app.post("/api/engine/bot-move", async (request, reply): Promise<BotMoveResponse> => {
-  // Bots are for signed-in players (the installed app plays them offline with its own engine)
-  if (!accounts.signedIn(request)) {
-    return reply.status(401).send({ uci: "", san: "", evalCpWhite: 0, source: "style_engine", flavorLine: ACCOUNT_NEEDED, error: ACCOUNT_NEEDED } as BotMoveResponse);
-  }
+// Bots are open to everyone (2026-12-04); the limit keeps one visitor from taking the whole engine
+app.post("/api/engine/bot-move", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply): Promise<BotMoveResponse> => {
   const parsed = BotMoveRequestSchema.safeParse(request.body);
   if (!parsed.success) {
     return reply.status(400).send({
@@ -586,6 +584,14 @@ app.post(
     },
   },
   async (request, reply): Promise<AICoachExplainResponse> => {
+    // The AI coach is for signed-in players
+    if (!accounts.signedIn(request)) {
+      return reply.status(401).send({
+        provider: "server_asus",
+        model: OLLAMA_MODEL,
+        explanation: "Le coach IA est réservé aux joueurs connectés : crée ton compte gratuit (sans mot de passe) pour lui poser tes questions.",
+      });
+    }
     const parsed = AICoachExplainRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({

@@ -47,11 +47,11 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           { p: "La barre du haut mène aux autres écrans :" },
           {
             list: [
-              "Jouer : l'accueil.",
+              "Jouer : l'accueil, avec la partie rapide.",
+              "Entraînement : tes points faibles (l'analyse de tes parties Chess.com), et bientôt problèmes, cours et histoire.",
               "Analyser : revoir une partie avec Stockfish ou explorer une position.",
               "Mes parties : tout ton historique, avec des filtres.",
-              "Diagnostic : l'analyse de tes parties Chess.com.",
-              "À droite : le son, tes amis, les nouveautés de chaque version, les paramètres et ton profil.",
+              "À droite : tes amis, les nouveautés de chaque version, et ton avatar, qui ouvre ton menu (ta page, ton profil, les paramètres, l'aide et le son).",
             ],
           },
           { tip: "Le bouton « Retour » en haut à gauche ramène toujours à l'écran précédent." },
@@ -67,11 +67,11 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           { p: "Le compte est gratuit et sans mot de passe : tu te connectes avec un compte que tu as déjà (GitHub aujourd'hui, Discord et Google bientôt)." },
           {
             list: [
-              "Il faut un compte pour jouer contre les bots, créer une salle et avoir des amis.",
+              "Il faut un compte pour le coach IA, l'entraînement (problèmes), créer une salle et avoir des amis. Les bots et l'analyse marchent sans compte.",
               "Sans compte, tu peux toujours rejoindre la salle d'un ami avec son code et analyser tes parties.",
             ],
           },
-          { steps: ["Ouvre ton profil (le rond en haut à droite).", "Dans « Compte GambitLab », choisis comment te connecter.", "Accepte sur la page qui s'ouvre : tu reviens connecté dans le jeu."] },
+          { steps: ["Ouvre ton menu (ton avatar en haut à droite), puis « Ma page » et « Modifier ma page ».", "Dans « Compte GambitLab », choisis comment te connecter.", "Accepte sur la page qui s'ouvre : tu reviens connecté dans le jeu."] },
           { p: "Une fois connecté, tu peux lier un deuxième service : si tu perds l'accès à l'un, tu te connectes avec l'autre. Tu peux aussi te déconnecter de tous tes appareils d'un coup, télécharger tes données ou supprimer ton compte." },
           { p: "Ton compte garde aussi ta sauvegarde : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil, ou après une réinstallation : tout revient tout seul, et chaque changement est envoyé quelques secondes après." },
           { tip: "GambitLab ne garde ni mot de passe ni adresse e-mail : seulement ton pseudo et l'identifiant du service choisi." },

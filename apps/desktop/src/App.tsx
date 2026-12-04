@@ -17,18 +17,15 @@ import {
   MessageCircle,
   Play,
   Radar,
+  Target,
   RotateCcw,
   Loader2,
-  Settings as SettingsIcon,
   Swords,
   Undo2,
   Users,
   Sparkles,
-  CircleHelp,
   X,
   BarChart3,
-  Volume2,
-  VolumeX,
   WifiOff,
 } from "lucide-react";
 import {
@@ -58,6 +55,7 @@ import {
   type GameReviewResponse,
   type PlayerProfile,
   type ProfileInsights,
+  type PuzzleStats,
   type SharedGame,
   type RoomStatePayload,
   type ServerHealthStatus,
@@ -75,6 +73,11 @@ import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions"
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
+import { TrainingScreen } from "./components/TrainingScreen";
+import { TutorialGuides } from "./components/tutorial/TutorialGuides";
+import { PuzzlesScreen } from "./components/puzzles/PuzzlesScreen";
+import { fetchPuzzleStats } from "./bridge/puzzles";
+import { AvatarMenu } from "./components/AvatarMenu";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -97,7 +100,7 @@ import { GameSummary, playedLevel } from "./components/GameSummary";
 import { cacheReview, cachedReview } from "./bridge/reviewCache";
 import { hasUnread, loadSeenVersion, markSeen, RELEASES, unreadReleases, WhatsNew } from "./components/WhatsNew";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot, Toggle } from "./components/ui";
+import { Avatar, Btn, Card, INPUT, SideDot, Toggle } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
 import { APP_VERSION, apiFetch, clientHeaders, clientId } from "./bridge/identity";
 import { channel } from "./bridge/channel";
@@ -138,6 +141,9 @@ type ScreenMode =
   | "chesscom_scanner"
   | "profile"
   | "player"
+  | "training"
+  | "puzzles"
+  | "help"
   | "settings";
 
 /** A friend's game as a record to show (never saved: its id marks it as someone else's) */
@@ -217,6 +223,9 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   chesscom_scanner: "Diagnostic",
   profile: "Profil",
   player: "Profil du joueur",
+  training: "Entraînement",
+  puzzles: "Problèmes",
+  help: "Aide",
   settings: "Paramètres",
 };
 const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
@@ -258,10 +267,11 @@ export function App() {
   /** Screen left by the last navigation: "Retour" from an analysis depends on it */
   const prevScreen = useRef<ScreenMode>("home");
   const navigate = useCallback(
-    (s: ScreenMode) => {
-      if (s === screenRef.current) return;
+    (s: ScreenMode, root = false) => {
+      if (s === screenRef.current && !root) return;
       prevScreen.current = screenRef.current;
-      const d = depthRef.current + 1;
+      // The top tabs are starting points: "Retour" never walks back through them
+      const d = root ? 0 : depthRef.current + 1;
       window.history.pushState({ screen: s, depth: d }, "", window.location.pathname);
       show(s, d);
     },
@@ -328,11 +338,13 @@ export function App() {
         (a) => {
           if (a) {
             setAccount(a);
+            setEditProfile(true);
             navigate("profile"); // through the app's navigation, so "Retour" works
           }
         },
         (err) => {
           setAccountNotice(err instanceof Error ? err.message : String(err));
+          setEditProfile(true);
           navigate("profile");
         },
       );
@@ -377,25 +389,29 @@ export function App() {
     name: string;
     profile: PlayerProfile;
     insights?: ProfileInsights | null;
+    puzzles?: PuzzleStats | null;
     games?: SavedGameRecord[];
     gamesNote?: string;
     own?: boolean;
   } | null>(null);
   const myName = settings.name.trim() || "Joueur";
+  const myInsights = useMemo(() => profileInsights(games), [games]);
   const myProfile = useMemo(() => toPublicProfile(settings, games, account?.photo), [settings, games, account?.photo]);
   /** Opens a player page; "Retour" comes back to where it was opened from */
   const showPlayer = (page: NonNullable<typeof playerPage>) => {
     setPlayerPage(page);
     navigate("player");
   };
-  const showMyPage = () =>
-    showPlayer({
-      name: myName,
-      profile: myProfile,
-      insights: profileInsights(games),
-      games: games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30),
-      own: true,
-    });
+  /** The player's own page (screen "profile"): what friends see, and "Modifier" to change it */
+  const [editProfile, setEditProfile] = useState(false);
+  const [myPuzzles, setMyPuzzles] = useState<PuzzleStats | null>(null);
+  const showMyPage = (edit = false) => {
+    setEditProfile(edit);
+    navigate("profile");
+    // Puzzle figures come from the server (signed in only)
+    if (accountRef.current)
+      void fetchPuzzleStats(serverUrl).then((p) => setMyPuzzles(p.solved + p.failed > 0 ? p : null), () => {});
+  };
 
   // Match and analysis keep separate trees: opening one never alters the other.
   const matchTree = useRef(new GameTree());
@@ -1054,10 +1070,6 @@ export function App() {
     color: Side | "random",
     opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean } = {},
   ) => {
-    if (!accountRef.current && !opts.demo) {
-      needAccount("Jouer contre les bots demande un compte.", () => startMatch(color, opts));
-      return;
-    }
     const saved = opts.resume;
     const humanColor: Side =
       saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
@@ -1739,6 +1751,16 @@ export function App() {
   };
 
   const ask = async (question: string) => {
+    // The AI coach is for signed-in players (bots and analysis stay open to everyone)
+    if (!accountRef.current) {
+      setCoachMessages((m) => [
+        ...m,
+        { role: "player", text: question },
+        { role: "coach", text: "Je suis réservé aux joueurs connectés. Crée ton compte gratuit (sans mot de passe) depuis ton menu, puis repose-moi ta question." },
+      ]);
+      needAccount("Le coach IA est réservé aux joueurs connectés. Ton compte est gratuit et sans mot de passe.", () => void ask(question));
+      return;
+    }
     const epoch = coachEpoch.current;
     const history = coachMessages.slice(-4);
     setCoachMessages((m) => [...m, { role: "player", text: question }]);
@@ -1968,7 +1990,7 @@ export function App() {
               myAvatar
             )
           }
-          onShowProfile={isBot ? undefined : showMyPage}
+          onShowProfile={isBot ? undefined : () => showMyPage()}
           baseClockMs={side === "white" ? botClocks.whiteMs : botClocks.blackMs}
           clockSyncedAt={botClocks.syncedAt}
           clockActive={matchTree.current.root.children.length > 0 && !matchEnd && status.turn === side}
@@ -2102,7 +2124,7 @@ export function App() {
           bumpTree();
         }}
         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-sm ${
-          id === node.id ? "bg-amber-500 text-zinc-950 font-bold" : "text-zinc-200 hover:bg-zinc-800"
+          id === node.id ? "bg-amber-500 text-white font-bold" : "text-zinc-200 hover:bg-zinc-800"
         }`}
       >
         {dot && <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />}
@@ -2168,18 +2190,18 @@ export function App() {
   const boardScreen =
     screen === "bot_match" || (screen === "multiplayer_match" && !roomFailed) || (screen === "analysis" && !analysisHome);
 
-  const goTo = (s: ScreenMode) => {
+  const goTo = (s: ScreenMode, root = false) => {
     if (s === "analysis" && !review) resetCoach();
     // The Analyser tab always opens on its choices; the game in progress is one of them
     if (s === "analysis") setAnalysisHome(!drill);
-    navigate(s);
+    navigate(s, root);
   };
 
   const NAV: Array<{ id: ScreenMode; label: string; icon: typeof Play }> = [
     { id: "home", label: "Jouer", icon: Swords },
+    { id: "training", label: "Entraînement", icon: Target },
     { id: "analysis", label: "Analyser", icon: FlaskConical },
     { id: "games", label: "Mes parties", icon: History },
-    { id: "chesscom_scanner", label: "Diagnostic", icon: Radar },
   ];
 
   const rematch = room && room.yourColor !== "spectator"
@@ -2250,6 +2272,7 @@ export function App() {
   const updateRequired = health && isOlderVersion(APP_VERSION, health.version) ? health.version : null;
   /** Served by the website under /app/ (not the installed app, not the dev preview) */
   const webVersion = !isDesktop && window.location.pathname.startsWith("/app");
+  const [avatarMenu, setAvatarMenu] = useState(false);
 
   // ------------------------------------------------------------- Custom modes
   const saveMode = (kind: CustomMode["kind"], name: string) =>
@@ -2329,9 +2352,9 @@ export function App() {
       text: "Voici les endroits importants de l'app, un par un. Le cadre orange montre de quoi on parle. Tu peux arrêter à tout moment avec la croix.",
     },
     {
-      title: "Ton bilan",
-      text: "Ton avatar, ton pseudo et tes résultats. Clique sur l'avatar pour modifier ton profil.",
-      target: ".home-hero",
+      title: "Partie rapide",
+      text: "Un clic pour relancer une partie contre le bot avec tes derniers réglages. « Changer l'adversaire » descend aux réglages du bot.",
+      target: '[data-tour="quick-play"]',
       before: () => goTo("home"),
     },
     {
@@ -2422,10 +2445,10 @@ export function App() {
       before: () => goTo("games"),
     },
     {
-      title: "Le diagnostic",
-      text: "Entre un pseudo Chess.com : Stockfish analyse ses dernières parties et donne ses points forts, ses points faibles et des exercices. Le tien, ou celui de ton prochain adversaire.",
-      target: '[data-nav="chesscom_scanner"]',
-      before: () => goTo("chesscom_scanner"),
+      title: "L'entraînement",
+      text: "Pour progresser : « Mes points faibles » analyse tes parties Chess.com (ou celles de ton prochain adversaire) et en tire des exercices. Les problèmes, les cours et l'histoire arrivent bientôt ici.",
+      target: '[data-nav="training"]',
+      before: () => goTo("training"),
     },
     {
       title: "Tes amis",
@@ -2434,15 +2457,15 @@ export function App() {
       before: () => goTo("home"),
     },
     {
-      title: "Le tuto",
-      text: "Ce bouton ouvre le Tuto : un guide illustré pour chaque fonctionnalité, et cette visite à relancer quand tu veux.",
-      target: 'header button[title^="Tuto"]',
+      title: "Ton menu",
+      text: "Ton avatar ouvre ton menu : ta page, ton profil et ton compte, les paramètres, le son, et l'aide (un guide illustré par fonctionnalité, et cette visite à relancer quand tu veux).",
+      target: '[data-tour="avatar"]',
     },
     {
       title: "Ton profil et ton compte",
       text: account
         ? "Ton profil : pseudo, avatar, compte Chess.com et tes appareils."
-        : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour jouer contre les bots, créer une salle et avoir des amis.",
+        : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour le coach IA, l'entraînement, créer une salle et avoir des amis.",
       target: 'header button[title^="Mon profil"]',
       ...(account
         ? {}
@@ -2458,7 +2481,7 @@ export function App() {
     },
     {
       title: "À toi de jouer !",
-      text: "C'est fini. Lance ta première partie, ou ouvre le Tuto (bouton « ? ») pour aller plus loin.",
+      text: "C'est fini. Lance ta première partie, ou ouvre l'aide depuis ton menu (ton avatar) pour aller plus loin.",
       before: () => goTo("home"),
     },
   ];
@@ -2612,24 +2635,24 @@ export function App() {
     setSeenVersion(APP_VERSION);
   };
 
-  return (
-    <div
-      className={`app-shell flex flex-col text-zinc-100 ${settings.pieceSet === "classic" ? "" : `pieces-${settings.pieceSet}`} ${phone ? "is-phone" : ""}`}
-    >
-      {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
-      {friendsOpen && (
+  const friendsPanel = friendsOpen ? (
         <FriendsPanel
+          docked={!phone}
           openChat={chatTarget}
           onAnswerInvite={answerInvite}
           onProfile={(f) =>
             void fetchFriendProfile(serverUrl, f.id).then(
               (p) => {
-                setFriendsOpen(false);
-                setChatTarget(null);
+                // Docked beside the page, the panel can stay open
+                if (phone) {
+                  setFriendsOpen(false);
+                  setChatTarget(null);
+                }
                 showPlayer({
                   name: p.name,
                   profile: p.profile,
                   insights: p.insights ?? null,
+                  puzzles: p.puzzles ?? null,
                   games: p.games?.map((g) => sharedToRecord(f.id, g)),
                   gamesNote: p.gamesHidden ? `${p.name} préfère garder ses parties pour lui.` : p.games ? undefined : "Ses parties ne sont pas encore enregistrées sur son compte.",
                 });
@@ -2651,7 +2674,14 @@ export function App() {
           }}
           onInvite={inviteFriend}
         />
-      )}
+  ) : null;
+
+  return (
+    <div
+      className={`app-shell flex flex-col text-zinc-100 ${friendsOpen && !phone ? "friends-docked" : ""} ${settings.pieceSet === "classic" ? "" : `pieces-${settings.pieceSet}`} ${phone ? "is-phone" : ""}`}
+    >
+      {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
+      {phone && friendsPanel}
       {msgToast && !friendsOpen && !updateRequired && (
         <button
           type="button"
@@ -2819,7 +2849,7 @@ export function App() {
       />
 
       <header className="app-header border-b border-white/10 bg-zinc-950/80 px-3 lg:px-6 flex items-center gap-2 shrink-0 z-20">
-        {screen !== "home" && (
+        {(depth > 0 || (screen === "analysis" && !analysisHome)) && (
           <button
             type="button"
             onClick={() => {
@@ -2840,25 +2870,27 @@ export function App() {
           type="button"
           title={webVersion ? "Retour au site GambitLab" : "Accueil"}
           // The web version lives under the site: its logo leads back to the site, as on any website
-          onClick={() => (webVersion ? window.location.assign("/") : goTo("home"))}
+          onClick={() => (webVersion ? window.location.assign("/") : goTo("home", true))}
           className={`${screen === "home" || webVersion ? "flex" : "hidden sm:flex"} items-center gap-2 sm:mr-2`}
         >
-          <span className="w-8 h-8 rounded-lg bg-amber-500 text-zinc-950 flex items-center justify-center">
-            <ChessKnight className="w-5 h-5" />
+          <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="w-8 h-8" />
+          <span className="hidden lg:inline font-display text-lg text-white">
+            Gambit<span className="text-amber-500">Lab</span>
           </span>
-          <span className="hidden lg:inline font-extrabold text-white">GambitLab</span>
         </button>
         <nav className="hidden sm:flex gap-1">
           {NAV.map(({ id, label, icon: Icon }) => {
             const active =
-              screen === id || (id === "home" && (screen === "bot_match" || screen === "multiplayer_match"));
+              screen === id ||
+              (id === "home" && (screen === "bot_match" || screen === "multiplayer_match")) ||
+              (id === "training" && (screen === "chesscom_scanner" || screen === "puzzles"));
             return (
               <button
                 key={id}
                 type="button"
                 title={label}
                 data-nav={id}
-                onClick={() => goTo(id)}
+                onClick={() => goTo(id, true)}
                 className={`flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-sm transition ${
                   active ? "bg-zinc-800 text-white font-semibold" : "text-zinc-400 hover:text-white"
                 }`}
@@ -2882,17 +2914,15 @@ export function App() {
           )}
           <Btn
             kind="ghost"
-            className="!p-2 !hidden sm:!flex"
-            title={settings.muted ? "Activer les sons" : "Couper les sons"}
-            onClick={() => update({ muted: !settings.muted })}
-          >
-            {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </Btn>
-          <Btn
-            kind="ghost"
             className="!p-2 relative"
             title="Amis"
+            aria-pressed={friendsOpen}
             onClick={() => {
+              if (friendsOpen) {
+                setFriendsOpen(false);
+                setChatTarget(null);
+                return;
+              }
               setFriendsOpen(true);
               // Asked from a click: notifications when the app is in the background
               if (account) void askNotifyPermission();
@@ -2900,33 +2930,22 @@ export function App() {
           >
             <Users className="w-4 h-4" />
             {socialBadge > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
                 {socialBadge}
               </span>
             )}
-          </Btn>
-          <Btn
-            kind="ghost"
-            className="!p-2"
-            title="Tuto : comment marche GambitLab"
-            onClick={() => {
-              setSettingsTab("Tuto");
-              goTo("settings");
-            }}
-          >
-            <CircleHelp className="w-4 h-4" />
           </Btn>
           <Btn kind="ghost" className="!p-2 relative" title="Nouveautés" onClick={() => setNews(unread ? "unread" : "all")}>
             <Sparkles className="w-4 h-4" />
             {unread && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" />}
           </Btn>
-          <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => (setSettingsTab("Échiquier"), goTo("settings"))}>
-            <SettingsIcon className="w-4 h-4" />
-          </Btn>
           <button
             type="button"
-            title={account ? `Mon profil · connecté (${account.name})` : "Mon profil"}
-            onClick={() => goTo("profile")}
+            data-tour="avatar"
+            title={account ? `Mon menu · connecté (${account.name})` : "Mon menu"}
+            aria-haspopup="menu"
+            aria-expanded={avatarMenu}
+            onClick={() => setAvatarMenu((v) => !v)}
             className="relative"
           >
             <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-8 h-8" />
@@ -2936,78 +2955,114 @@ export function App() {
           </button>
         </div>
       </header>
+      {avatarMenu && (
+        <AvatarMenu
+          name={myName}
+          signedIn={Boolean(account)}
+          muted={settings.muted}
+          webVersion={webVersion}
+          onClose={() => setAvatarMenu(false)}
+          onMyPage={() => showMyPage()}
+          onSettings={() => (setSettingsTab("Échiquier"), goTo("settings"))}
+          onHelp={() => goTo("help")}
+          onToggleSound={() => update({ muted: !settings.muted })}
+        />
+      )}
 
-      <div ref={scrollRef} className="app-scroll flex-1 min-h-0">
+      <div className="flex-1 min-h-0 flex">
+      <div ref={scrollRef} className="app-scroll flex-1 min-h-0 min-w-0">
       {screen === "home" && (
         <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
           <UpdateBanner serverUrl={serverUrl} />
-          <section className="home-hero rounded-3xl border border-white/10 p-4 sm:p-6 lg:p-8 flex flex-wrap items-center gap-4 sm:gap-6">
-            <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
-              <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-14 h-14 sm:w-16 sm:h-16" />
+          {/* Hello and the player's numbers in one line */}
+          <section data-tour="home-hello" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button type="button" title="Ma page" onClick={() => showMyPage()} className="shrink-0">
+              <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-12 h-12" />
             </button>
-            <div className="flex-1 min-w-[10rem]">
-              <h1 className="font-display text-3xl lg:text-4xl text-white">Bonjour {myName}</h1>
-              <p className="text-zinc-400 mt-1">
-                {stats.games === 0
-                  ? "Ta première partie t'attend."
-                  : `${stats.wins} victoire${stats.wins > 1 ? "s" : ""} en ${stats.games} partie${stats.games > 1 ? "s" : ""}${
-                      ccGames ? `, dont ${ccGames} sur Chess.com` : ""
-                    }.`}
-              </p>
-            </div>
-            <div className="flex gap-3">
-              {(
-                [
-                  ["Réussite", stats.games ? `${Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100)} %` : "–"],
-                  ["Parties", String(games.length)],
-                  ...(settings.chesscom?.ratings.rapid
-                    ? ([["Rapide Chess.com", String(settings.chesscom.ratings.rapid)]] as const)
-                    : []),
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="rounded-2xl bg-black/70 border border-white/10 px-4 py-3 text-center">
-                  <div className="font-display text-2xl text-white">{value}</div>
-                  <div className="text-xs text-zinc-400">{label}</div>
-                </div>
-              ))}
-            </div>
+            <h1 className="font-display text-3xl lg:text-4xl text-white">
+              {new Date().getHours() >= 18 || new Date().getHours() < 5 ? "Bonsoir" : "Bonjour"}, {myName}
+            </h1>
+            <p className="text-sm text-zinc-400 sm:ml-auto tabular-nums">
+              {stats.games === 0
+                ? "Ta première partie t'attend."
+                : [
+                    `${stats.games} partie${stats.games > 1 ? "s" : ""}`,
+                    `${Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100)} % des points`,
+                    ccGames ? `dont ${ccGames} sur Chess.com` : null,
+                    settings.chesscom?.ratings.rapid ? `rapide Chess.com ${settings.chesscom.ratings.rapid}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+            </p>
           </section>
 
-          {resumable.map((g) => (
-            <div key={g.id} className="relative">
-            <button
-              type="button"
-              onClick={() => resumeGame(g)}
-              className="w-full text-left rounded-3xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15 transition p-4 pr-14 flex items-center gap-4"
-            >
-              <span className="w-24 shrink-0">
-                <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
+          {/* Quick play (last settings) and the game in progress */}
+          <section className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${resumable.length ? "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]" : ""}`}>
+            <div data-tour="quick-play" className="rounded-3xl bg-zinc-50 text-zinc-950 p-5 sm:p-6 flex items-center gap-5">
+              <div className="flex-1 min-w-0 space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-amber-600">Partie rapide</p>
+                <h2 className="font-display text-xl sm:text-2xl xl:text-3xl leading-tight !text-zinc-950 break-words">
+                  Bot {(BOT_PLAYSTYLE_CATALOG[settings.botPlaystyle].label.split(" (")[0] ?? "").split(" / ")[0]}, {settings.botElo} Elo
+                </h2>
+                <p className="text-sm text-zinc-600">
+                  {settings.botMinutes === 0 ? "Sans pendule" : `${settings.botMinutes} min + ${settings.botIncrement} s`}
+                  {" · "}
+                  {settings.botColor === "random" ? "couleur au hasard" : settings.botColor === "white" ? "avec les blancs" : "avec les noirs"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startMatch(settings.botColor)}
+                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
+                  >
+                    <Play className="w-5 h-5" /> Jouer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => document.querySelector('[data-tour="bot"]')?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    className="px-4 py-3 rounded-xl border-2 border-zinc-950 text-zinc-950 font-semibold hover:bg-zinc-950 hover:text-white transition"
+                  >
+                    Changer l'adversaire
+                  </button>
+                </div>
+              </div>
+              <span className="hidden sm:block w-36 shrink-0">
+                <MiniBoard fen={INITIAL_FEN} theme={settings.boardTheme} />
               </span>
-              <span className="min-w-0">
-                <span className="block font-display text-xl text-white">Reprendre ta partie</span>
-                <span className="block text-sm text-zinc-300 truncate">
-                  {g.whiteName} contre {g.blackName}
-                </span>
-                {g.openingName && <span className="block text-sm text-zinc-400 truncate">{g.openingName}</span>}
-              </span>
-              <Play className="w-6 h-6 text-amber-400 ml-auto shrink-0" />
-            </button>
-            <button
-              type="button"
-              title="Abandonner cette partie (comptée comme perdue)"
-              aria-label="Abandonner cette partie"
-              onClick={() => {
-                if (settings.confirmResign && !window.confirm("Abandonner cette partie ? Elle comptera comme perdue.")) return;
-                upsertGame(forfeit(g));
-              }}
-              className="absolute top-2 right-2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800/80"
-            >
-              <X className="w-4 h-4" />
-            </button>
             </div>
-          ))}
+            {resumable.map((g) => (
+              <div key={g.id} className="relative rounded-3xl border border-white/10 bg-zinc-900/80 p-5 flex items-center gap-4">
+                <button type="button" onClick={() => resumeGame(g)} className="w-24 shrink-0" title="Reprendre ta partie">
+                  <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
+                </button>
+                <div className="min-w-0 space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Partie en cours</p>
+                  <p className="font-semibold text-white truncate">
+                    {g.whiteName} contre {g.blackName}
+                  </p>
+                  {g.openingName && <p className="text-sm text-zinc-400 truncate">{g.openingName}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <Btn onClick={() => resumeGame(g)}>
+                      <Play className="w-4 h-4" /> Reprendre
+                    </Btn>
+                    <button
+                      type="button"
+                      title="Abandonner cette partie (comptée comme perdue)"
+                      aria-label="Abandonner cette partie"
+                      onClick={() => {
+                        if (settings.confirmResign && !window.confirm("Abandonner cette partie ? Elle comptera comme perdue.")) return;
+                        upsertGame(forfeit(g));
+                      }}
+                      className="px-3 py-2 rounded-xl text-sm text-red-400 hover:bg-zinc-800"
+                    >
+                      Abandonner
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </section>
 
-          <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
 
           <div className="grid lg:grid-cols-2 gap-5 items-start">
             <Card className="space-y-4" tour="bot">
@@ -3093,6 +3148,32 @@ export function App() {
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Users className="w-6 h-6 text-emerald-400" /> Avec un ami
               </h2>
+              {(() => {
+                const around = (social?.friends ?? []).filter((f) => f.status !== "offline").slice(0, 4);
+                if (!around.length) return null;
+                return (
+                  <div className="space-y-2" data-tour="friends-online">
+                    <p className="text-sm text-zinc-300">Tes amis en ligne</p>
+                    {around.map((f) => (
+                      <div key={f.id} className="flex items-center gap-3 rounded-xl bg-zinc-950/60 border border-white/5 px-3 py-2">
+                        <Avatar avatar={f.avatar} color={f.color} photo={f.photo} size="w-8 h-8" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-white truncate">{f.name}</span>
+                          <span className="block text-xs text-zinc-400">{f.status === "playing" ? "En partie" : "Disponible"}</span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={f.status === "playing"}
+                          onClick={() => inviteFriend(f)}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 text-sm font-semibold hover:bg-amber-500/25 disabled:opacity-40"
+                        >
+                          Défier
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
               <MatchOptions
                 value={{
                   minutes: settings.mpMinutes,
@@ -3162,6 +3243,7 @@ export function App() {
             </Card>
           </div>
 
+          <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
           <ModeIdeas
             boardTheme={settings.boardTheme}
             onLaunch={(p, kind) => launchMode(presetMode(p, kind, settings))}
@@ -3181,7 +3263,7 @@ export function App() {
             <div className="grid sm:grid-cols-3 gap-4">
               {(
                 [
-                  ["Importe tes parties", "Lie ton pseudo Chess.com depuis ton profil.", () => goTo("profile")],
+                  ["Importe tes parties", "Lie ton pseudo Chess.com depuis ta page.", () => showMyPage(true)],
                   ["Analyse une position", "Déplace les pièces librement sur l'échiquier.", () => goTo("analysis")],
                   ["Trouve tes faiblesses", "Lance un diagnostic sur tes dernières parties.", () => goTo("chesscom_scanner")],
                 ] as const
@@ -3206,7 +3288,7 @@ export function App() {
                   title="Voir le résumé de cette partie"
                   onClick={() => void openReview(g.pgn, g, undefined, true)}
                   className={`text-left rounded-2xl border-2 bg-zinc-900/60 hover:brightness-110 transition p-2.5 ${
-                    g.playerResult === "win" ? "border-emerald-500/70" : g.playerResult === "loss" ? "border-red-500/70" : g.playerResult === "draw" ? "border-zinc-400/60" : "border-white/10"
+                    g.playerResult === "win" ? "border-emerald-500/70" : g.playerResult === "loss" ? "border-loss-500/70" : g.playerResult === "draw" ? "border-zinc-400/60" : "border-white/10"
                   }`}
                 >
                   <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
@@ -3219,7 +3301,7 @@ export function App() {
                       g.playerResult === "win"
                         ? "text-emerald-400"
                         : g.playerResult === "loss"
-                          ? "text-red-300"
+                          ? "text-loss-400"
                           : "text-zinc-400"
                     }`}
                   >
@@ -3299,6 +3381,40 @@ export function App() {
         />
       )}
 
+      {screen === "training" && (
+        <TrainingScreen
+          onDiagnostic={() => goTo("chesscom_scanner")}
+          onPuzzles={() => (account ? goTo("puzzles") : needAccount("Les problèmes demandent un compte, pour garder ton classement et tes séries.", () => goTo("puzzles")))}
+        />
+      )}
+
+      {screen === "help" && (
+        <main className="max-w-5xl w-full mx-auto px-4 py-8 space-y-4">
+          <h1 className="font-display text-3xl lg:text-4xl text-white">Aide</h1>
+          <TutorialGuides
+            onStartTour={() => {
+              rememberTour({ done: true });
+              startTour();
+            }}
+          />
+        </main>
+      )}
+
+      {screen === "puzzles" && account && (
+        <PuzzlesScreen
+          serverUrl={serverUrl}
+          onBack={goBack}
+          look={{
+            theme: settings.boardTheme,
+            coordinates: settings.coordinates,
+            showDests: settings.showDests,
+            highlightLastMove: settings.highlightLastMove,
+            animationMs: settings.animationMs,
+            autoQueen: settings.autoQueen,
+          }}
+        />
+      )}
+
       {screen === "player" && playerPage && (
         <PlayerPage
           {...playerPage}
@@ -3310,17 +3426,32 @@ export function App() {
       )}
 
       {screen === "profile" && (
-        <ProfileScreen
-          settings={settings}
-          update={update}
-          games={games}
-          onSync={syncChessCom}
-          serverUrl={serverUrl}
-          onDeviceSync={runSync}
-          account={account}
-          onAccountChange={setAccount}
-          accountNotice={accountNotice}
-          onShowPage={showMyPage}
+        <PlayerPage
+          name={myName}
+          profile={myProfile}
+          insights={myInsights}
+          puzzles={myPuzzles}
+          games={games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30)}
+          own
+          editing={editProfile}
+          onEdit={setEditProfile}
+          editor={
+            <ProfileScreen
+              settings={settings}
+              update={update}
+              games={games}
+              onSync={syncChessCom}
+              serverUrl={serverUrl}
+              onDeviceSync={runSync}
+              account={account}
+              onAccountChange={setAccount}
+              accountNotice={accountNotice}
+            />
+          }
+          boardTheme={settings.boardTheme}
+          finalFen={finalFen}
+          onBack={goBack}
+          onOpenGame={(g) => void openReview(g.pgn, g, undefined, true)}
         />
       )}
 
@@ -3328,10 +3459,6 @@ export function App() {
         <SettingsScreen
           key={settingsTab}
           initialTab={settingsTab}
-          onStartTour={() => {
-            rememberTour({ done: true });
-            startTour();
-          }}
           settings={settings}
           update={update}
           serverUrl={serverUrl}
@@ -3634,11 +3761,16 @@ export function App() {
                     >
                       <Flag className="w-4 h-4" /> Abandonner
                     </Btn>
-                    <Toggle
-                      label="Barre d'évaluation"
-                      value={settings.showEvalInMatch}
-                      onChange={(v) => update({ showEvalInMatch: v })}
-                    />
+                    <details className="group rounded-xl border border-white/10 px-3 py-1">
+                      <summary className="cursor-pointer select-none py-1.5 text-sm font-semibold text-zinc-200 list-none flex items-center justify-between">
+                        Options de la partie
+                        <ChevronRight className="w-4 h-4 text-zinc-500 transition group-open:rotate-90" />
+                      </summary>
+                      <Toggle label="Barre d'évaluation" value={settings.showEvalInMatch} onChange={(v) => update({ showEvalInMatch: v })} />
+                      <Toggle label="Barre calme (moins de grands sauts)" value={settings.calmBar !== false} onChange={(v) => update({ calmBar: v })} />
+                      <Toggle label="Messages du bot en haut" value={settings.botChatTop !== false} onChange={(v) => update({ botChatTop: v })} />
+                      <Toggle label="Sons" value={!settings.muted} onChange={(v) => update({ muted: !v })} />
+                    </details>
                   </Card>
                   )
                 )}
@@ -3902,6 +4034,8 @@ export function App() {
         </main>
       )}
       </div>
+      {!phone && friendsPanel}
+      </div>
       {phone && !(screen === "bot_match" || screen === "multiplayer_match") && (
         <nav className="phone-nav shrink-0 grid grid-cols-4 border-t border-white/10 bg-zinc-950/95">
           {NAV.map(({ id, label, icon: Icon }) => (
@@ -3909,7 +4043,7 @@ export function App() {
               key={id}
               type="button"
               data-nav={id}
-              onClick={() => goTo(id)}
+              onClick={() => goTo(id, true)}
               aria-current={screen === id}
               className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${
                 screen === id ? "text-amber-400 font-semibold" : "text-zinc-400"
@@ -3945,7 +4079,7 @@ function PhoneAction({
       aria-pressed={active}
       onClick={onClick}
       className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs disabled:opacity-35 ${
-        active ? "bg-amber-500 text-zinc-950 font-bold" : "bg-zinc-800 text-zinc-200"
+        active ? "bg-amber-500 text-white font-bold" : "bg-zinc-800 text-zinc-200"
       }`}
     >
       <Icon className="w-5 h-5" /> {label}

@@ -16,6 +16,18 @@ import { isDesktop } from "../bridge/native";
 import { loadJson, saveJson } from "../bridge/storage";
 import { Btn, Card } from "./ui";
 
+/** Google's "G", in its own colours (their sign-in guidelines ask for it on the button) */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" className="w-4 h-4 shrink-0 rounded-sm bg-white p-[1px]" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.3 13.6 17.6 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z" />
+      <path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.8-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.4 0-11.8-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z" />
+    </svg>
+  );
+}
+
 const LOGIN_MINUTES = 10;
 const UPCOMING = ["Discord", "Google"];
 const LABEL: Record<string, string> = { github: "GitHub", discord: "Discord", google: "Google" };
@@ -168,7 +180,8 @@ export function AccountCard({
                   })
                 }
               >
-                {p.id === "github" && <Github className="w-4 h-4" />} Se connecter avec {p.label}
+                {p.id === "github" && <Github className="w-4 h-4" />}
+                {p.id === "google" && <GoogleMark />} Se connecter avec {p.label}
               </Btn>
             ))
           )}

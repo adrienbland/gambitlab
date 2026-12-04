@@ -83,7 +83,7 @@ function IsolatedDigitalClock({
         lowTime && active
           ? "bg-red-600 text-white border-red-400 animate-pulse"
           : active
-            ? "bg-amber-500 text-zinc-950 border-amber-400"
+            ? "bg-amber-500 text-white border-amber-400"
             : "bg-zinc-950 text-zinc-400 border-zinc-800"
       }`}
     >

@@ -1,0 +1,44 @@
+# Ressources externes de GambitLab
+
+Tout ce qui vient d'ailleurs que notre code : d'où ça vient, sous quelle licence, où c'est rangé, et à quoi ça sert.
+À tenir à jour à chaque téléchargement. Les crédits visibles par les joueurs sont sur la page Licences du site (`apps/server/src/site.ts`).
+
+Les fichiers bruts lourds ne vont **jamais** dans le dépôt : ils sont rangés dans `/home/snow/dev/gambitlab-resources/` (hors git) ; seule la sélection utile est intégrée.
+
+## Déjà intégrées
+
+| Ressource | Source | Licence | Où | Usage |
+|---|---|---|---|---|
+| Noms et lignes d'ouvertures (3 865 lignes) | github.com/lichess-org/chess-openings | CC0 | `packages/chess-core/src/openings-lichess.ts` (généré) | Nom de l'ouverture, coups « théoriques » (icône livre) |
+| Pièces « cburnett » (Classique) | Colin M.L. Burnett, via chessground | GPL-2.0-or-later | paquet `chessground` | Style de pièces par défaut de chessground |
+| Pièces Merida | Armando Hernandez Marroquin, via lichess-org/lila `public/piece` | GPL-2.0-or-later | `apps/desktop/public/pieces/merida/` | Style de pièces |
+| Pièces Chessnut | Alexis Luengas, via Lichess | Apache-2.0 | `apps/desktop/public/pieces/chessnut/` | Style de pièces |
+| Pièces Celtic, Fantasy, Spatial | Maurizio Monge, via Lichess | MIT | `apps/desktop/public/pieces/{celtic,fantasy,spatial}/` | Styles de pièces |
+| Pièces Papercut | Nikolay Anzarov, via Lichess | CC BY 4.0 | `apps/desktop/public/pieces/papercut/` | Style de pièces |
+| Pièces mpchess (Minimal) | Maxime Chupin, via Lichess | GPL-3.0-or-later | `apps/desktop/public/pieces/mpchess/` | Style de pièces |
+| Polices Archivo et Inter (sous-ensemble latin, woff2) | Google Fonts (fonts.gstatic.com), téléchargées le 2026-12-04 ; brut dans `/home/snow/dev/gambitlab-resources/fonts/` | SIL Open Font License 1.1 | `apps/desktop/src/assets/archivo.woff2`, `inter.woff2` | Titres (Archivo) et texte (Inter) de la charte |
+| Moteur Stockfish | stockfishchess.org | GPL-3.0 | `apps/desktop/src-tauri/binaries/` (hors git) | Analyse, bots, bilan |
+
+## Téléchargées, pas encore intégrées
+
+| Ressource | Source | Licence | Où (brut) | Taille | Date | Prévu pour |
+|---|---|---|---|---|---|---|
+| Base des problèmes Lichess | https://database.lichess.org/lichess_db_puzzle.csv.zst | CC0 | `/home/snow/dev/gambitlab-resources/lichess/lichess_db_puzzle.csv.zst` | 311 Mo (compressé), 6 217 718 problèmes | 2026-12-04, version du 2026-12-01, sha256 `5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a` | Entraînement › Problèmes : du jour, classés, séries, thèmes ; niveaux de l'histoire |
+
+Format du CSV : `PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags,DailyDate` (`DailyDate` : rempli pour les problèmes qui ont été « problème du jour » sur Lichess). Lecture : `zstd -dc lichess_db_puzzle.csv.zst | head`.
+La FEN est la position **avant** le coup de l'adversaire ; le premier coup de `Moves` est joué par l'adversaire, le joueur cherche la suite.
+**Intégrée (2026-12-04)** : `scripts/select-puzzles.py` en tire **70 000 problèmes** (2 800 par tranche de 100 points, de 400 à 2 900 ; populaires, joués souvent, niveau établi, critères assouplis aux deux extrémités) dans `apps/server/content/puzzles-v1.tsv.gz` (3,5 Mo, dans le dépôt), chargés par le serveur dans sa base au démarrage.
+
+## À utiliser sans téléchargement
+
+| Ressource | Accès | Licence | Prévu pour |
+|---|---|---|---|
+| Tables de finales Syzygy (7 pièces et moins) | API publique `https://tablebase.lichess.ovh` | données libres | Cours de finales, jugement exact des coups en fin de partie |
+
+## À ne pas reprendre
+
+| Ressource | Pourquoi |
+|---|---|
+| Leçons et exercices d'entraînement de Lichess (`lila`, Learn / Practice) | Licence AGPL : les reprendre ferait passer GambitLab sous AGPL. On écrit nos propres cours. |
+| Traductions de Lichess (noms des thèmes de problèmes, etc.) | Même dépôt AGPL : on traduit nous-mêmes les ~60 noms de thèmes. |
+| Avatars et illustrations de Chess.com | Propriété de Chess.com : pas de copie, nos personnages sont à nous. |

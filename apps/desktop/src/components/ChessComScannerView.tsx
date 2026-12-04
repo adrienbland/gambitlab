@@ -32,7 +32,7 @@ const PHASE = { opening: "Ouverture", middlegame: "Milieu de partie", endgame: "
 const RESULT = {
   win: { label: "Victoire", bar: "bg-emerald-500", text: "text-emerald-400" },
   draw: { label: "Nulle", bar: "bg-zinc-400", text: "text-zinc-300" },
-  loss: { label: "Défaite", bar: "bg-red-500", text: "text-red-400" },
+  loss: { label: "Défaite", bar: "bg-loss-500", text: "text-loss-400" },
 } as const;
 const END: Record<string, string> = {
   checkmated: "mat",
@@ -227,7 +227,7 @@ export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGam
               <p className="text-xs uppercase tracking-wide text-zinc-500">Diagnostic de tes parties Chess.com</p>
               {username && !editing ? (
                 <p className="flex items-center gap-2 min-w-0">
-                  {profile?.title && <span className="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[11px]">{profile.title}</span>}
+                  {profile?.title && <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white font-black text-[11px]">{profile.title}</span>}
                   <span className="text-xl font-extrabold text-white truncate">{profile?.username ?? username}</span>
                   <button type="button" title="Analyser un autre joueur" className="p-1 rounded text-zinc-500 hover:text-white" onClick={() => (setDraft(username), setEditing(true))}>
                     <Pencil className="w-3.5 h-3.5" />
@@ -314,7 +314,7 @@ export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGam
               sub={
                 <span>
                   <span className="text-emerald-400">{shown.summary.wins} V</span> · {shown.summary.draws} N ·{" "}
-                  <span className="text-red-400">{shown.summary.losses} D</span>
+                  <span className="text-loss-400">{shown.summary.losses} D</span>
                 </span>
               }
             />
@@ -460,7 +460,7 @@ export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGam
                         fen={b.fenBefore}
                         theme={boardTheme}
                         flipped={b.playerColor === "black"}
-                        arrows={playedUciOf(b) ? [{ uci: playedUciOf(b)!, color: "#ef4444" }] : []}
+                        arrows={playedUciOf(b) ? [{ uci: playedUciOf(b)!, color: "#EE8A3A" }] : []}
                       />
                     </button>
                     <div className="p-3.5 space-y-2 flex-1 flex flex-col">

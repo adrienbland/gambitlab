@@ -61,7 +61,7 @@ export function EvalGraph({ plies, currentPly, onSelectPly }: EvalGraphProps) {
 
         {/* White advantage fill */}
         <path d={areaPath} fill="rgba(244, 244, 245, 0.22)" />
-        <path d={linePath} fill="none" stroke="#f59e0b" strokeWidth={2} />
+        <path d={linePath} fill="none" stroke="#D7263D" strokeWidth={2} />
 
         {/* Blunder markers */}
         {points.map((pt, i) =>
@@ -71,7 +71,7 @@ export function EvalGraph({ plies, currentPly, onSelectPly }: EvalGraphProps) {
               cx={(i / maxIdx) * width}
               cy={pt.y}
               r={3.5}
-              fill="#ef4444"
+              fill="#EE8A3A"
               stroke="#18181b"
               strokeWidth={1}
             />
@@ -84,7 +84,7 @@ export function EvalGraph({ plies, currentPly, onSelectPly }: EvalGraphProps) {
           y1={0}
           x2={cursorX}
           y2={height}
-          stroke="#f59e0b"
+          stroke="#D7263D"
           strokeWidth={1.8}
         />
       </svg>
