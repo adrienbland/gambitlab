@@ -2,7 +2,7 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [0.7.8] - 2026-12-03
+## [0.7.9] - 2026-12-04
 
 ### Nouveau
 - Coups théoriques (icône livre) : les coups connus de l'ouverture ne sont plus jugés, et le livre connaît environ 3 900 lignes (noms d'ouvertures plus précis, en français pour les plus courantes).
@@ -21,7 +21,6 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - Salle d'attente : invite tes amis directement depuis la salle que tu viens de créer.
 - Profil de tes amis : clique sur leur avatar ou leur pseudo pour voir leur présentation, leur ouverture préférée et leurs statistiques.
 - Le bot parle vraiment de la partie : « Attention, je menace ta dame », « Fourchette ! », « Ton fou n'est pas défendu »... dans un bandeau au-dessus de l'échiquier (réglable dans Paramètres, Partie).
-- Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
 
 ### Corrigé
 - Analyse : « Meilleur coup » seulement pour le coup de Stockfish (ou aussi bon) ; une fois la partie décidée, les coups ne sont plus tous « meilleurs ».
@@ -35,6 +34,13 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - Linux : le son marche dans l'AppImage.
 - Plus d'avertissement de sécurité dans la console de la version web.
 - Ombre des pièces « Classique » plus nette.
+
+## [0.7.8] - 2026-12-03
+
+### Nouveau
+- Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
+
+### Corrigé
 - Admin : plus de déconnexion à chaque passage en production.
 
 ## [0.7.7] - 2026-12-03
