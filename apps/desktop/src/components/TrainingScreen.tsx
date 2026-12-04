@@ -5,9 +5,8 @@ import { Card } from "./ui";
  * The Entraînement space: everything that helps the player progress. For now the diagnostic
  * ("Mes points faibles"); problems, courses and the story mode come next.
  */
-export function TrainingScreen({ onDiagnostic }: { onDiagnostic: () => void }) {
+export function TrainingScreen({ onDiagnostic, onPuzzles }: { onDiagnostic: () => void; onPuzzles: () => void }) {
   const soon = [
-    { icon: Puzzle, title: "Problèmes", text: "5 problèmes du jour, problèmes à ton niveau, séries contre la montre et par thème." },
     { icon: BookOpen, title: "Cours", text: "Des leçons guidées par Maître Aurèle, d'« Apprendre à jouer » jusqu'au niveau expert." },
     { icon: Swords, title: "Histoire", text: "Le domaine des Vespera : une carte, des niveaux, des boss et des étoiles à gagner." },
   ];
@@ -37,7 +36,22 @@ export function TrainingScreen({ onDiagnostic }: { onDiagnostic: () => void }) {
         </button>
       </Card>
 
-      <section aria-label="Bientôt" className="grid gap-4 md:grid-cols-3">
+      <Card className="flex flex-wrap items-center gap-4 border-amber-500/40" tour="training-puzzles">
+        <span className="w-12 h-12 rounded-2xl bg-amber-500 text-white grid place-items-center shrink-0">
+          <Puzzle className="w-6 h-6" />
+        </span>
+        <div className="flex-1 min-w-[14rem]">
+          <h2 className="text-lg font-bold text-white">Problèmes</h2>
+          <p className="text-sm text-zinc-400">
+            Les 5 problèmes du jour avec Nyx, des problèmes à ton niveau qui font bouger ton classement, des séries contre la montre et en survie, et 47 thèmes (fourchette, clouage, mat en 2...).
+          </p>
+        </div>
+        <button type="button" onClick={onPuzzles} className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm">
+          Faire les problèmes
+        </button>
+      </Card>
+
+      <section aria-label="Bientôt" className="grid gap-4 md:grid-cols-2">
         {soon.map(({ icon: Icon, title, text }) => (
           <Card key={title} className="space-y-3 opacity-90">
             <div className="flex items-center justify-between">

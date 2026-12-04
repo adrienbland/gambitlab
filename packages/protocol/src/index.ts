@@ -487,6 +487,8 @@ export interface FriendProfileResponse {
   games?: SharedGame[];
   /** The friend chose not to show their games */
   gamesHidden?: boolean;
+  /** Puzzle figures, once the friend has played some */
+  puzzles?: PuzzleStats;
 }
 
 export const ClientWsEventSchema = z.discriminatedUnion("type", [

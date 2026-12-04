@@ -55,6 +55,7 @@ import {
   type GameReviewResponse,
   type PlayerProfile,
   type ProfileInsights,
+  type PuzzleStats,
   type SharedGame,
   type RoomStatePayload,
   type ServerHealthStatus,
@@ -73,6 +74,8 @@ import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
 import { TrainingScreen } from "./components/TrainingScreen";
+import { PuzzlesScreen } from "./components/puzzles/PuzzlesScreen";
+import { fetchPuzzleStats } from "./bridge/puzzles";
 import { AvatarMenu } from "./components/AvatarMenu";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
@@ -138,6 +141,7 @@ type ScreenMode =
   | "profile"
   | "player"
   | "training"
+  | "puzzles"
   | "settings";
 
 /** A friend's game as a record to show (never saved: its id marks it as someone else's) */
@@ -218,6 +222,7 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   profile: "Profil",
   player: "Profil du joueur",
   training: "Entraînement",
+  puzzles: "Problèmes",
   settings: "Paramètres",
 };
 const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
@@ -378,6 +383,7 @@ export function App() {
     name: string;
     profile: PlayerProfile;
     insights?: ProfileInsights | null;
+    puzzles?: PuzzleStats | null;
     games?: SavedGameRecord[];
     gamesNote?: string;
     own?: boolean;
@@ -389,7 +395,7 @@ export function App() {
     setPlayerPage(page);
     navigate("player");
   };
-  const showMyPage = () =>
+  const showMyPage = () => {
     showPlayer({
       name: myName,
       profile: myProfile,
@@ -397,6 +403,13 @@ export function App() {
       games: games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30),
       own: true,
     });
+    // Puzzle figures come from the server (signed in only)
+    if (accountRef.current)
+      void fetchPuzzleStats(serverUrl).then(
+        (puzzles) => setPlayerPage((p) => (p?.own && puzzles.solved + puzzles.failed > 0 ? { ...p, puzzles } : p)),
+        () => {},
+      );
+  };
 
   // Match and analysis keep separate trees: opening one never alters the other.
   const matchTree = useRef(new GameTree());
@@ -2632,6 +2645,7 @@ export function App() {
                   name: p.name,
                   profile: p.profile,
                   insights: p.insights ?? null,
+                  puzzles: p.puzzles ?? null,
                   games: p.games?.map((g) => sharedToRecord(f.id, g)),
                   gamesNote: p.gamesHidden ? `${p.name} préfère garder ses parties pour lui.` : p.games ? undefined : "Ses parties ne sont pas encore enregistrées sur son compte.",
                 });
@@ -2855,7 +2869,7 @@ export function App() {
             const active =
               screen === id ||
               (id === "home" && (screen === "bot_match" || screen === "multiplayer_match")) ||
-              (id === "training" && screen === "chesscom_scanner");
+              (id === "training" && (screen === "chesscom_scanner" || screen === "puzzles"));
             return (
               <button
                 key={id}
@@ -3348,7 +3362,27 @@ export function App() {
         />
       )}
 
-      {screen === "training" && <TrainingScreen onDiagnostic={() => goTo("chesscom_scanner")} />}
+      {screen === "training" && (
+        <TrainingScreen
+          onDiagnostic={() => goTo("chesscom_scanner")}
+          onPuzzles={() => (account ? goTo("puzzles") : needAccount("Les problèmes demandent un compte, pour garder ton classement et tes séries.", () => goTo("puzzles")))}
+        />
+      )}
+
+      {screen === "puzzles" && account && (
+        <PuzzlesScreen
+          serverUrl={serverUrl}
+          onBack={goBack}
+          look={{
+            theme: settings.boardTheme,
+            coordinates: settings.coordinates,
+            showDests: settings.showDests,
+            highlightLastMove: settings.highlightLastMove,
+            animationMs: settings.animationMs,
+            autoQueen: settings.autoQueen,
+          }}
+        />
+      )}
 
       {screen === "player" && playerPage && (
         <PlayerPage

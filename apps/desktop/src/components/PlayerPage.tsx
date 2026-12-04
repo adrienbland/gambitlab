@@ -1,5 +1,5 @@
 import { ArrowLeft, Bot, BookOpen, FileUp, Flame, Globe, Lock, Target, Trophy, Users } from "lucide-react";
-import type { PlayerProfile, ProfileInsights, ResultCount } from "@gambitlab/protocol";
+import type { PlayerProfile, ProfileInsights, PuzzleStats, ResultCount } from "@gambitlab/protocol";
 import type { SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
 import { GameCard } from "./GamesScreen";
@@ -47,6 +47,7 @@ export function PlayerPage({
   name,
   profile,
   insights,
+  puzzles,
   games,
   gamesNote,
   own = false,
@@ -58,6 +59,8 @@ export function PlayerPage({
   name: string;
   profile: PlayerProfile;
   insights?: ProfileInsights | null;
+  /** Puzzle figures, when the player has played some */
+  puzzles?: PuzzleStats | null;
   /** Last games; none: gamesNote says why */
   games?: SavedGameRecord[];
   gamesNote?: string;
@@ -149,6 +152,19 @@ export function PlayerPage({
           </Card>
         )}
       </section>
+
+      {puzzles && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Problèmes</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <Tile label="classement" value={puzzles.rating} hint={puzzles.games < 20 ? "provisoire" : undefined} />
+            <Tile label="résolus" value={puzzles.solved} />
+            <Tile label="jours d'affilée" value={puzzles.dailyStreak} hint={`record : ${puzzles.dailyBest}`} />
+            <Tile label="contre la montre" value={puzzles.stormBest} hint="record" />
+            <Tile label="survie" value={puzzles.survivalBest} hint="record" />
+          </div>
+        </section>
+      )}
 
       {(modes.length > 0 || (insights?.openings.length ?? 0) > 0) && (
         <div className="grid lg:grid-cols-2 gap-5 items-start">

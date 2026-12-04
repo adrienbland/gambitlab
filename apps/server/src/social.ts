@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { AccountsApi } from "./accounts.js";
 import { profileInsights, type ProfileGameLike } from "@gambitlab/chess-core";
-import type { FriendProfileResponse, SharedGame } from "@gambitlab/protocol";
+import type { FriendProfileResponse, PuzzleStats, SharedGame } from "@gambitlab/protocol";
+import { parisDate, previousDay } from "./puzzles.js";
 
 /**
  * Friends, presence, messages and game invites, for signed-in players only.
@@ -263,6 +264,23 @@ export function registerSocialRoutes(
       .filter((g) => g.id);
   };
 
+  /** A player's puzzle figures (table made by puzzles.ts), or null before their first puzzle */
+  const puzzleStatsOf = (id: string): PuzzleStats | null => {
+    try {
+      const r = db.prepare("SELECT * FROM user_puzzle_stats WHERE user_id = ?").get(id) as
+        | { rating: number; games: number; solved: number; failed: number; daily_streak: number; daily_best: number; last_daily: string | null; storm_best: number; survival_best: number }
+        | undefined;
+      if (!r || r.solved + r.failed === 0) return null;
+      return {
+        rating: Math.round(r.rating), games: r.games, solved: r.solved, failed: r.failed,
+        dailyStreak: r.last_daily === parisDate() || r.last_daily === previousDay(parisDate()) ? r.daily_streak : 0,
+        dailyBest: r.daily_best, lastDaily: r.last_daily, stormBest: r.storm_best, survivalBest: r.survival_best,
+      };
+    } catch {
+      return null;
+    }
+  };
+
   // A friend's public profile, built from their account save (same fields as in a room)
   app.get<{ Params: { id: string } }>("/api/friends/:id/profile", { preHandler: requireUser }, async (request, reply) => {
     const me = userIdOf(request);
@@ -296,6 +314,7 @@ export function registerSocialRoutes(
       },
       insights: profileInsights(all as unknown as ProfileGameLike[]),
       ...(st.shareGames === false ? { gamesHidden: true } : { games: sharedGames(all) }),
+      ...(puzzleStatsOf(id) ? { puzzles: puzzleStatsOf(id)! } : {}),
     } satisfies FriendProfileResponse);
   });
 

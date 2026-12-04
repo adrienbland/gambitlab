@@ -72,7 +72,7 @@ const START_RATING = 1000;
 export function parisDate(at = Date.now()): string {
   return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
-function previousDay(date: string): string {
+export function previousDay(date: string): string {
   const d = new Date(`${date}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
