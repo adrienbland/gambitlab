@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.14] - 2026-12-04
+
+### Nouveau
+- Le site gambitlab.fr prend les couleurs et les polices de l'app : encre, ivoire et rouge.
+
 ## [0.7.13] - 2026-12-04
 
 ### Nouveau
