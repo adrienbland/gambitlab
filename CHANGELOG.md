@@ -4,6 +4,15 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 
 ## [À venir]
 
+### Nouveau
+- Nouvelle allure : encre, ivoire et rouge, titres en capitales, et un nouveau logo (le fou dans une goutte rouge) pour l'app, ses icônes et le site.
+- Nouvelle barre du haut : Jouer, Entraînement, Analyser, Mes parties. Ton avatar ouvre ton menu : ta page, ton profil et ton compte, les paramètres, l'aide, la visite guidée et le son.
+- Accueil réorganisé : une « Partie rapide » relance ta dernière partie contre le bot en un clic, ta partie en cours est juste à côté, et tes amis en ligne apparaissent dans « Avec un ami » avec un bouton « Défier ».
+- Nouvel espace Entraînement : « Mes points faibles » (le diagnostic) y est rangé, en attendant les problèmes, les cours et l'histoire.
+- En partie, les options (barre d'évaluation, barre calme, messages du bot, son) se replient sous « Options de la partie ».
+- Les erreurs passent en jaune et orange, le rouge étant la couleur de l'app ; nouvel échiquier « Encre et ivoire » par défaut.
+- Le Tuto a de nouvelles captures.
+
 ### Corrigé
 - Les petits échiquiers (dernières parties, modes, Mes parties) ont des cases nettes : leurs bords étaient crénelés et les pièces légèrement décalées.
 
