@@ -48,7 +48,7 @@ export function WhatsNew({ releases, title, onClose }: { releases: Release[]; ti
       aria-modal="true"
       aria-label={title}
     >
-      <Card className="max-w-lg w-full max-h-[85dvh] flex flex-col !p-0">
+      <Card className="max-w-lg w-full max-h-[85dvh] flex flex-col !p-0 !bg-zinc-900 !backdrop-blur-none">
         <div className="flex items-center justify-between px-5 pt-5 pb-3" onClick={(e) => e.stopPropagation()}>
           <h2 className="text-xl font-bold">{title}</h2>
           <button type="button" title="Fermer" className="p-1.5 rounded-lg hover:bg-zinc-800" onClick={onClose}>

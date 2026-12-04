@@ -26,7 +26,8 @@ export const AVATARS = {
 } as const;
 
 export const AVATAR_COLORS: Record<string, string> = {
-  amber: "bg-amber-500 text-white",
+  // Ivory (was amber): a knight on red looked like the old logo
+  amber: "bg-zinc-100 text-zinc-950",
   emerald: "bg-emerald-500 text-zinc-950",
   sky: "bg-sky-500 text-zinc-950",
   violet: "bg-violet-500 text-white",

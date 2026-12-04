@@ -50,6 +50,13 @@ export default {
           900: "#3A1A0C",
           950: "#24100A",
         },
+        // Losses: a true red, apart from the brand red
+        loss: {
+          300: "#FF9A93",
+          400: "#FF5F57",
+          500: "#E8302A",
+          600: "#C41F1A",
+        },
         // Wins, best moves: sage green
         emerald: {
           200: "#BFE6D3",

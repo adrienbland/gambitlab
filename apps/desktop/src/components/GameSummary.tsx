@@ -10,7 +10,7 @@ import { Btn, Card, SideDot } from "./ui";
 type Side = "white" | "black";
 type Phase = "opening" | "middlegame" | "endgame";
 const PHASE: Record<Phase, string> = { opening: "Ouverture", middlegame: "Milieu de partie", endgame: "Finale" };
-const RESULT = { win: ["Victoire", "text-emerald-400"], loss: ["Défaite", "text-red-400"], draw: ["Nulle", "text-zinc-300"] } as const;
+const RESULT = { win: ["Victoire", "text-emerald-400"], loss: ["Défaite", "text-loss-400"], draw: ["Nulle", "text-zinc-300"] } as const;
 const fr = (n: number, digits = 1) => n.toFixed(digits).replace(".", ",");
 const pawns = (cp: number) => `${cp >= 0 ? "+" : ""}${fr(cp / 100)}`;
 

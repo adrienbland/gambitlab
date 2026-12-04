@@ -25,7 +25,7 @@ const CADENCES = [
 
 const RESULT = {
   win: { label: "Victoire", cls: "bg-emerald-500/15 text-emerald-300" },
-  loss: { label: "Défaite", cls: "bg-red-500/15 text-red-300" },
+  loss: { label: "Défaite", cls: "bg-loss-500/15 text-loss-300" },
   draw: { label: "Nulle", cls: "bg-zinc-700/50 text-zinc-200" },
 } as const;
 
@@ -181,7 +181,7 @@ export function GameCard({
         game.playerResult === "win"
           ? "border-emerald-500/70"
           : game.playerResult === "loss"
-            ? "border-red-500/70"
+            ? "border-loss-500/70"
             : game.playerResult === "draw"
               ? "border-zinc-400/60"
               : "border-amber-500/50"
@@ -332,11 +332,11 @@ export function GamesScreen({
             <div className="flex h-3 rounded-full overflow-hidden bg-zinc-800">
               <span className="bg-emerald-500" style={{ width: `${(stats.w / stats.total) * 100}%` }} />
               <span className="bg-zinc-400" style={{ width: `${(stats.d / stats.total) * 100}%` }} />
-              <span className="bg-red-500" style={{ width: `${(stats.l / stats.total) * 100}%` }} />
+              <span className="bg-loss-500" style={{ width: `${(stats.l / stats.total) * 100}%` }} />
             </div>
             <p className="text-xs text-zinc-400">
               <span className="text-emerald-400 font-semibold">{stats.w} victoire{stats.w > 1 ? "s" : ""}</span> ·{" "}
-              {stats.d} nulle{stats.d > 1 ? "s" : ""} · <span className="text-red-400 font-semibold">{stats.l} défaite{stats.l > 1 ? "s" : ""}</span>
+              {stats.d} nulle{stats.d > 1 ? "s" : ""} · <span className="text-loss-400 font-semibold">{stats.l} défaite{stats.l > 1 ? "s" : ""}</span>
             </p>
           </div>
           <div className="text-center px-3">

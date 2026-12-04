@@ -32,7 +32,7 @@ const PHASE = { opening: "Ouverture", middlegame: "Milieu de partie", endgame: "
 const RESULT = {
   win: { label: "Victoire", bar: "bg-emerald-500", text: "text-emerald-400" },
   draw: { label: "Nulle", bar: "bg-zinc-400", text: "text-zinc-300" },
-  loss: { label: "Défaite", bar: "bg-red-500", text: "text-red-400" },
+  loss: { label: "Défaite", bar: "bg-loss-500", text: "text-loss-400" },
 } as const;
 const END: Record<string, string> = {
   checkmated: "mat",
@@ -314,7 +314,7 @@ export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGam
               sub={
                 <span>
                   <span className="text-emerald-400">{shown.summary.wins} V</span> · {shown.summary.draws} N ·{" "}
-                  <span className="text-red-400">{shown.summary.losses} D</span>
+                  <span className="text-loss-400">{shown.summary.losses} D</span>
                 </span>
               }
             />

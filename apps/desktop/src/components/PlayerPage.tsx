@@ -1,4 +1,5 @@
-import { ArrowLeft, Bot, BookOpen, FileUp, Flame, Globe, Lock, Target, Trophy, Users } from "lucide-react";
+import type { ReactNode } from "react";
+import { Bot, BookOpen, Check, FileUp, Flame, Globe, Lock, Pencil, Target, Trophy, Users } from "lucide-react";
 import type { PlayerProfile, ProfileInsights, PuzzleStats, ResultCount } from "@gambitlab/protocol";
 import type { SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
@@ -24,7 +25,7 @@ function ResultBar({ c, thick = false }: { c: ResultCount; thick?: boolean }) {
     <div className={`flex ${thick ? "h-3" : "h-2"} rounded-full overflow-hidden bg-zinc-800`}>
       <span className="bg-emerald-500" style={{ width: pct(c.wins, c.games) }} />
       <span className="bg-zinc-400" style={{ width: pct(c.draws, c.games) }} />
-      <span className="bg-red-500" style={{ width: pct(c.losses, c.games) }} />
+      <span className="bg-loss-500" style={{ width: pct(c.losses, c.games) }} />
     </div>
   );
 }
@@ -51,6 +52,9 @@ export function PlayerPage({
   games,
   gamesNote,
   own = false,
+  editing = false,
+  onEdit,
+  editor,
   onOpenGame,
   onBack,
   boardTheme,
@@ -65,6 +69,10 @@ export function PlayerPage({
   games?: SavedGameRecord[];
   gamesNote?: string;
   own?: boolean;
+  /** Own page: the profile settings, shown while editing */
+  editing?: boolean;
+  onEdit?: (editing: boolean) => void;
+  editor?: ReactNode;
   onOpenGame: (g: SavedGameRecord) => void;
   onBack: () => void;
   boardTheme: BoardTheme;
@@ -77,10 +85,6 @@ export function PlayerPage({
 
   return (
     <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-6">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white">
-        <ArrowLeft className="w-4 h-4" /> Retour
-      </button>
-
       {/* Who they are */}
       <Card className="!p-6 flex flex-col sm:flex-row gap-5 sm:items-center">
         <Avatar avatar={profile.avatar} color={profile.color} photo={profile.photo} size="w-24 h-24 text-3xl" />
@@ -100,6 +104,18 @@ export function PlayerPage({
             {insights?.lastAt && <span className="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300">Dernière partie le {dayMonth(insights.lastAt)}</span>}
           </div>
         </div>
+        {own && onEdit && (
+          <button
+            type="button"
+            onClick={() => onEdit(!editing)}
+            className={`shrink-0 self-start flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition ${
+              editing ? "bg-amber-500 hover:bg-amber-600 text-white" : "bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700"
+            }`}
+          >
+            {editing ? <Check className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+            {editing ? "Terminé" : "Modifier ma page"}
+          </button>
+        )}
         {cc && (
           <div className="shrink-0 rounded-2xl bg-zinc-950/80 border border-white/5 p-3 space-y-2 min-w-[14rem]">
             <p className="flex items-center gap-1.5 text-xs text-zinc-400">
@@ -122,6 +138,8 @@ export function PlayerPage({
           </div>
         )}
       </Card>
+
+      {own && editing && editor && <section aria-label="Modifier ma page">{editor}</section>}
 
       {/* Figures */}
       <section className="space-y-3">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Ban, Check, Copy, Flag, MessageCircle, Send, Swords, UserMinus, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronRight, Copy, Flag, MessageCircle, Send, Swords, UserMinus, UserPlus, X } from "lucide-react";
 import { copyTextUniversal } from "../bridge/clipboard";
 import {
   acceptFriend,
@@ -258,7 +258,10 @@ export function FriendsPanel({
   openChat,
   onProfile,
   onAnswerInvite,
+  docked = false,
 }: {
+  /** Beside the page (wide screens) instead of over it */
+  docked?: boolean;
   /** Join (true) or decline (false) a friend's invite */
   onAnswerInvite: (invite: { id: string; roomCode: string }, join: boolean) => void;
   /** Opens a friend's profile */
@@ -291,9 +294,16 @@ export function FriendsPanel({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Amis">
-      <button type="button" aria-label="Fermer" className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <aside className="relative w-full sm:w-[24rem] h-full bg-zinc-900 border-l border-white/10 p-4 flex flex-col shadow-2xl">
+    <div
+      className={docked ? "contents" : "fixed inset-0 z-40 flex justify-end"}
+      {...(docked ? {} : { role: "dialog", "aria-modal": true })}
+      aria-label="Amis"
+    >
+      {!docked && <button type="button" aria-label="Fermer" className="absolute inset-0 bg-black/50" onClick={onClose} />}
+      <aside
+        aria-label="Amis"
+        className={`${docked ? "w-[24rem] shrink-0 animate-[fadeIn_150ms_ease-out]" : "relative w-full sm:w-[24rem] shadow-2xl"} h-full bg-zinc-900 border-l border-white/10 p-4 flex flex-col`}
+      >
         {friend ? (
           <Chat
             serverUrl={serverUrl}
@@ -311,8 +321,8 @@ export function FriendsPanel({
           <>
             <div className="flex items-center justify-between pb-3">
               <h2 className="font-display text-2xl text-white">Amis</h2>
-              <button type="button" title="Fermer" className={iconBtn} onClick={onClose}>
-                <X className="w-4 h-4" />
+              <button type="button" title={docked ? "Replier le panneau" : "Fermer"} className={iconBtn} onClick={onClose}>
+                {docked ? <ChevronRight className="w-4 h-4" /> : <X className="w-4 h-4" />}
               </button>
             </div>
             {!signedIn ? (

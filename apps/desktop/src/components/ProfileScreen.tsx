@@ -57,7 +57,7 @@ export function ProfileScreen({
   };
 
   return (
-    <div className="max-w-4xl w-full mx-auto px-4 py-8 grid md:grid-cols-2 gap-5 items-start">
+    <div className="w-full grid md:grid-cols-2 gap-5 items-start">
       <Card>
         <div className="flex items-center gap-4 mb-3">
           <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-16 h-16" />

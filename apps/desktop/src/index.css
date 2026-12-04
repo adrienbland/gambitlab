@@ -321,3 +321,15 @@ body {
 .cg-wrap cg-board square.check {
   background: radial-gradient(ellipse at center, rgba(238, 138, 58, 0.95) 0%, rgba(196, 88, 30, 0.6) 30%, rgba(196, 88, 30, 0) 70%);
 }
+
+/* Friends panel docked on the right: the board leaves it room */
+.friends-docked {
+  --board-fit: min(92vw - 48px - 24rem, 100dvh - 230px);
+  --board: clamp(260px, var(--board-fit), 1100px);
+}
+@media (min-width: 1024px) {
+  .friends-docked {
+    --board-fit: min(100vw - 560px - 24rem, 100dvh - 225px);
+    --board: clamp(260px, var(--board-fit), 1100px);
+  }
+}

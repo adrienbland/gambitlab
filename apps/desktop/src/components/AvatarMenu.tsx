@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { CircleHelp, Compass, ExternalLink, Settings, User, UserRound, Volume2, VolumeX } from "lucide-react";
+import { CircleHelp, ExternalLink, Settings, UserRound, Volume2, VolumeX } from "lucide-react";
 
 /**
  * The menu behind the player's avatar (top right): their page, profile and account, settings,
@@ -12,10 +12,8 @@ export function AvatarMenu({
   webVersion,
   onClose,
   onMyPage,
-  onProfile,
   onSettings,
   onHelp,
-  onTour,
   onToggleSound,
 }: {
   name: string;
@@ -24,10 +22,8 @@ export function AvatarMenu({
   webVersion: boolean;
   onClose: () => void;
   onMyPage: () => void;
-  onProfile: () => void;
   onSettings: () => void;
   onHelp: () => void;
-  onTour: () => void;
   onToggleSound: () => void;
 }) {
   const box = useRef<HTMLDivElement | null>(null);
@@ -47,16 +43,12 @@ export function AvatarMenu({
       window.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
-  // Focus the first item, for the keyboard
-  useEffect(() => {
-    box.current?.querySelector<HTMLButtonElement>("button")?.focus();
-  }, []);
 
   const pick = (fn: () => void) => () => {
     onClose();
     fn();
   };
-  const item = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-200 hover:bg-zinc-800 hover:text-white focus:bg-zinc-800 focus:outline-none text-left";
+  const item = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-zinc-200 hover:bg-zinc-800 hover:text-white focus-visible:bg-zinc-800 focus:outline-none text-left";
   return (
     <div
       ref={box}
@@ -68,20 +60,14 @@ export function AvatarMenu({
         {name} · {signedIn ? "connecté" : "pas connecté"}
       </p>
       <button type="button" role="menuitem" className={item} onClick={pick(onMyPage)}>
-        <UserRound className="w-4 h-4 text-amber-400" /> Ma page
-      </button>
-      <button type="button" role="menuitem" className={item} onClick={pick(onProfile)}>
-        <User className="w-4 h-4 text-amber-400" /> Mon profil et mon compte
+        <UserRound className="w-4 h-4 text-amber-400" /> Ma page, mon profil et mon compte
       </button>
       <button type="button" role="menuitem" className={item} onClick={pick(onSettings)}>
         <Settings className="w-4 h-4 text-amber-400" /> Paramètres
       </button>
       <div className="my-1.5 h-px bg-white/10" />
       <button type="button" role="menuitem" className={item} onClick={pick(onHelp)}>
-        <CircleHelp className="w-4 h-4 text-amber-400" /> Aide : guides illustrés
-      </button>
-      <button type="button" role="menuitem" className={item} onClick={pick(onTour)}>
-        <Compass className="w-4 h-4 text-amber-400" /> Relancer la visite guidée
+        <CircleHelp className="w-4 h-4 text-amber-400" /> Aide et visite guidée
       </button>
       <button type="button" role="menuitemcheckbox" aria-checked={!muted} className={item} onClick={onToggleSound}>
         {muted ? <VolumeX className="w-4 h-4 text-amber-400" /> : <Volume2 className="w-4 h-4 text-amber-400" />}

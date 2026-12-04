@@ -74,6 +74,7 @@ import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
 import { TrainingScreen } from "./components/TrainingScreen";
+import { TutorialGuides } from "./components/tutorial/TutorialGuides";
 import { PuzzlesScreen } from "./components/puzzles/PuzzlesScreen";
 import { fetchPuzzleStats } from "./bridge/puzzles";
 import { AvatarMenu } from "./components/AvatarMenu";
@@ -142,6 +143,7 @@ type ScreenMode =
   | "player"
   | "training"
   | "puzzles"
+  | "help"
   | "settings";
 
 /** A friend's game as a record to show (never saved: its id marks it as someone else's) */
@@ -223,6 +225,7 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   player: "Profil du joueur",
   training: "Entraînement",
   puzzles: "Problèmes",
+  help: "Aide",
   settings: "Paramètres",
 };
 const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
@@ -264,10 +267,11 @@ export function App() {
   /** Screen left by the last navigation: "Retour" from an analysis depends on it */
   const prevScreen = useRef<ScreenMode>("home");
   const navigate = useCallback(
-    (s: ScreenMode) => {
-      if (s === screenRef.current) return;
+    (s: ScreenMode, root = false) => {
+      if (s === screenRef.current && !root) return;
       prevScreen.current = screenRef.current;
-      const d = depthRef.current + 1;
+      // The top tabs are starting points: "Retour" never walks back through them
+      const d = root ? 0 : depthRef.current + 1;
       window.history.pushState({ screen: s, depth: d }, "", window.location.pathname);
       show(s, d);
     },
@@ -334,11 +338,13 @@ export function App() {
         (a) => {
           if (a) {
             setAccount(a);
+            setEditProfile(true);
             navigate("profile"); // through the app's navigation, so "Retour" works
           }
         },
         (err) => {
           setAccountNotice(err instanceof Error ? err.message : String(err));
+          setEditProfile(true);
           navigate("profile");
         },
       );
@@ -389,26 +395,22 @@ export function App() {
     own?: boolean;
   } | null>(null);
   const myName = settings.name.trim() || "Joueur";
+  const myInsights = useMemo(() => profileInsights(games), [games]);
   const myProfile = useMemo(() => toPublicProfile(settings, games, account?.photo), [settings, games, account?.photo]);
   /** Opens a player page; "Retour" comes back to where it was opened from */
   const showPlayer = (page: NonNullable<typeof playerPage>) => {
     setPlayerPage(page);
     navigate("player");
   };
-  const showMyPage = () => {
-    showPlayer({
-      name: myName,
-      profile: myProfile,
-      insights: profileInsights(games),
-      games: games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30),
-      own: true,
-    });
+  /** The player's own page (screen "profile"): what friends see, and "Modifier" to change it */
+  const [editProfile, setEditProfile] = useState(false);
+  const [myPuzzles, setMyPuzzles] = useState<PuzzleStats | null>(null);
+  const showMyPage = (edit = false) => {
+    setEditProfile(edit);
+    navigate("profile");
     // Puzzle figures come from the server (signed in only)
     if (accountRef.current)
-      void fetchPuzzleStats(serverUrl).then(
-        (puzzles) => setPlayerPage((p) => (p?.own && puzzles.solved + puzzles.failed > 0 ? { ...p, puzzles } : p)),
-        () => {},
-      );
+      void fetchPuzzleStats(serverUrl).then((p) => setMyPuzzles(p.solved + p.failed > 0 ? p : null), () => {});
   };
 
   // Match and analysis keep separate trees: opening one never alters the other.
@@ -1982,7 +1984,7 @@ export function App() {
               myAvatar
             )
           }
-          onShowProfile={isBot ? undefined : showMyPage}
+          onShowProfile={isBot ? undefined : () => showMyPage()}
           baseClockMs={side === "white" ? botClocks.whiteMs : botClocks.blackMs}
           clockSyncedAt={botClocks.syncedAt}
           clockActive={matchTree.current.root.children.length > 0 && !matchEnd && status.turn === side}
@@ -2182,11 +2184,11 @@ export function App() {
   const boardScreen =
     screen === "bot_match" || (screen === "multiplayer_match" && !roomFailed) || (screen === "analysis" && !analysisHome);
 
-  const goTo = (s: ScreenMode) => {
+  const goTo = (s: ScreenMode, root = false) => {
     if (s === "analysis" && !review) resetCoach();
     // The Analyser tab always opens on its choices; the game in progress is one of them
     if (s === "analysis") setAnalysisHome(!drill);
-    navigate(s);
+    navigate(s, root);
   };
 
   const NAV: Array<{ id: ScreenMode; label: string; icon: typeof Play }> = [
@@ -2627,20 +2629,19 @@ export function App() {
     setSeenVersion(APP_VERSION);
   };
 
-  return (
-    <div
-      className={`app-shell flex flex-col text-zinc-100 ${settings.pieceSet === "classic" ? "" : `pieces-${settings.pieceSet}`} ${phone ? "is-phone" : ""}`}
-    >
-      {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
-      {friendsOpen && (
+  const friendsPanel = friendsOpen ? (
         <FriendsPanel
+          docked={!phone}
           openChat={chatTarget}
           onAnswerInvite={answerInvite}
           onProfile={(f) =>
             void fetchFriendProfile(serverUrl, f.id).then(
               (p) => {
-                setFriendsOpen(false);
-                setChatTarget(null);
+                // Docked beside the page, the panel can stay open
+                if (phone) {
+                  setFriendsOpen(false);
+                  setChatTarget(null);
+                }
                 showPlayer({
                   name: p.name,
                   profile: p.profile,
@@ -2667,7 +2668,14 @@ export function App() {
           }}
           onInvite={inviteFriend}
         />
-      )}
+  ) : null;
+
+  return (
+    <div
+      className={`app-shell flex flex-col text-zinc-100 ${friendsOpen && !phone ? "friends-docked" : ""} ${settings.pieceSet === "classic" ? "" : `pieces-${settings.pieceSet}`} ${phone ? "is-phone" : ""}`}
+    >
+      {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
+      {phone && friendsPanel}
       {msgToast && !friendsOpen && !updateRequired && (
         <button
           type="button"
@@ -2835,7 +2843,7 @@ export function App() {
       />
 
       <header className="app-header border-b border-white/10 bg-zinc-950/80 px-3 lg:px-6 flex items-center gap-2 shrink-0 z-20">
-        {screen !== "home" && (
+        {(depth > 0 || (screen === "analysis" && !analysisHome)) && (
           <button
             type="button"
             onClick={() => {
@@ -2856,7 +2864,7 @@ export function App() {
           type="button"
           title={webVersion ? "Retour au site GambitLab" : "Accueil"}
           // The web version lives under the site: its logo leads back to the site, as on any website
-          onClick={() => (webVersion ? window.location.assign("/") : goTo("home"))}
+          onClick={() => (webVersion ? window.location.assign("/") : goTo("home", true))}
           className={`${screen === "home" || webVersion ? "flex" : "hidden sm:flex"} items-center gap-2 sm:mr-2`}
         >
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="w-8 h-8" />
@@ -2876,7 +2884,7 @@ export function App() {
                 type="button"
                 title={label}
                 data-nav={id}
-                onClick={() => goTo(id)}
+                onClick={() => goTo(id, true)}
                 className={`flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-sm transition ${
                   active ? "bg-zinc-800 text-white font-semibold" : "text-zinc-400 hover:text-white"
                 }`}
@@ -2902,7 +2910,13 @@ export function App() {
             kind="ghost"
             className="!p-2 relative"
             title="Amis"
+            aria-pressed={friendsOpen}
             onClick={() => {
+              if (friendsOpen) {
+                setFriendsOpen(false);
+                setChatTarget(null);
+                return;
+              }
               setFriendsOpen(true);
               // Asked from a click: notifications when the app is in the background
               if (account) void askNotifyPermission();
@@ -2942,22 +2956,21 @@ export function App() {
           muted={settings.muted}
           webVersion={webVersion}
           onClose={() => setAvatarMenu(false)}
-          onMyPage={showMyPage}
-          onProfile={() => goTo("profile")}
+          onMyPage={() => showMyPage()}
           onSettings={() => (setSettingsTab("Échiquier"), goTo("settings"))}
-          onHelp={() => (setSettingsTab("Tuto"), goTo("settings"))}
-          onTour={startTour}
+          onHelp={() => goTo("help")}
           onToggleSound={() => update({ muted: !settings.muted })}
         />
       )}
 
-      <div ref={scrollRef} className="app-scroll flex-1 min-h-0">
+      <div className="flex-1 min-h-0 flex">
+      <div ref={scrollRef} className="app-scroll flex-1 min-h-0 min-w-0">
       {screen === "home" && (
         <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
           <UpdateBanner serverUrl={serverUrl} />
           {/* Hello and the player's numbers in one line */}
           <section data-tour="home-hello" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <button type="button" title="Ma page" onClick={showMyPage} className="shrink-0">
+            <button type="button" title="Ma page" onClick={() => showMyPage()} className="shrink-0">
               <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-12 h-12" />
             </button>
             <h1 className="font-display text-3xl lg:text-4xl text-white">
@@ -3244,7 +3257,7 @@ export function App() {
             <div className="grid sm:grid-cols-3 gap-4">
               {(
                 [
-                  ["Importe tes parties", "Lie ton pseudo Chess.com depuis ton profil.", () => goTo("profile")],
+                  ["Importe tes parties", "Lie ton pseudo Chess.com depuis ta page.", () => showMyPage(true)],
                   ["Analyse une position", "Déplace les pièces librement sur l'échiquier.", () => goTo("analysis")],
                   ["Trouve tes faiblesses", "Lance un diagnostic sur tes dernières parties.", () => goTo("chesscom_scanner")],
                 ] as const
@@ -3269,7 +3282,7 @@ export function App() {
                   title="Voir le résumé de cette partie"
                   onClick={() => void openReview(g.pgn, g, undefined, true)}
                   className={`text-left rounded-2xl border-2 bg-zinc-900/60 hover:brightness-110 transition p-2.5 ${
-                    g.playerResult === "win" ? "border-emerald-500/70" : g.playerResult === "loss" ? "border-red-500/70" : g.playerResult === "draw" ? "border-zinc-400/60" : "border-white/10"
+                    g.playerResult === "win" ? "border-emerald-500/70" : g.playerResult === "loss" ? "border-loss-500/70" : g.playerResult === "draw" ? "border-zinc-400/60" : "border-white/10"
                   }`}
                 >
                   <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
@@ -3282,7 +3295,7 @@ export function App() {
                       g.playerResult === "win"
                         ? "text-emerald-400"
                         : g.playerResult === "loss"
-                          ? "text-red-300"
+                          ? "text-loss-400"
                           : "text-zinc-400"
                     }`}
                   >
@@ -3369,6 +3382,18 @@ export function App() {
         />
       )}
 
+      {screen === "help" && (
+        <main className="max-w-5xl w-full mx-auto px-4 py-8 space-y-4">
+          <h1 className="font-display text-3xl lg:text-4xl text-white">Aide</h1>
+          <TutorialGuides
+            onStartTour={() => {
+              rememberTour({ done: true });
+              startTour();
+            }}
+          />
+        </main>
+      )}
+
       {screen === "puzzles" && account && (
         <PuzzlesScreen
           serverUrl={serverUrl}
@@ -3395,17 +3420,32 @@ export function App() {
       )}
 
       {screen === "profile" && (
-        <ProfileScreen
-          settings={settings}
-          update={update}
-          games={games}
-          onSync={syncChessCom}
-          serverUrl={serverUrl}
-          onDeviceSync={runSync}
-          account={account}
-          onAccountChange={setAccount}
-          accountNotice={accountNotice}
-          onShowPage={showMyPage}
+        <PlayerPage
+          name={myName}
+          profile={myProfile}
+          insights={myInsights}
+          puzzles={myPuzzles}
+          games={games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30)}
+          own
+          editing={editProfile}
+          onEdit={setEditProfile}
+          editor={
+            <ProfileScreen
+              settings={settings}
+              update={update}
+              games={games}
+              onSync={syncChessCom}
+              serverUrl={serverUrl}
+              onDeviceSync={runSync}
+              account={account}
+              onAccountChange={setAccount}
+              accountNotice={accountNotice}
+            />
+          }
+          boardTheme={settings.boardTheme}
+          finalFen={finalFen}
+          onBack={goBack}
+          onOpenGame={(g) => void openReview(g.pgn, g, undefined, true)}
         />
       )}
 
@@ -3413,10 +3453,6 @@ export function App() {
         <SettingsScreen
           key={settingsTab}
           initialTab={settingsTab}
-          onStartTour={() => {
-            rememberTour({ done: true });
-            startTour();
-          }}
           settings={settings}
           update={update}
           serverUrl={serverUrl}
@@ -3992,6 +4028,8 @@ export function App() {
         </main>
       )}
       </div>
+      {!phone && friendsPanel}
+      </div>
       {phone && !(screen === "bot_match" || screen === "multiplayer_match") && (
         <nav className="phone-nav shrink-0 grid grid-cols-4 border-t border-white/10 bg-zinc-950/95">
           {NAV.map(({ id, label, icon: Icon }) => (
@@ -3999,7 +4037,7 @@ export function App() {
               key={id}
               type="button"
               data-nav={id}
-              onClick={() => goTo(id)}
+              onClick={() => goTo(id, true)}
               aria-current={screen === id}
               className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${
                 screen === id ? "text-amber-400 font-semibold" : "text-zinc-400"

@@ -71,7 +71,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
               "Sans compte, tu peux toujours rejoindre la salle d'un ami avec son code et analyser tes parties.",
             ],
           },
-          { steps: ["Ouvre ton menu (ton avatar en haut à droite), puis « Mon profil et mon compte ».", "Dans « Compte GambitLab », choisis comment te connecter.", "Accepte sur la page qui s'ouvre : tu reviens connecté dans le jeu."] },
+          { steps: ["Ouvre ton menu (ton avatar en haut à droite), puis « Ma page » et « Modifier ma page ».", "Dans « Compte GambitLab », choisis comment te connecter.", "Accepte sur la page qui s'ouvre : tu reviens connecté dans le jeu."] },
           { p: "Une fois connecté, tu peux lier un deuxième service : si tu perds l'accès à l'un, tu te connectes avec l'autre. Tu peux aussi te déconnecter de tous tes appareils d'un coup, télécharger tes données ou supprimer ton compte." },
           { p: "Ton compte garde aussi ta sauvegarde : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil, ou après une réinstallation : tout revient tout seul, et chaque changement est envoyé quelques secondes après." },
           { tip: "GambitLab ne garde ni mot de passe ni adresse e-mail : seulement ton pseudo et l'identifiant du service choisi." },
