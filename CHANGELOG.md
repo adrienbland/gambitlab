@@ -12,6 +12,12 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - En partie, les options (barre d'évaluation, barre calme, messages du bot, son) se replient sous « Options de la partie ».
 - Les erreurs passent en jaune et orange, le rouge étant la couleur de l'app ; nouvel échiquier « Encre et ivoire » par défaut.
 - Le Tuto a de nouvelles captures.
+- **Problèmes** (Entraînement, avec un compte) : 70 000 problèmes tirés de vraies parties, avec Nyx la chauve-souris pour t'accompagner.
+  - **Du jour** : 5 problèmes, les mêmes pour tout le monde, du plus facile au plus dur ; ta série de jours, et le classement du jour entre amis.
+  - **Classés** : des problèmes à ton niveau qui font monter ou descendre ton classement problèmes.
+  - **Contre la montre** (3 minutes, une erreur coûte 10 secondes) et **Survie** (3 vies), avec tes records.
+  - **Par thème** : 47 thèmes en français (fourchette, clouage, mat en 2, finales de tours...).
+  - Indice et solution à tout moment, et tes chiffres de problèmes sur ta page joueur et celle de tes amis.
 
 ### Corrigé
 - Les petits échiquiers (dernières parties, modes, Mes parties) ont des cases nettes : leurs bords étaient crénelés et les pièces légèrement décalées.
