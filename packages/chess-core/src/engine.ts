@@ -9,7 +9,7 @@ import type {
   SideReviewSummary,
 } from "@gambitlab/protocol";
 import { classifyWinPercentDrop, cpToWinPercent, GameTree, uciSequenceToSan } from "./index.js";
-import { detectOpening, pickStyleBookSan } from "./openings.js";
+import { bookLength, detectOpening, pickStyleBookSan } from "./openings.js";
 import {
   gameAccuracy,
   buildFrenchMoveComment,
@@ -157,7 +157,7 @@ export async function chooseBotMove(
 }
 
 function emptySummary(): SideReviewSummary {
-  return { accuracy: 100, best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+  return { accuracy: 100, book: 0, best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
 }
 
 export async function runFullGameReview(
@@ -208,6 +208,8 @@ export async function runFullGameReview(
   const winsWhite: number[] = [cpToWinPercent(evals[0]?.evalCpWhite ?? 0)];
   const whiteSum = emptySummary();
   const blackSum = emptySummary();
+  /** Opening theory: these first moves are "book", unless the engine finds them clearly bad */
+  const inBook = bookLength(mainline.map((n) => n.san ?? ""));
 
   for (let i = 0; i < mainline.length; i++) {
     const node = mainline[i]!;
@@ -231,17 +233,22 @@ export async function runFullGameReview(
     const winAfterMover = mover === "white" ? winAfterWhite : 100 - winAfterWhite;
 
     const playedEngineBest = node.uci === before.bestUci || node.san === before.bestSan;
-    const classification: MoveClassification = playedEngineBest
-      ? "best"
-      : classifyWinPercentDrop(winBeforeMover, winAfterMover);
+    const sign = mover === "white" ? 1 : -1;
+    const clampCp = (cp: number) => Math.max(-1500, Math.min(1500, cp));
+    const cpLoss = Math.max(0, (clampCp(before.evalCpWhite) - clampCp(afterCpWhite)) * sign);
+    const judged: MoveClassification = playedEngineBest ? "best" : classifyWinPercentDrop(winBeforeMover, winAfterMover, cpLoss);
+    const classification: MoveClassification =
+      i < inBook && (judged === "best" || judged === "good") ? "book" : judged;
 
-    const accuracy = playedEngineBest ? 100 : computeMoveAccuracy(winBeforeMover, winAfterMover);
+    const accuracy = playedEngineBest || classification === "book" ? 100 : computeMoveAccuracy(winBeforeMover, winAfterMover);
     const targetSum = mover === "white" ? whiteSum : blackSum;
     accs.push(accuracy);
     movers.push(mover);
     winsWhite.push(winAfterWhite);
 
-    if (classification === "best" || classification === "great" || classification === "brilliant") {
+    if (classification === "book") {
+      targetSum.book = (targetSum.book ?? 0) + 1;
+    } else if (classification === "best" || classification === "great" || classification === "brilliant") {
       targetSum.best++;
     } else if (classification === "good") {
       targetSum.good++;

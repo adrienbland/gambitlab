@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Bot,
   Check,
   Copy,
@@ -84,6 +88,7 @@ import { ModeIdeas, MyModes, newMode, presetMode, SaveMode, type CustomMode } fr
 import { resolveStartFen } from "./components/modePresets";
 import { DrillPanel, type DrillRow, type DrillStatus } from "./components/DrillPanel";
 import { EnginePanel } from "./components/EnginePanel";
+import { RoomChat } from "./components/RoomChat";
 import { rememberTour, shouldOfferTour, Tour, TourOffer, type TourStep } from "./components/tutorial/Tour";
 import { GameSummary, playedLevel } from "./components/GameSummary";
 import { cacheReview, cachedReview } from "./bridge/reviewCache";
@@ -764,6 +769,17 @@ export function App() {
   const status = useMemo(() => tree.getStatus(), [tree, fen]);
   const dests = useMemo(() => tree.getLegalDests(), [tree, fen]);
   const path = tree.getPathToCurrent();
+  // ------------------------------------------------- Looking back during a game (bot or online)
+  const inMatch = screen === "bot_match" || screen === "multiplayer_match";
+  /** Ply shown on the board while the game goes on (null: the live position) */
+  const [peekPly, setPeekPly] = useState<number | null>(null);
+  const liveNodes = inMatch ? tree.getMainlineNodes() : [];
+  const livePly = liveNodes.length;
+  const peek = inMatch && peekPly !== null && peekPly < livePly ? peekPly : null;
+  const peekFen = peek === null ? null : peek === 0 ? tree.root.fen : liveNodes[peek - 1]!.fen;
+  const peekUci = peek ? liveNodes[peek - 1]!.uci : undefined;
+  const peekTo = (ply: number | null) => setPeekPly(ply === null || ply >= livePly ? null : Math.max(0, ply));
+  useEffect(() => setPeekPly(null), [screen, room?.roomCode, match?.id]);
   const sans = useMemo(
     () => sansOf(path),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -871,7 +887,9 @@ export function App() {
     const after = liveHere?.lines[0];
     if (!before || !after) return null;
     const mover = (path[path.length - 2]?.fen ?? tree.root.fen).split(" ")[1] === "b" ? -1 : 1;
-    return classifyWinPercentDrop(cpToWinPercent(before.cp * mover), cpToWinPercent(after.evalCpWhite * mover));
+    const clampCp = (cp: number) => Math.max(-1500, Math.min(1500, cp));
+    const cpLoss = Math.max(0, (clampCp(before.cp) - clampCp(after.evalCpWhite)) * mover);
+    return classifyWinPercentDrop(cpToWinPercent(before.cp * mover), cpToWinPercent(after.evalCpWhite * mover), cpLoss);
   })();
   const backToGame = () => {
     // Up to where the variation left the game
@@ -1514,13 +1532,19 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        screen !== "analysis" ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement
-      )
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (screen === "bot_match" || screen === "multiplayer_match") {
+        // During a game: the arrows look back through the moves, the game itself goes on
+        const shown = peekPly ?? livePly;
+        if (e.key === "ArrowLeft") peekTo(shown - 1);
+        else if (e.key === "ArrowRight") peekTo(shown + 1);
+        else if (e.key === "ArrowUp") peekTo(0);
+        else if (e.key === "ArrowDown") peekTo(null);
+        else return;
+        e.preventDefault();
         return;
+      }
+      if (screen !== "analysis") return;
       if (e.key === "ArrowLeft") nav("back");
       else if (e.key === "ArrowRight") nav("forward");
       else return;
@@ -1528,7 +1552,8 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [screen, nav]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, nav, peekPly, livePly]);
 
   // -------------------------------------------------------------- Board wiring
   const onBoardMove = useCallback(
@@ -1557,7 +1582,10 @@ export function App() {
   );
 
   const movableColor: Side | "both" | "none" =
-    // Your colour even during the opponent's turn: a move then becomes a premove
+    // Looking at an earlier move: nothing to play on that board
+    peek !== null
+      ? "none"
+      : // Your colour even during the opponent's turn: a move then becomes a premove
     screen === "bot_match"
       ? !match || matchEnd
         ? "none"
@@ -1574,7 +1602,7 @@ export function App() {
               : "none"
             : "both";
 
-  const boardFen = stepping ? lineFens[drillStep]! : previewing && matched ? matched.fenBefore : fen;
+  const boardFen = peekFen ?? (stepping ? lineFens[drillStep]! : previewing && matched ? matched.fenBefore : fen);
   const shapes = useMemo((): BoardArrowShape[] => {
     if (screen === "analysis" && drill && stepping) {
       // The player's moves in green, the opponent's in blue
@@ -1627,11 +1655,10 @@ export function App() {
     return [];
   }, [screen, previewing, matched, liveHere, review, settings.showEngineArrows, settings.moveArrows, node.ply, node.uci, hintStage, coachShapes, boardFen, drill, stepping, drillStep, variantKind, engineShapes]);
 
-  const lastMove = useMemo(
-    (): [string, string] | undefined =>
-      node.uci && !previewing ? [node.uci.slice(0, 2), node.uci.slice(2, 4)] : undefined,
-    [node.uci, previewing],
-  );
+  const lastMove = useMemo((): [string, string] | undefined => {
+    if (peek !== null) return peekUci ? [peekUci.slice(0, 2), peekUci.slice(2, 4)] : undefined;
+    return node.uci && !previewing ? [node.uci.slice(0, 2), node.uci.slice(2, 4)] : undefined;
+  }, [node.uci, previewing, peek, peekUci]);
   // -------------------------------------------------------------- Coach & hints
   const analysisHere = async (): Promise<EngineAnalyzeResponse | null> => {
     if (liveHere) return liveHere;
@@ -1930,21 +1957,71 @@ export function App() {
   };
 
   // ---------------------------------------------------------------- Move lists
-  const moveList = (empty: string): ReactNode => (
-    <div className="max-h-52 overflow-y-auto overscroll-contain rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-sm">
-      {sans.length === 0 ? (
-        <p className="text-zinc-500 text-center py-3">{empty}</p>
+  const moveList = (empty: string): ReactNode => {
+    const shown = peek ?? sans.length;
+    const cell = (ply: number) =>
+      sans[ply - 1] ? (
+        <button
+          type="button"
+          onClick={() => peekTo(ply)}
+          className={`text-left rounded px-1 -mx-1 ${shown === ply ? "bg-zinc-700 text-white" : "text-zinc-200 hover:bg-zinc-800"}`}
+        >
+          {showSan(sans[ply - 1]!)}
+        </button>
       ) : (
-        Array.from({ length: Math.ceil(sans.length / 2) }, (_, i) => (
-          <div key={i} className="grid grid-cols-[2.5rem_1fr_1fr] px-2 py-0.5">
-            <span className="text-zinc-500">{i + 1}.</span>
-            <span className="text-zinc-100">{showSan(sans[i * 2]!)}</span>
-            <span className="text-zinc-300">{sans[i * 2 + 1] ? showSan(sans[i * 2 + 1]!) : ""}</span>
+        <span />
+      );
+    return (
+      <div className="space-y-2">
+        {inMatch && sans.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                [ChevronsLeft, "Début de la partie", () => peekTo(0), shown === 0],
+                [ChevronLeft, "Coup précédent (flèche gauche)", () => peekTo(shown - 1), shown === 0],
+                [ChevronRight, "Coup suivant (flèche droite)", () => peekTo(shown + 1), peek === null],
+                [ChevronsRight, "Position actuelle", () => peekTo(null), peek === null],
+              ] as const
+            ).map(([Icon, label, run, off]) => (
+              <button
+                key={label}
+                type="button"
+                title={label}
+                aria-label={label}
+                disabled={off}
+                onClick={run}
+                className="flex-1 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-30 flex justify-center"
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            ))}
           </div>
-        ))
-      )}
-    </div>
-  );
+        )}
+        {peek !== null && (
+          <button
+            type="button"
+            onClick={() => peekTo(null)}
+            className="w-full rounded-lg bg-sky-500/15 border border-sky-500/40 px-3 py-2 text-sm text-sky-100 hover:bg-sky-500/25 text-left"
+          >
+            Tu regardes le coup {Math.ceil(peek / 2) || "de départ"}{peek ? (peek % 2 === 1 ? " des Blancs" : " des Noirs") : ""}. <strong>Revenir à la partie</strong>
+          </button>
+        )}
+        <div className="max-h-52 overflow-y-auto overscroll-contain rounded-xl bg-zinc-950 border border-zinc-800 p-2 text-sm">
+          {sans.length === 0 ? (
+            <p className="text-zinc-500 text-center py-3">{empty}</p>
+          ) : (
+            Array.from({ length: Math.ceil(sans.length / 2) }, (_, i) => (
+              <div key={i} className="grid grid-cols-[2.5rem_1fr_1fr] px-2 py-0.5">
+                <span className="text-zinc-500">{i + 1}.</span>
+                {cell(i * 2 + 1)}
+                {cell(i * 2 + 2)}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const renderVariations = (parentId: string, forceNo = false): JSX.Element | null => {
     const t = analysisTree.current;
@@ -2023,8 +2100,10 @@ export function App() {
     prevScreen.current = "analysis";
     setAnalysisHome(false);
   };
+  /** A room that could not be opened (expired invite, wrong code): a message, not an empty board */
+  const roomFailed = screen === "multiplayer_match" && !room && Boolean(wsError);
   const boardScreen =
-    screen === "bot_match" || screen === "multiplayer_match" || (screen === "analysis" && !analysisHome);
+    screen === "bot_match" || (screen === "multiplayer_match" && !roomFailed) || (screen === "analysis" && !analysisHome);
 
   const goTo = (s: ScreenMode) => {
     if (s === "analysis" && !review) resetCoach();
@@ -2424,6 +2503,23 @@ export function App() {
     setChallenge(f);
   };
   const [challenge, setChallenge] = useState<SocialFriend | null>(null);
+  /** An invite answered from a toast, the friends list or the conversation */
+  const answerInvite = (inv: { id: string; roomCode: string }, join: boolean) => {
+    setSocial((st) =>
+      st
+        ? {
+            ...st,
+            invites: st.invites.filter((x) => x.id !== inv.id),
+            friends: st.friends.map((f) => (f.invite?.id === inv.id ? { ...f, invite: undefined } : f)),
+          }
+        : st,
+    );
+    void dismissInvite(serverUrl, inv.id).catch(() => {});
+    if (!join) return;
+    setFriendsOpen(false);
+    setChatTarget(null);
+    joinRoom(inv.roomCode);
+  };
   const sendChallenge = () => {
     const f = challenge;
     if (!f) return;
@@ -2461,6 +2557,7 @@ export function App() {
       {friendsOpen && (
         <FriendsPanel
           openChat={chatTarget}
+          onAnswerInvite={answerInvite}
           onProfile={(f) =>
             void fetchFriendProfile(serverUrl, f.id).then(
               (p) => setShownProfile(p),
@@ -2511,11 +2608,7 @@ export function App() {
             setSocial({ ...social, invites: social.invites.filter((x) => x.id !== i.id) });
             void dismissInvite(serverUrl, i.id).catch(() => {});
           }}
-          onJoin={(i) => {
-            setSocial({ ...social, invites: social.invites.filter((x) => x.id !== i.id) });
-            void dismissInvite(serverUrl, i.id).catch(() => {});
-            joinRoom(i.roomCode);
-          }}
+          onJoin={(i) => answerInvite(i, true)}
         />
       )}
       {challenge && (
@@ -3074,6 +3167,8 @@ export function App() {
           boardTheme={settings.boardTheme}
           finalFen={finalFen}
           usualElo={settings.chesscom?.ratings.rapid ?? settings.chesscom?.ratings.blitz ?? null}
+          hideBots={settings.hideBotGames === true}
+          onHideBots={(v) => update({ hideBotGames: v })}
           onResume={resumeGame}
           onDelete={(g) => {
             if (window.confirm("Supprimer cette partie ?")) {
@@ -3214,13 +3309,24 @@ export function App() {
             </div>
           </div>
           <section className="space-y-2">
-            <h2 className="font-display text-2xl text-white">Une de tes parties</h2>
-            {games.filter((g) => !g.inProgress).length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-2xl text-white">Une de tes parties</h2>
+              <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="accent-amber-500"
+                  checked={settings.hideBotGames === true}
+                  onChange={(e) => update({ hideBotGames: e.target.checked })}
+                />
+                Sans les parties contre les bots
+              </label>
+            </div>
+            {games.filter((g) => !g.inProgress && !(settings.hideBotGames && g.mode === "bot")).length === 0 ? (
               <Card className="!p-4 text-sm text-zinc-400">Aucune partie enregistrée pour l'instant.</Card>
             ) : (
               <div className="space-y-2">
                 {games
-                  .filter((g) => !g.inProgress)
+                  .filter((g) => !g.inProgress && !(settings.hideBotGames && g.mode === "bot"))
                   .slice(0, 8)
                   .map((g) => (
                     <GameRow key={g.id} game={g} onReview={(x) => void openReview(x.pgn, x)} onResume={resumeGame} />
@@ -3234,8 +3340,31 @@ export function App() {
         </main>
       )}
 
+      {roomFailed && (
+        <main className="max-w-md w-full mx-auto px-4 py-16">
+          <Card className="space-y-3 text-center">
+            <Users className="w-8 h-8 text-zinc-400 mx-auto" />
+            <h1 className="text-lg font-bold text-white">Impossible de rejoindre la salle</h1>
+            <p className="text-sm text-zinc-300">{wsError}</p>
+            <p className="text-xs text-zinc-500">La partie a peut-être déjà commencé, ou l'invitation n'est plus valable : demande une nouvelle invitation.</p>
+            <Btn kind="primary" className="w-full" onClick={() => goTo("home")}>
+              Retour à l'accueil
+            </Btn>
+          </Card>
+        </main>
+      )}
+
       {boardScreen && (
         <main className="board-main flex-1 w-full max-w-[1720px] mx-auto p-3 lg:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
+          {screen === "multiplayer_match" && room && (
+            // Large screens: the chat on the left of the board
+            <RoomChat
+              className="hidden xl:flex w-72 shrink-0 self-stretch max-h-[40rem]"
+              lines={room.chat ?? []}
+              canWrite={room.yourColor !== "spectator"}
+              onSend={(text) => sendWs({ type: "chat", roomCode: room.roomCode, text })}
+            />
+          )}
           <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
             <div className="board-col">{renderPlayer(opposite(orientation))}</div>
             {screen === "bot_match" && match && ((settings.showBotChat && settings.botChatTop !== false) || match.demo) && (
@@ -3437,9 +3566,10 @@ export function App() {
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-zinc-400">Code de la salle</span>
+                      <span className="text-sm text-zinc-400">{room.status === "waiting" ? "Code de la salle" : "Salle"}</span>
                       <strong className="font-mono text-emerald-400 select-all">{room.roomCode}</strong>
                     </div>
+                    {room.status === "waiting" && (<>
                     <div className="grid grid-cols-2 gap-2">
                       {(["code", "link"] as const).map((k) => (
                         <Btn key={k} onClick={() => void copy(k)}>
@@ -3453,6 +3583,7 @@ export function App() {
                       ))}
                     </div>
                     {inviteNotice && <p className="text-sm text-emerald-300">{inviteNotice}</p>}
+                    </>)}
                     {room.modeName && (
                       <p className="text-sm text-zinc-300">
                         Mode <strong className="text-white">{room.modeName}</strong>
@@ -3462,9 +3593,9 @@ export function App() {
                       {clockLabel(room.clocks.initialSeconds / 60, room.clocks.incrementSeconds)}
                       {room.startFen ? ", position personnalisée" : ""}
                     </p>
-                    <p className="text-xs text-zinc-500">
-                      Clique sur l'avatar d'un joueur pour voir son profil.
-                    </p>
+                    {room.status === "waiting" && (
+                      <p className="text-xs text-zinc-500">Clique sur l'avatar d'un joueur pour voir son profil.</p>
+                    )}
                     {room.status === "waiting" && account && (
                       <div className="rounded-xl border border-white/10 bg-zinc-950/60 p-3 space-y-2">
                         <p className="text-sm font-semibold text-white">Inviter un ami dans cette salle</p>
@@ -3503,6 +3634,19 @@ export function App() {
                       </div>
                     )}
                     {moveList(room.status === "waiting" ? "En attente de ton ami..." : "Les Blancs commencent !")}
+                    <RoomChat
+                      className="xl:hidden"
+                      lines={room.chat ?? []}
+                      canWrite={room.yourColor !== "spectator"}
+                      onSend={(text) => sendWs({ type: "chat", roomCode: room.roomCode, text })}
+                    />
+                    {room.status !== "waiting" && (
+                      <div className="grid grid-cols-1 gap-1 pt-1 border-t border-white/10">
+                        <Toggle label="Coups possibles" value={settings.showDests} onChange={(v) => update({ showDests: v })} />
+                        <Toggle label="Coups en avance" value={settings.premoves} onChange={(v) => update({ premoves: v })} />
+                        <Toggle label="Sons" value={!settings.muted} onChange={(v) => update({ muted: !v })} />
+                      </div>
+                    )}
                     {room.status === "active" && rematch && (
                       <Btn
                         kind="danger"

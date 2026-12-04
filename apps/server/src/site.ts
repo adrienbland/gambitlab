@@ -402,6 +402,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Pièces « Celtique », « Fantaisie » et « Spatial », Maurizio Monge (via Lichess)</td><td>MIT</td></tr>
 <tr><td>Pièces « Papier » (papercut), Nikolay Anzarov (via Lichess)</td><td>CC BY 4.0</td></tr>
 <tr><td>Pièces « Minimal » (mpchess), Maxime Chupin (via Lichess)</td><td>GPL-3.0-or-later</td></tr>
+<tr><td>Noms et lignes d'ouvertures, « chess-openings » de Lichess (github.com/lichess-org/chess-openings)</td><td>CC0 (domaine public)</td></tr>
 <tr><td>Tauri et ses extensions</td><td>MIT ou Apache-2.0</td></tr>
 <tr><td>React, Fastify, zod, Tailwind CSS</td><td>MIT</td></tr>
 <tr><td>Lucide (icônes)</td><td>ISC</td></tr>

@@ -5,6 +5,12 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ## [0.7.8] - 2026-12-03
 
 ### Nouveau
+- Coups théoriques (icône livre) : les coups connus de l'ouverture ne sont plus jugés, et le livre connaît environ 3 900 lignes (noms d'ouvertures plus précis, en français pour les plus courantes).
+- Partie en ligne : revois les coups pendant la partie (boutons, flèches du clavier, clic sur un coup), avec un bandeau pour revenir à la position actuelle. Pareil contre le bot.
+- Discussion pendant les parties en ligne, gardée d'une revanche à l'autre.
+- Invitations : elles s'affichent dans la conversation (historique, encore valable ou non), et tu peux répondre « Jouer » ou refuser directement depuis ta liste d'amis.
+- Les flèches des coups de cavalier sont tracées en L.
+- « Sans les bots » dans Mes parties et l'onglet Analyser.
 - Un aperçu des pièces à côté de chaque jeu, dans les paramètres.
 - Une croix pour ne plus voir la proposition de reprendre une partie (elle reste dans Mes parties).
 - Photo de profil : mets ta propre photo (si tu as un compte). Elle est recadrée, allégée et débarrassée de ses informations cachées (lieu, appareil).
@@ -18,6 +24,11 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 - Ton compte garde maintenant tout : tes parties et leurs analyses, ton profil (pseudo, avatar, présentation, compte Chess.com) et tes réglages. Connecte-toi sur un autre appareil ou après une réinstallation, tout revient.
 
 ### Corrigé
+- Analyse : « Meilleur coup » seulement pour le coup de Stockfish (ou aussi bon) ; une fois la partie décidée, les coups ne sont plus tous « meilleurs ».
+- Niveau joué beaucoup plus réaliste : seuls les coups joués avant que la partie soit décidée comptent, et l'échelle suit mieux les joueurs amateurs.
+- Coups en avance : les cases proposées s'arrêtent à la première pièce rencontrée au lieu de traverser tout l'échiquier.
+- Partie en ligne : le panneau de la salle se réduit une fois la partie lancée, avec des réglages rapides.
+- Une salle introuvable (invitation expirée) affiche un message clair au lieu d'une page bloquée.
 - Visite guidée : la bulle apparaît directement au bon endroit, le message du bot reste affiché jusqu'à « Suivant », le bouton d'indice est bien encadré, plus d'étape « joue un coup » en double.
 - Barre d'évaluation contre les bots plus calme : calcul plus poussé, échelle plus douce, et les grands sauts sont vérifiés avant d'être affichés (réglable).
 - Les évaluations provisoires de Stockfish (pendant qu'il affine sa recherche) ne sont plus prises pour de vraies évaluations.

@@ -1,10 +1,10 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Chessground } from "chessground";
-import { read as readFen } from "chessground/fen";
+import { read as readFen, write as writeFen } from "chessground/fen";
 import type { Api } from "chessground/api";
 import type { DrawShape } from "chessground/draw";
 import type { Key, Piece, PiecesDiff } from "chessground/types";
-import { isPromotionMove } from "@gambitlab/chess-core";
+import { isPromotionMove, premoveDests } from "@gambitlab/chess-core";
 import { PromotionModal, type PromotionPiece } from "./PromotionModal";
 
 export const BOARD_THEMES = [
@@ -50,8 +50,59 @@ export interface Board2DProps {
 
 const NO_SHAPES: BoardArrowShape[] = [];
 
+/** Colours of chessground's brushes, with the arrow layer's own transparency */
+const BRUSH_LOOK: Record<string, { color: string; opacity: number }> = {
+  green: { color: "#15781B", opacity: 0.6 },
+  red: { color: "#882020", opacity: 0.6 },
+  blue: { color: "#003088", opacity: 0.6 },
+  yellow: { color: "#e68f00", opacity: 0.6 },
+  purple: { color: "#68217a", opacity: 0.55 },
+  paleGreen: { color: "#15781B", opacity: 0.25 },
+  paleRed: { color: "#882020", opacity: 0.25 },
+  paleBlue: { color: "#003088", opacity: 0.25 },
+  paleGrey: { color: "#4a4a4a", opacity: 0.2 },
+};
+
+/**
+ * A knight's move drawn as an L (two squares, then one), like on Chess.com, instead of a
+ * straight line across the corner. Drawn by us (chessground only draws straight arrows), in the
+ * same colours. Other shapes are returned as they are.
+ */
+function knightArrow<S extends { orig: string; dest?: string; brush?: string; label?: { text: string; fill?: string } }>(shape: S, orientation: "white" | "black"): DrawShape {
+  const look = shape.brush ? BRUSH_LOOK[shape.brush] : undefined;
+  if (!shape.dest || !look) return shape as unknown as DrawShape;
+  const df = shape.dest.charCodeAt(0) - shape.orig.charCodeAt(0);
+  const dr = Number(shape.dest[1]) - Number(shape.orig[1]);
+  if (!((Math.abs(df) === 1 && Math.abs(dr) === 2) || (Math.abs(df) === 2 && Math.abs(dr) === 1))) return shape as unknown as DrawShape;
+  const flip = orientation === "white" ? 1 : -1;
+  // Screen units: 100 per square, from the centre of the starting square, y downwards
+  const dx = df * flip * 100;
+  const dy = -dr * flip * 100;
+  const corner = Math.abs(df) === 2 ? [dx, 0] : [0, dy];
+  const leg = [dx - corner[0]!, dy - corner[1]!];
+  const len = Math.hypot(leg[0]!, leg[1]!);
+  const u = [leg[0]! / len, leg[1]! / len];
+  const tip = [dx - u[0]! * 6, dy - u[1]! * 6];
+  const base = [dx - u[0]! * 38, dy - u[1]! * 38];
+  const n = [-u[1]! * 21, u[0]! * 21];
+  // The custom layer puts (0,0) on the square's corner: move to its centre
+  const html =
+    `<g opacity="${look.opacity}" data-knight="1" transform="translate(50 50)">` +
+    `<polyline points="0,0 ${corner[0]},${corner[1]} ${base[0]},${base[1]}" fill="none" stroke="${look.color}" stroke-width="15.6" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<polygon points="${tip[0]},${tip[1]} ${base[0]! + n[0]!},${base[1]! + n[1]!} ${base[0]! - n[0]!},${base[1]! - n[1]!}" fill="${look.color}"/>` +
+    `</g>`;
+  return {
+    orig: shape.orig,
+    dest: shape.dest,
+    ...(shape.label ? { label: { ...shape.label, fill: shape.label.fill ?? look.color } } : {}),
+    customSvg: { html, center: "orig" },
+  } as DrawShape;
+}
+const isKnightDrawing = (s: DrawShape) => Boolean(s.customSvg?.html.includes('data-knight="1"'));
+
 /** Chess.com style marks: colour and sign of each verdict */
 export const BADGES: Record<string, { sign: string; bg: string; label: string }> = {
+  book: { sign: "book", bg: "#a88865", label: "Coup théorique" },
   brilliant: { sign: "!!", bg: "#1baca6", label: "Coup brillant" },
   great: { sign: "!", bg: "#5c8bb0", label: "Très bon coup" },
   best: { sign: "★", bg: "#81b64c", label: "Meilleur coup" },
@@ -62,13 +113,24 @@ export const BADGES: Record<string, { sign: string; bg: string; label: string }>
   missed_win: { sign: "✕", bg: "#dbac16", label: "Gain manqué" },
 };
 
+/** The sign inside a mark: text ("!!", "?") or the open book of opening theory */
+function BadgeSign({ sign }: { sign: string }) {
+  if (sign !== "book") return <>{sign}</>;
+  return (
+    <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round">
+      <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z" fill="currentColor" fillOpacity=".25" />
+      <path d="M12 6.5v13" />
+    </svg>
+  );
+}
+
 /** The same mark, inline: in the review comment. */
 export function BadgeIcon({ kind, size = "w-6 h-6 text-xs" }: { kind: string; size?: string }) {
   const b = BADGES[kind];
   if (!b) return null;
   return (
     <span aria-hidden="true" className={`inline-flex items-center justify-center rounded-full font-black text-white shrink-0 ${size}`} style={{ background: b.bg }}>
-      {b.sign}
+      <BadgeSign sign={b.sign} />
     </span>
   );
 }
@@ -96,7 +158,7 @@ function MoveBadge({ square, kind, orientation }: { square: string; kind: string
         background: b.bg,
       }}
     >
-      {b.sign}
+      <BadgeSign sign={b.sign} />
     </span>
   );
 }
@@ -147,8 +209,24 @@ export const Board2D = memo(function Board2D({
 
   const effectiveColor =
     movableColor === "none" ? undefined : movableColor === "both" ? turnColor : movableColor;
+  /** Hand-drawn knight Ls on the board, with the colour they were drawn in */
+  const handLs = useRef(new Map<string, string | undefined>());
+  const orientationRef = useRef(orientation);
+  orientationRef.current = orientation;
   const colorRef = useRef(effectiveColor);
   colorRef.current = effectiveColor;
+
+  /**
+   * Squares offered for a premove, from the pieces as shown (queued moves included): rays stop at
+   * the first piece instead of crossing the whole board.
+   */
+  const refreshPremoveDests = (api: Api) => {
+    const color = colorRef.current;
+    if (!color) return;
+    const castling = fenRef.current.split(" ")[2] ?? "-";
+    const dests = premoveDests(`${writeFen(api.state.pieces)} ${color === "white" ? "w" : "b"} ${castling} - 0 1`, color);
+    api.set({ premovable: { customDests: dests as unknown as Map<Key, Key[]> } });
+  };
 
   /** Shows the waiting moves on top of the real position; drops them if they no longer fit. */
   const showQueue = (api: Api) => {
@@ -183,6 +261,7 @@ export const Board2D = memo(function Board2D({
     }
     if (diff.size) api.setPieces(diff);
     api.set({ highlight: { custom: marks } });
+    refreshPremoveDests(api);
     setQueued(queueRef.current.length);
   };
   const clearQueue = (api: Api) => {
@@ -230,7 +309,33 @@ export const Board2D = memo(function Board2D({
       drawable: {
         enabled: true,
         visible: true,
-        autoShapes: autoShapes as DrawShape[],
+        autoShapes: autoShapes.map((sh) => knightArrow(sh, orientation)),
+        // Arrows drawn by hand: a knight's move becomes an L; drawing it again removes it
+        onChange: (shapes) => {
+          const api = cgRef.current;
+          if (!api) return;
+          const out: DrawShape[] = [];
+          let changed = false;
+          const drawn = handLs.current;
+          for (const sh of shapes) {
+            const key = `${sh.orig}${sh.dest ?? ""}`;
+            const asL = knightArrow(sh as never, orientationRef.current);
+            if (!asL.customSvg || isKnightDrawing(sh)) {
+              out.push(sh);
+              continue;
+            }
+            changed = true;
+            // Chessground just swapped our L (same squares) for a plain arrow of the same colour: that is "draw it again"
+            if (drawn.get(key) === sh.brush && !shapes.some((o) => isKnightDrawing(o) && `${o.orig}${o.dest ?? ""}` === key)) {
+              drawn.delete(key);
+              continue;
+            }
+            drawn.set(key, sh.brush);
+            out.push(asL);
+          }
+          for (const key of [...drawn.keys()]) if (!out.some((o) => isKnightDrawing(o) && `${o.orig}${o.dest ?? ""}` === key)) drawn.delete(key);
+          if (changed) api.setShapes(out);
+        },
       },
       movable: {
         free: false,
@@ -292,7 +397,10 @@ export const Board2D = memo(function Board2D({
       if (queueRef.current.length) clearQueue(api);
       return;
     }
-    if (!queueRef.current.length) return;
+    if (!queueRef.current.length) {
+      refreshPremoveDests(api);
+      return;
+    }
     if (turnColor === effectiveColor) {
       // The opponent has moved: the first waiting move goes if it is still legal
       const [next, ...rest] = queueRef.current;
@@ -328,8 +436,8 @@ export const Board2D = memo(function Board2D({
   // Update engine arrows separately without interrupting piece dragging!
   useEffect(() => {
     if (!cgRef.current) return;
-    cgRef.current.setAutoShapes(autoShapes as DrawShape[]);
-  }, [autoShapes]);
+    cgRef.current.setAutoShapes(autoShapes.map((sh) => knightArrow(sh, orientation)));
+  }, [autoShapes, orientation]);
 
   const handlePromotionChoice = (piece: PromotionPiece) => {
     if (!pendingPromo) return;
@@ -365,6 +473,7 @@ export const Board2D = memo(function Board2D({
         if (e.button === 1) {
           e.preventDefault();
           cgRef.current?.setShapes([]);
+          handLs.current.clear();
         }
       }}
       onContextMenu={(e) => {

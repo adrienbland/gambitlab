@@ -11,6 +11,7 @@ export * from "./openings.js";
 export * from "./style-selector.js";
 export * from "./review-helpers.js";
 export * from "./engine.js";
+export * from "./premove.js";
 export * from "./facts.js";
 
 export type PieceRole = "queen" | "rook" | "bishop" | "knight" | "pawn";
@@ -124,9 +125,14 @@ export function cpToWinPercent(cp: number): number {
   return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
 }
 
-export function classifyWinPercentDrop(winBefore: number, winAfter: number): MoveClassification {
+/**
+ * Verdict of a move from the mover's chances before and after it. "best" needs the move to be
+ * as good as the engine's (cpLoss, when known, at most 0.15 pawn): in a position already won or
+ * lost, almost every move keeps the chances where they are, and is only a "good" move.
+ */
+export function classifyWinPercentDrop(winBefore: number, winAfter: number, cpLoss?: number): MoveClassification {
   const drop = Math.max(0, winBefore - winAfter);
-  if (drop <= 2) return "best";
+  if (drop <= 2) return cpLoss !== undefined && cpLoss <= 15 ? "best" : "good";
   if (drop <= 5) return "good";
   if (drop <= 10) return "inaccuracy";
   if (drop <= 20) return "mistake";

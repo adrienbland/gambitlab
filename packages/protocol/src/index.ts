@@ -105,6 +105,8 @@ export type BotConfig = z.infer<typeof BotConfigSchema>;
 // ============================================================================
 
 export const MoveClassificationSchema = z.enum([
+  /** A known opening move (theory), not judged */
+  "book",
   "brilliant",
   "great",
   "best",
@@ -185,6 +187,8 @@ export interface ReviewedPly {
 
 export interface SideReviewSummary {
   accuracy: number;
+  /** Known opening moves (since 0.7.8) */
+  book?: number;
   best: number;
   good: number;
   inaccuracy: number;
@@ -473,6 +477,13 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     sessionId: z.string().min(4).max(64),
     roomCode: z.string(),
   }),
+  /** A line in the room's chat (players only) */
+  z.object({
+    type: z.literal("chat"),
+    sessionId: z.string().min(4).max(64),
+    roomCode: z.string(),
+    text: z.string().trim().min(1).max(200),
+  }),
   z.object({
     type: z.literal("rematch"),
     sessionId: z.string().min(4).max(64),
@@ -532,6 +543,18 @@ export interface RoomStatePayload {
   status: "waiting" | "active" | "finished";
   winner: "white" | "black" | "draw" | null;
   reason: GameOverReason | null;
+  /** The room's chat, kept across rematches (most recent last) */
+  chat?: RoomChatLine[];
+}
+
+export interface RoomChatLine {
+  id: number;
+  /** Who wrote it, by side at the time (sides swap on rematch) and by name */
+  name: string;
+  /** The writer's session, so each player can tell their own lines */
+  mine?: boolean;
+  text: string;
+  at: number;
 }
 
 export type ServerWsEvent =

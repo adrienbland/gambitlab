@@ -27,6 +27,8 @@ export interface SocialFriend extends SocialPerson {
   status: "online" | "playing" | "offline";
   lastSeen: number | null;
   unread: number;
+  /** This friend's invite waiting for me, to answer from the list */
+  invite?: { id: string; roomCode: string; modeName?: string };
 }
 export interface SocialInvite {
   id: string;
@@ -49,6 +51,8 @@ export interface ChatMessage {
   text: string;
   at: number;
   read: boolean;
+  /** A game invite kept in the conversation; "valid" while the room still waits for this friend */
+  invite?: { roomCode: string; modeName?: string; valid: boolean; inviteId?: string };
 }
 
 const clean = (raw: unknown, max: number) =>
@@ -92,6 +96,10 @@ export function registerSocialRoutes(
     );
     CREATE INDEX IF NOT EXISTS messages_pair ON messages (from_id, to_id, created_at);
   `);
+  // Invites are also written in the conversation (added after the first version of the table)
+  const msgColumns = (db.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name);
+  if (!msgColumns.includes("room_code")) db.exec("ALTER TABLE messages ADD COLUMN room_code TEXT");
+  if (!msgColumns.includes("mode_name")) db.exec("ALTER TABLE messages ADD COLUMN mode_name TEXT");
 
   const q = {
     code: db.prepare("SELECT code FROM friend_codes WHERE user_id = ?"),
@@ -111,8 +119,9 @@ export function registerSocialRoutes(
     blockedBy: db.prepare("SELECT blocked FROM blocks WHERE blocker = ?"),
     unread: db.prepare("SELECT from_id, COUNT(*) n FROM messages WHERE to_id = ? AND read_at IS NULL GROUP BY from_id"),
     send: db.prepare("INSERT INTO messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)"),
+    sendInvite: db.prepare("INSERT INTO messages (from_id, to_id, body, created_at, room_code, mode_name) VALUES (?, ?, ?, ?, ?, ?)"),
     conversation: db.prepare(
-      `SELECT id, from_id, body, created_at, read_at FROM messages
+      `SELECT id, from_id, body, created_at, read_at, room_code, mode_name FROM messages
        WHERE ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) AND id > ?
        ORDER BY id DESC LIMIT 100`,
     ),
@@ -168,6 +177,10 @@ export function registerSocialRoutes(
           status: !online ? "offline" : seen.activity === "bot" || seen.activity === "room" ? "playing" : "online",
           lastSeen: seen?.at ?? null,
           unread: unread.get(other) ?? 0,
+          ...(() => {
+            const inv = [...invites.values()].find((i) => i.to === me && i.from.id === other);
+            return inv ? { invite: { id: inv.id, roomCode: inv.roomCode, ...(inv.modeName ? { modeName: inv.modeName } : {}) } } : {};
+          })(),
         });
       } else if (f.requested_by === me) out.outgoing.push(p);
       else out.incoming.push(p);
@@ -288,9 +301,35 @@ export function registerSocialRoutes(
     const other = request.params.id;
     if (!areFriends(me, other)) throw err(403, "Vous n'êtes pas amis.");
     const after = Number(request.query.after ?? 0) || 0;
-    const rows = q.conversation.all(me, other, other, me, after) as { id: number; from_id: string; body: string; created_at: number; read_at: number | null }[];
+    const rows = q.conversation.all(me, other, other, me, after) as {
+      id: number;
+      from_id: string;
+      body: string;
+      created_at: number;
+      read_at: number | null;
+      room_code: string | null;
+      mode_name: string | null;
+    }[];
     q.markRead.run(Date.now(), me, other);
-    return rows.reverse().map((m): ChatMessage => ({ id: m.id, mine: m.from_id === me, text: m.body, at: m.created_at, read: m.read_at !== null }));
+    const now = Date.now();
+    return rows.reverse().map((m): ChatMessage => {
+      const base = { id: m.id, mine: m.from_id === me, text: m.body, at: m.created_at, read: m.read_at !== null };
+      if (!m.room_code) return base;
+      // Still valid: the same invite is pending (to the receiver) and the room still waits
+      const live = [...invites.values()].find(
+        (i) => i.from.id === m.from_id && i.to === (m.from_id === me ? other : me) && i.roomCode === m.room_code && now - i.createdAt <= INVITE_MS,
+      );
+      const valid = Boolean(live && roomInfo(m.room_code));
+      return {
+        ...base,
+        invite: {
+          roomCode: m.room_code,
+          ...(m.mode_name ? { modeName: m.mode_name } : {}),
+          valid,
+          ...(valid && m.from_id !== me ? { inviteId: live!.id } : {}),
+        },
+      };
+    });
   });
 
   app.post<{ Params: { id: string } }>(
@@ -329,6 +368,8 @@ export function registerSocialRoutes(
     for (const [id, inv] of invites) if (inv.from.id === me && inv.to === body.friendId) invites.delete(id);
     const id = randomBytes(9).toString("base64url");
     invites.set(id, { id, from, to: body.friendId, roomCode: room.roomCode, modeName: room.modeName, createdAt: Date.now() });
+    // Kept in the conversation too: the history of invites, and a way to answer later
+    q.sendInvite.run(me, body.friendId, "Invitation à jouer", Date.now(), room.roomCode, room.modeName ?? null);
     return { id };
   });
 

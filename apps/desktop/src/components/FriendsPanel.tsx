@@ -69,6 +69,7 @@ function Chat({
   onBlock,
   onInvite,
   onProfile,
+  onAnswer,
 }: {
   serverUrl: string;
   friend: SocialFriend;
@@ -76,6 +77,8 @@ function Chat({
   onBlock: () => void;
   onInvite: () => void;
   onProfile?: () => void;
+  /** Join (true) or decline (false) an invite from the conversation */
+  onAnswer: (invite: { id: string; roomCode: string }, join: boolean) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
@@ -161,7 +164,45 @@ function Chat({
                 m.mine ? "bg-amber-500 text-zinc-950 rounded-br-md" : "bg-zinc-800 text-zinc-100 rounded-bl-md"
               }`}
             >
-              {m.text}
+              {m.invite ? (
+                <span className="block space-y-1.5">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <Swords className="w-4 h-4" /> {m.mine ? "Tu l'as invité" : "Invitation à jouer"}
+                  </span>
+                  <span className="block text-xs opacity-80">
+                    Salle {m.invite.roomCode}
+                    {m.invite.modeName ? ` · ${m.invite.modeName}` : ""}
+                  </span>
+                  {!m.mine && m.invite.valid && m.invite.inviteId ? (
+                    <span className="flex gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMessages((list) => list.map((x) => (x.id === m.id && x.invite ? { ...x, invite: { ...x.invite, valid: false } } : x)));
+                          onAnswer({ id: m.invite!.inviteId!, roomCode: m.invite!.roomCode }, true);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 text-xs font-bold hover:bg-amber-400"
+                      >
+                        Rejoindre
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMessages((list) => list.map((x) => (x.id === m.id && x.invite ? { ...x, invite: { ...x.invite, valid: false } } : x)));
+                          onAnswer({ id: m.invite!.inviteId!, roomCode: m.invite!.roomCode }, false);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-700 text-zinc-100 text-xs hover:bg-zinc-600"
+                      >
+                        Refuser
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="block text-[11px] opacity-70">{m.invite.valid ? "En attente de réponse" : "Plus valable"}</span>
+                  )}
+                </span>
+              ) : (
+                m.text
+              )}
               <span className={`block text-[10px] mt-0.5 ${m.mine ? "text-zinc-800" : "text-zinc-500"}`}>
                 {new Date(m.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
               </span>
@@ -216,7 +257,10 @@ export function FriendsPanel({
   onInvite,
   openChat,
   onProfile,
+  onAnswerInvite,
 }: {
+  /** Join (true) or decline (false) a friend's invite */
+  onAnswerInvite: (invite: { id: string; roomCode: string }, join: boolean) => void;
   /** Opens a friend's profile */
   onProfile?: (f: SocialFriend) => void;
   /** Opens straight on this friend's conversation */
@@ -257,6 +301,7 @@ export function FriendsPanel({
             onBack={() => setChatWith(null)}
             onInvite={() => onInvite(friend)}
             onProfile={onProfile ? () => onProfile(friend) : undefined}
+            onAnswer={onAnswerInvite}
             onBlock={() => {
               setChatWith(null);
               void act(() => blockPlayer(serverUrl, friend.id));
@@ -343,12 +388,37 @@ export function FriendsPanel({
                       p={f}
                       onProfile={onProfile ? () => onProfile(f) : undefined}
                       sub={
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className={`w-2 h-2 rounded-full ${STATUS[f.status].dot}`} />
-                          {STATUS[f.status].label || seenAgo(f.lastSeen)}
-                        </span>
+                        f.invite ? (
+                          <span className="text-amber-300">T'invite à jouer{f.invite.modeName ? ` (${f.invite.modeName})` : ""}</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className={`w-2 h-2 rounded-full ${STATUS[f.status].dot}`} />
+                            {STATUS[f.status].label || seenAgo(f.lastSeen)}
+                          </span>
+                        )
                       }
                     >
+                      {f.invite && (
+                        <>
+                          <button
+                            type="button"
+                            title={`Rejoindre la partie de ${f.name}`}
+                            onClick={() => onAnswerInvite(f.invite!, true)}
+                            className="px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 text-xs font-bold hover:bg-amber-400"
+                          >
+                            Jouer
+                          </button>
+                          <button
+                            type="button"
+                            title="Refuser l'invitation"
+                            aria-label={`Refuser l'invitation de ${f.name}`}
+                            onClick={() => onAnswerInvite(f.invite!, false)}
+                            className={iconBtn}
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                       <button type="button" title="Message" className={`${iconBtn} relative`} onClick={() => setChatWith(f.id)}>
                         <MessageCircle className="w-4 h-4" />
                         {f.unread > 0 && (

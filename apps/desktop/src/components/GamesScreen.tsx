@@ -237,7 +237,12 @@ export function GamesScreen({
   boardTheme,
   finalFen,
   usualElo,
+  hideBots = false,
+  onHideBots,
 }: {
+  /** Leave out the games against bots (kept in the settings) */
+  hideBots?: boolean;
+  onHideBots?: (v: boolean) => void;
   usualElo?: number | null;
   games: SavedGameRecord[];
   onReview: (g: SavedGameRecord) => void;
@@ -264,7 +269,7 @@ export function GamesScreen({
   const q = query.trim().toLowerCase();
   const shown = games.filter(
     (g) =>
-      (mode === "all" || g.mode === mode) &&
+      (mode === "all" ? !(hideBots && g.mode === "bot") : g.mode === mode) &&
       (outcome === "all" || (outcome === "playing" ? g.inProgress : g.playerResult === outcome)) &&
       (!q || `${g.whiteName} ${g.blackName} ${g.openingName ?? ""}`.toLowerCase().includes(q)),
   );
@@ -336,6 +341,11 @@ export function GamesScreen({
             {m === "all" ? "Toutes" : MODE_LABEL[m]}
           </button>
         ))}
+        {onHideBots && mode === "all" && (
+          <button type="button" aria-pressed={hideBots} onClick={() => onHideBots(!hideBots)} className={chip(hideBots)}>
+            Sans les bots
+          </button>
+        )}
         <span className="w-px bg-zinc-800 mx-1" />
         {(
           [

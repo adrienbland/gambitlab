@@ -13,6 +13,8 @@ export interface SocialFriend extends SocialPerson {
   status: "online" | "playing" | "offline";
   lastSeen: number | null;
   unread: number;
+  /** This friend's invite waiting for an answer */
+  invite?: { id: string; roomCode: string; modeName?: string };
 }
 export interface SocialInvite {
   id: string;
@@ -35,6 +37,8 @@ export interface ChatMessage {
   text: string;
   at: number;
   read: boolean;
+  /** A game invite kept in the conversation; "valid" while the room still waits */
+  invite?: { roomCode: string; modeName?: string; valid: boolean; inviteId?: string };
 }
 export type Activity = "home" | "bot" | "room" | "analysis";
 

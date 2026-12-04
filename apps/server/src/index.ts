@@ -109,6 +109,10 @@ interface LiveRoom {
   journaledGameId?: string;
   /** When the last client left; the room is dropped after EMPTY_ROOM_TTL_MS */
   emptySince: number | null;
+  /** The room's chat: it stays across rematches, and goes with the room */
+  chat: Array<{ id: number; sessionId: string; name: string; text: string; at: number }>;
+  /** Last line per session, against flooding */
+  chatLastAt: Map<string, number>;
 }
 
 const rooms = new Map<string, LiveRoom>();
@@ -258,6 +262,7 @@ function broadcastRoom(room: LiveRoom): void {
         serverNow: Date.now(),
       },
       rematchVotes: room.rematchVotes,
+      chat: room.chat.map((c) => ({ id: c.id, name: c.name, text: c.text, at: c.at, ...(c.sessionId === sessionId ? { mine: true } : {}) })),
       status: room.status,
       winner: room.winner,
       reason: room.reason,
@@ -749,6 +754,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           winner: null,
           reason: null,
           emptySince: null,
+          chat: [],
+          chatLastAt: new Map(),
           creator: who,
         };
         rooms.set(code, room);
@@ -858,6 +865,23 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           room.lastTickAt = null;
         }
 
+        broadcastRoom(room);
+        return;
+      }
+
+      if (evt.type === "chat") {
+        const room = rooms.get(roomKey(evt.roomCode));
+        if (!room) return;
+        const color = evt.sessionId === room.whiteSessionId ? "white" : evt.sessionId === room.blackSessionId ? "black" : null;
+        if (!color) return; // spectators read, players write
+        const now = Date.now();
+        if (now - (room.chatLastAt.get(evt.sessionId) ?? 0) < 700) return;
+        room.chatLastAt.set(evt.sessionId, now);
+        // No control characters, no line breaks: one plain line
+        const text = evt.text.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+        if (!text) return;
+        room.chat.push({ id: (room.chat.at(-1)?.id ?? 0) + 1, sessionId: evt.sessionId, name: room.players[color] ?? (color === "white" ? "Blancs" : "Noirs"), text, at: now });
+        if (room.chat.length > 100) room.chat.splice(0, room.chat.length - 100);
         broadcastRoom(room);
         return;
       }

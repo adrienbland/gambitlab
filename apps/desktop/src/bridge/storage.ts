@@ -82,6 +82,8 @@ export interface AppSettings {
   botChatTop?: boolean;
   /** Bot games: a gentler evaluation bar that does not swing on every exchange */
   calmBar?: boolean;
+  /** Mes parties and the Analyser list: leave out the games against bots */
+  hideBotGames?: boolean;
   /** "Mes modes": synced with the other settings */
   customModes: CustomMode[];
   // Analysis

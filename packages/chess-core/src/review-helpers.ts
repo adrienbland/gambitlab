@@ -187,6 +187,8 @@ export function buildFrenchMoveComment(params: {
       : `On passe de « ${before} » à « ${after} ».`;
 
   switch (params.classification) {
+    case "book":
+      return `Coup théorique : un coup connu de cette ouverture. ${capitalize(after)}.`;
     case "brilliant":
     case "great":
     case "best":

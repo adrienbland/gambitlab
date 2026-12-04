@@ -7,7 +7,7 @@ import { loadJson, saveJson } from "./storage";
  * restart. Bumped when the review changes (depth, accuracy formula) so old ones are redone.
  */
 export const REVIEW_CACHE_KEY = "gambitlab_reviews_v1";
-export const REVIEW_VERSION = 2;
+export const REVIEW_VERSION = 3;
 const VERSION = REVIEW_VERSION;
 // Browser storage is small (about 5 MB); files on disk are not
 const MAX = isDesktop ? 150 : 25;
