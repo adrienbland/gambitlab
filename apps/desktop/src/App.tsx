@@ -1070,10 +1070,6 @@ export function App() {
     color: Side | "random",
     opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean } = {},
   ) => {
-    if (!accountRef.current && !opts.demo) {
-      needAccount("Jouer contre les bots demande un compte.", () => startMatch(color, opts));
-      return;
-    }
     const saved = opts.resume;
     const humanColor: Side =
       saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
@@ -1755,6 +1751,16 @@ export function App() {
   };
 
   const ask = async (question: string) => {
+    // The AI coach is for signed-in players (bots and analysis stay open to everyone)
+    if (!accountRef.current) {
+      setCoachMessages((m) => [
+        ...m,
+        { role: "player", text: question },
+        { role: "coach", text: "Je suis réservé aux joueurs connectés. Crée ton compte gratuit (sans mot de passe) depuis ton menu, puis repose-moi ta question." },
+      ]);
+      needAccount("Le coach IA est réservé aux joueurs connectés. Ton compte est gratuit et sans mot de passe.", () => void ask(question));
+      return;
+    }
     const epoch = coachEpoch.current;
     const history = coachMessages.slice(-4);
     setCoachMessages((m) => [...m, { role: "player", text: question }]);
@@ -2459,7 +2465,7 @@ export function App() {
       title: "Ton profil et ton compte",
       text: account
         ? "Ton profil : pseudo, avatar, compte Chess.com et tes appareils."
-        : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour jouer contre les bots, créer une salle et avoir des amis.",
+        : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour le coach IA, l'entraînement, créer une salle et avoir des amis.",
       target: 'header button[title^="Mon profil"]',
       ...(account
         ? {}

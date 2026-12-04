@@ -545,12 +545,8 @@ app.post("/api/chesscom/scan", { config: { rateLimit: { max: 10, timeWindow: "1 
   }
 });
 
-const ACCOUNT_NEEDED = "Connecte-toi à ton compte GambitLab pour jouer contre les bots.";
-app.post("/api/engine/bot-move", async (request, reply): Promise<BotMoveResponse> => {
-  // Bots are for signed-in players (the installed app plays them offline with its own engine)
-  if (!accounts.signedIn(request)) {
-    return reply.status(401).send({ uci: "", san: "", evalCpWhite: 0, source: "style_engine", flavorLine: ACCOUNT_NEEDED, error: ACCOUNT_NEEDED } as BotMoveResponse);
-  }
+// Bots are open to everyone (2026-12-04); the limit keeps one visitor from taking the whole engine
+app.post("/api/engine/bot-move", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply): Promise<BotMoveResponse> => {
   const parsed = BotMoveRequestSchema.safeParse(request.body);
   if (!parsed.success) {
     return reply.status(400).send({
@@ -588,6 +584,14 @@ app.post(
     },
   },
   async (request, reply): Promise<AICoachExplainResponse> => {
+    // The AI coach is for signed-in players
+    if (!accounts.signedIn(request)) {
+      return reply.status(401).send({
+        provider: "server_asus",
+        model: OLLAMA_MODEL,
+        explanation: "Le coach IA est réservé aux joueurs connectés : crée ton compte gratuit (sans mot de passe) pour lui poser tes questions.",
+      });
+    }
     const parsed = AICoachExplainRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({

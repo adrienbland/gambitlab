@@ -242,7 +242,7 @@ ${p.sha256 ? `<details><summary>Empreinte SHA-256</summary><code>${esc(p.sha256)
 <article class="full"><div><h3>Un adversaire qui te répond</h3><p>De 400 à 3000 Elo, avec indices, reprise de coup et questions au coach pendant la partie.</p></div><img src="/site/img/match.webp" alt="Partie contre un bot dans GambitLab" loading="lazy"></article></div></section>
 
 <section class="account-teaser reveal"><div><h2>Joue avec tes amis.</h2>
-<p class="lead">Un compte GambitLab gratuit et sans mot de passe : joue contre les bots, crée des salles, ajoute tes amis, discute et invite-les à une partie en un clic.</p></div>
+<p class="lead">Un compte GambitLab gratuit et sans mot de passe : le coach IA, les problèmes du jour, tes salles, tes amis, la discussion et les invitations en un clic. Les bots, eux, sont ouverts à tous.</p></div>
 <a class="btn" href="/compte">Créer mon compte</a></section>
 
 <section class="promise reveal"><p>Tes parties t'appartiennent.</p><span>Sur tes appareils, ou synchronisées et chiffrées si tu le choisis. Pas de publicité, pas de revente. <a href="/confidentialite">Ce que le serveur voit exactement</a></span></section>
@@ -355,7 +355,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
       reply,
       "Mon compte",
       `<section class="auth" data-account-page><h1>Ton compte GambitLab</h1>
-<p>Gratuit. Avec un compte, joue contre les bots, crée des salles, ajoute tes amis et invite-les à jouer. Sans compte, tu peux rejoindre la salle d'un ami avec son code.</p>
+<p>Gratuit. Sans compte, joue contre les bots, analyse tes parties et rejoins la salle d'un ami avec son code. Avec un compte, ajoute le coach IA, les problèmes, tes salles et tes amis.</p>
 <p class="muted">Pas de mot de passe : tu te connectes avec un compte que tu as déjà. Si c'est ta première fois, ton compte GambitLab est créé à ce moment. Tes parties restent sur ton appareil.</p>
 <div class="auth-providers" data-providers><p class="muted">Chargement...</p></div>
 <p class="muted">En continuant, tu acceptes les <a href="/conditions">conditions</a>. Ce que nous gardons : <a href="/confidentialite">confidentialité</a>.</p></section>`,

@@ -63,7 +63,7 @@ export function TourOffer({
           <Compass className="w-8 h-8 text-amber-400" />
           <h2 className="text-xl font-bold text-white">Bienvenue sur GambitLab</h2>
           <p className="text-sm text-zinc-300">
-            Découvre l'app en deux minutes avec la visite guidée, ou crée ton compte gratuit (sans mot de passe) : il sert à jouer contre les bots, créer une salle et avoir des amis.
+            Découvre l'app en deux minutes avec la visite guidée, ou crée ton compte gratuit (sans mot de passe) : il sert au coach IA, à l'entraînement, à créer une salle et à avoir des amis.
           </p>
           <div className="flex flex-col gap-2 pt-1">
             <Btn kind="primary" onClick={onStart}>

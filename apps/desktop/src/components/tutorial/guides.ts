@@ -67,7 +67,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           { p: "Le compte est gratuit et sans mot de passe : tu te connectes avec un compte que tu as déjà (GitHub aujourd'hui, Discord et Google bientôt)." },
           {
             list: [
-              "Il faut un compte pour jouer contre les bots, créer une salle et avoir des amis.",
+              "Il faut un compte pour le coach IA, l'entraînement (problèmes), créer une salle et avoir des amis. Les bots et l'analyse marchent sans compte.",
               "Sans compte, tu peux toujours rejoindre la salle d'un ami avec son code et analyser tes parties.",
             ],
           },
