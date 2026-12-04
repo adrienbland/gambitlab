@@ -2,7 +2,7 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [À venir]
+## [0.7.10] - 2026-12-04
 
 ### Nouveau
 - Mes parties, onglet Chess.com : trie tes parties classées et tes parties amicales (contre tes amis par exemple), et par cadence (bullet, blitz, rapide, correspondance). Les parties amicales portent une étiquette « Amicale ».
