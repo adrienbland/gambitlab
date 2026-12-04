@@ -18,8 +18,15 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
   - **Contre la montre** (3 minutes, une erreur coûte 10 secondes) et **Survie** (3 vies), avec tes records.
   - **Par thème** : 47 thèmes en français (fourchette, clouage, mat en 2, finales de tours...).
   - Indice et solution à tout moment, et tes chiffres de problèmes sur ta page joueur et celle de tes amis.
+- **Jouer contre les bots sans compte** : plus besoin de te connecter pour affronter un bot. Le compte reste nécessaire pour le coach IA, les problèmes, les salles et les amis.
+- **Ma page** réunit tout : ce que voient tes amis, et le bouton « Modifier ma page » pour ton pseudo, ton avatar, ta photo, ton compte, Chess.com et la synchronisation.
+- **Aide** : une page à part (menu de ton avatar), avec les guides illustrés et la visite guidée.
+- **Le panneau Amis** s'ouvre à droite et décale la page au lieu de la recouvrir ; le bouton Amis ou la flèche le replient.
+- **Retour** ramène à l'écran d'où tu viens ; les onglets du haut sont des points de départ.
+- Connexion avec **Google** prête (le bouton apparaît dès que GambitLab est enregistré chez Google).
 
 ### Corrigé
+- Les défaites s'affichent en vrai rouge, les avatars par défaut ne ressemblent plus à l'ancien logo, la fenêtre « Nouveautés » n'est plus transparente, et le menu de ton avatar ne s'ouvre plus avec une ligne déjà surlignée.
 - Les petits échiquiers (dernières parties, modes, Mes parties) ont des cases nettes : leurs bords étaient crénelés et les pièces légèrement décalées.
 
 ## [0.7.12] - 2026-12-04
