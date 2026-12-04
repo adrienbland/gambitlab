@@ -2,6 +2,17 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.12] - 2026-12-04
+
+### Nouveau
+- Profils : une vraie page par joueur. Pour un ami : sa présentation, son classement Chess.com, ses statistiques (points, précision moyenne, séries), ses résultats par type de partie, ses ouvertures les plus jouées et ses 30 dernières parties. Clique une partie pour voir son résumé et l'analyse, puis « Retour » pour revenir à sa page.
+- « Voir ma page » dans Profil, pour voir la tienne comme tes amis la voient.
+- Nouveau réglage dans Profil : « Montrer mes dernières parties à mes amis » (activé par défaut).
+
+### Corrigé
+- Les statistiques du profil ne comptent plus les parties en cours.
+- La visite guidée s'affiche de nouveau : sa première bulle restait invisible et seul le fond assombri apparaissait.
+
 ## [0.7.10] - 2026-12-04
 
 ### Nouveau

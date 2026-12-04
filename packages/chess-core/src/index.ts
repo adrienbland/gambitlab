@@ -379,3 +379,4 @@ export class GameTree {
     return `${header}${renderSequence(this.root, true)} *`.trim();
   }
 }
+export * from "./profile.js";

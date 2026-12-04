@@ -55,9 +55,9 @@ export const unblockPlayer = (url: string, id: string) => del<SocialState>(url, 
 export const fetchMessages = (url: string, id: string, after = 0) => authed<ChatMessage[]>(url, `/api/messages/${id}?after=${after}`);
 export const sendMessage = (url: string, id: string, text: string) => post<{ id: number }>(url, `/api/messages/${id}`, { text });
 export const reportMessage = (url: string, messageId: number) => post<{ ok: true }>(url, `/api/messages/${messageId}/report`);
-/** A friend's public profile (pseudo, avatar, presentation, stats), as in a room. */
+/** A friend's profile page: pseudo, avatar, presentation, figures and last games (unless hidden). */
 export const fetchFriendProfile = (url: string, id: string) =>
-  authed<{ name: string; profile: import("@gambitlab/protocol").PlayerProfile }>(url, `/api/friends/${id}/profile`);
+  authed<import("@gambitlab/protocol").FriendProfileResponse>(url, `/api/friends/${id}/profile`);
 export const sendInvite = (url: string, friendId: string, roomCode: string) => post<{ id: string }>(url, "/api/invites", { friendId, roomCode });
 export const dismissInvite = (url: string, id: string) => del<{ ok: true }>(url, `/api/invites/${id}`);
 

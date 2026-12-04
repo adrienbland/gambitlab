@@ -8,7 +8,7 @@ import { playedLevel } from "./GameSummary";
 import { cachedReviews } from "../bridge/reviewCache";
 import { Avatar, Btn, Card, SideDot } from "./ui";
 
-const MODE_LABEL: Record<GameMode, string> = {
+export const MODE_LABEL: Record<GameMode, string> = {
   bot: "Bot",
   multiplayer: "Multi",
   chesscom: "Chess.com",
@@ -152,7 +152,7 @@ export function NameAvatar({ name, bot = false, size = "w-7 h-7 text-xs" }: { na
 }
 const myAccuracy = (g: SavedGameRecord) => (g.accuracy && g.playerColor ? g.accuracy[g.playerColor] : null);
 
-function GameCard({
+export function GameCard({
   game,
   theme,
   fen,
@@ -168,11 +168,11 @@ function GameCard({
   theme: BoardTheme;
   fen: string;
   onReview: (g: SavedGameRecord) => void;
-  onResume: (g: SavedGameRecord) => void;
-  onDelete: (g: SavedGameRecord) => void;
+  onResume?: (g: SavedGameRecord) => void;
+  onDelete?: (g: SavedGameRecord) => void;
 }) {
   const result = game.playerResult ? RESULT[game.playerResult] : null;
-  const canResume = game.inProgress && game.mode === "bot" && game.bot;
+  const canResume = onResume && game.inProgress && game.mode === "bot" && game.bot;
   const Icon = MODE_ICON[game.mode];
   const acc = myAccuracy(game);
   return (
@@ -224,13 +224,15 @@ function GameCard({
           <span className="truncate">{game.playedAt}</span>
           <span className="ml-auto flex gap-1">
             {canResume && (
-              <button type="button" title="Reprendre" onClick={() => onResume(game)} className="p-1.5 rounded-lg text-amber-400 hover:bg-zinc-800">
+              <button type="button" title="Reprendre" onClick={() => onResume?.(game)} className="p-1.5 rounded-lg text-amber-400 hover:bg-zinc-800">
                 <Play className="w-3.5 h-3.5" />
               </button>
             )}
-            <button type="button" title="Supprimer" onClick={() => onDelete(game)} className="p-1.5 rounded-lg hover:bg-zinc-800 hover:text-red-300">
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            {onDelete && (
+              <button type="button" title="Supprimer" onClick={() => onDelete(game)} className="p-1.5 rounded-lg hover:bg-zinc-800 hover:text-red-300">
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </span>
         </div>
       </div>

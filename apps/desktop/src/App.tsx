@@ -46,6 +46,7 @@ import {
   parsePgnHeaders,
   positionFacts,
   botRemark,
+  profileInsights,
 } from "@gambitlab/chess-core";
 import { askCoach } from "@gambitlab/ai-coach";
 import {
@@ -56,6 +57,8 @@ import {
   type EngineAnalyzeResponse,
   type GameReviewResponse,
   type PlayerProfile,
+  type ProfileInsights,
+  type SharedGame,
   type RoomStatePayload,
   type ServerHealthStatus,
   type ServerWsEvent,
@@ -71,7 +74,7 @@ import { GameRow, GamesScreen, NameAvatar, OpponentAvatar } from "./components/G
 import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions";
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
-import { ProfileModal } from "./components/ProfileModal";
+import { PlayerPage } from "./components/PlayerPage";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -134,7 +137,15 @@ type ScreenMode =
   | "game_summary"
   | "chesscom_scanner"
   | "profile"
+  | "player"
   | "settings";
+
+/** A friend's game as a record to show (never saved: its id marks it as someone else's) */
+const sharedToRecord = (friendId: string, g: SharedGame): SavedGameRecord => ({
+  ...g,
+  id: `f_${friendId}_${g.id}`,
+  bot: g.bot ? { elo: g.bot.elo, playstyle: g.bot.playstyle as BotPlaystyle } : undefined,
+});
 
 const END_REASON: Record<string, string> = {
   checkmate: "échec et mat",
@@ -205,6 +216,7 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   game_summary: "Résumé de partie",
   chesscom_scanner: "Diagnostic",
   profile: "Profil",
+  player: "Profil du joueur",
   settings: "Paramètres",
 };
 const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
@@ -360,11 +372,30 @@ export function App() {
     if (stale.length) for (const g of stale) upsertGame(forfeit(g));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games]);
-  const [shownProfile, setShownProfile] = useState<{ name: string; profile: PlayerProfile } | null>(
-    null,
-  );
+  /** The player page on screen: a friend's (from the server), an opponent's or the player's own */
+  const [playerPage, setPlayerPage] = useState<{
+    name: string;
+    profile: PlayerProfile;
+    insights?: ProfileInsights | null;
+    games?: SavedGameRecord[];
+    gamesNote?: string;
+    own?: boolean;
+  } | null>(null);
   const myName = settings.name.trim() || "Joueur";
   const myProfile = useMemo(() => toPublicProfile(settings, games, account?.photo), [settings, games, account?.photo]);
+  /** Opens a player page; "Retour" comes back to where it was opened from */
+  const showPlayer = (page: NonNullable<typeof playerPage>) => {
+    setPlayerPage(page);
+    navigate("player");
+  };
+  const showMyPage = () =>
+    showPlayer({
+      name: myName,
+      profile: myProfile,
+      insights: profileInsights(games),
+      games: games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30),
+      own: true,
+    });
 
   // Match and analysis keep separate trees: opening one never alters the other.
   const matchTree = useRef(new GameTree());
@@ -1142,7 +1173,7 @@ export function App() {
 
   // ----------------------------------------------------------------- Analysis
   const openReview = useCallback(
-    async (pgn: string, record?: SavedGameRecord, color?: "white" | "black", summary = false) => {
+    async (pgn: string, record?: SavedGameRecord, color?: "white" | "black", summary = false, save = true) => {
       const fresh = new GameTree();
       const loaded = fresh.loadPgnMoves(pgn);
       fresh.goToStart();
@@ -1172,7 +1203,8 @@ export function App() {
           if (accountRef.current) void pushReview(serverUrl, pgn, res).catch(() => {});
         }
         setReview(res);
-        if (record) {
+        // A friend's game is only looked at: it never joins the player's own list
+        if (record && save) {
           upsertGame({
             ...record,
             accuracy: { white: res.whiteSummary.accuracy, black: res.blackSummary.accuracy },
@@ -1323,7 +1355,7 @@ export function App() {
   // Back on a summary whose review was set aside (exercises, history): reopen it, instantly from the device
   useEffect(() => {
     if (screen !== "game_summary" || review || reviewLoading || reviewError || !summaryRecord) return;
-    void openReview(summaryRecord.pgn, summaryRecord, undefined, true);
+    void openReview(summaryRecord.pgn, summaryRecord, undefined, true, !summaryRecord.id.startsWith("f_"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, review, reviewLoading, reviewError, summaryRecord]);
 
@@ -1905,7 +1937,14 @@ export function App() {
           avatar={
             <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} photo={profile?.photo} />
           }
-          onShowProfile={name && profile ? () => setShownProfile({ name, profile }) : undefined}
+          onShowProfile={
+            name && profile
+              ? () =>
+                  room.yourColor === side
+                    ? showMyPage()
+                    : showPlayer({ name, profile, gamesNote: "Ajoute ce joueur en ami pour voir ses statistiques détaillées et ses dernières parties." })
+              : undefined
+          }
           baseClockMs={room.clocks.initialSeconds === 0 ? null : side === "white" ? room.clocks.whiteMs : room.clocks.blackMs}
           clockSyncedAt={room.receivedAt}
           clockActive={room.status === "active" && room.clocks.activeColor === side}
@@ -1929,7 +1968,7 @@ export function App() {
               myAvatar
             )
           }
-          onShowProfile={isBot ? undefined : () => setShownProfile({ name: myName, profile: myProfile })}
+          onShowProfile={isBot ? undefined : showMyPage}
           baseClockMs={side === "white" ? botClocks.whiteMs : botClocks.blackMs}
           clockSyncedAt={botClocks.syncedAt}
           clockActive={matchTree.current.root.children.length > 0 && !matchEnd && status.turn === side}
@@ -1968,6 +2007,8 @@ export function App() {
           const me = settings.name.trim().toLowerCase();
           const cc = settings.chesscom?.username.toLowerCase();
           const mine = rec?.playerColor ? rec.playerColor === side : !!name && (name.toLowerCase() === me || name.toLowerCase() === cc);
+          if (mine && rec?.id.startsWith("f_") && playerPage)
+            return <Avatar avatar={playerPage.profile.avatar} color={playerPage.profile.color} photo={playerPage.profile.photo} />;
           if (mine) return myAvatar;
           if (rec) return <OpponentAvatar game={rec} size="w-9 h-9 text-sm" />;
           return name ? <NameAvatar name={name} size="w-9 h-9 text-sm" /> : <Avatar avatar="knight" color="slate" />;
@@ -2100,6 +2141,7 @@ export function App() {
     />
   );
 
+  const foreignSummary = summaryRecord?.id.startsWith("f_") === true;
   const resumable = games.filter((g) => g.inProgress && g.mode === "bot" && g.bot && !g.resumeHidden).slice(0, 1);
   const recentGames = games.filter((g) => !resumable.includes(g)).slice(0, 6);
   // Home banner: every game, Chess.com ones included
@@ -2581,7 +2623,17 @@ export function App() {
           onAnswerInvite={answerInvite}
           onProfile={(f) =>
             void fetchFriendProfile(serverUrl, f.id).then(
-              (p) => setShownProfile(p),
+              (p) => {
+                setFriendsOpen(false);
+                setChatTarget(null);
+                showPlayer({
+                  name: p.name,
+                  profile: p.profile,
+                  insights: p.insights ?? null,
+                  games: p.games?.map((g) => sharedToRecord(f.id, g)),
+                  gamesNote: p.gamesHidden ? `${p.name} préfère garder ses parties pour lui.` : p.games ? undefined : "Ses parties ne sont pas encore enregistrées sur son compte.",
+                });
+              },
               (err) => setInviteNotice(err instanceof Error ? err.message : String(err)),
             )
           }
@@ -2765,7 +2817,6 @@ export function App() {
           e.target.value = "";
         }}
       />
-      {shownProfile && <ProfileModal {...shownProfile} onClose={() => setShownProfile(null)} />}
 
       <header className="app-header border-b border-white/10 bg-zinc-950/80 px-3 lg:px-6 flex items-center gap-2 shrink-0 z-20">
         {screen !== "home" && (
@@ -3227,11 +3278,34 @@ export function App() {
             navigate("analysis");
           }}
           onDrill={drillFromReview}
-          avatars={summaryRecord ? { me: myAvatar, opp: <OpponentAvatar game={summaryRecord} size="w-9 h-9 text-sm" /> } : undefined}
+          avatars={
+            summaryRecord
+              ? {
+                  me:
+                    foreignSummary && playerPage ? (
+                      <Avatar avatar={playerPage.profile.avatar} color={playerPage.profile.color} photo={playerPage.profile.photo} />
+                    ) : (
+                      myAvatar
+                    ),
+                  opp: <OpponentAvatar game={summaryRecord} size="w-9 h-9 text-sm" />,
+                }
+              : undefined
+          }
           usualElo={(() => {
+            if (foreignSummary) return null;
             const r = settings.chesscom?.ratings;
             return r?.rapid ? { value: r.rapid, label: "Rapide Chess.com" } : r?.blitz ? { value: r.blitz, label: "Blitz Chess.com" } : r?.bullet ? { value: r.bullet, label: "Bullet Chess.com" } : null;
           })()}
+        />
+      )}
+
+      {screen === "player" && playerPage && (
+        <PlayerPage
+          {...playerPage}
+          boardTheme={settings.boardTheme}
+          finalFen={finalFen}
+          onBack={goBack}
+          onOpenGame={(g) => void openReview(g.pgn, g, undefined, true, playerPage.own === true)}
         />
       )}
 
@@ -3246,6 +3320,7 @@ export function App() {
           account={account}
           onAccountChange={setAccount}
           accountNotice={accountNotice}
+          onShowPage={showMyPage}
         />
       )}
 
