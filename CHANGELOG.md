@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [À venir]
+
+### Corrigé
+- Les petits échiquiers (dernières parties, modes, Mes parties) ont des cases nettes : leurs bords étaient crénelés et les pièces légèrement décalées.
+
 ## [0.7.12] - 2026-12-04
 
 ### Nouveau
