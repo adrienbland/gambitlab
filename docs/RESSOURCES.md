@@ -22,9 +22,9 @@ Les fichiers bruts lourds ne vont **jamais** dans le dépôt : ils sont rangés 
 
 | Ressource | Source | Licence | Où (brut) | Taille | Date | Prévu pour |
 |---|---|---|---|---|---|---|
-| Base des problèmes Lichess | https://database.lichess.org/lichess_db_puzzle.csv.zst | CC0 | `/home/snow/dev/gambitlab-resources/lichess/lichess_db_puzzle.csv.zst` | 311 Mo (compressé) | 2026-12-04, version du 2026-12-01 | Entraînement › Problèmes : du jour, classés, séries, thèmes ; niveaux de l'histoire |
+| Base des problèmes Lichess | https://database.lichess.org/lichess_db_puzzle.csv.zst | CC0 | `/home/snow/dev/gambitlab-resources/lichess/lichess_db_puzzle.csv.zst` | 311 Mo (compressé), 6 217 718 problèmes | 2026-12-04, version du 2026-12-01, sha256 `5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a` | Entraînement › Problèmes : du jour, classés, séries, thèmes ; niveaux de l'histoire |
 
-Format du CSV : `PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags`.
+Format du CSV : `PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags,DailyDate` (`DailyDate` : rempli pour les problèmes qui ont été « problème du jour » sur Lichess). Lecture : `zstd -dc lichess_db_puzzle.csv.zst | head`.
 La FEN est la position **avant** le coup de l'adversaire ; le premier coup de `Moves` est joué par l'adversaire, le joueur cherche la suite.
 Intégration prévue : sélection de 50 000 à 100 000 problèmes (populaires, bien notés, répartis par thème et par Elo) chargée dans la base du serveur.
 
