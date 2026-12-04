@@ -97,7 +97,7 @@ import { GameSummary, playedLevel } from "./components/GameSummary";
 import { cacheReview, cachedReview } from "./bridge/reviewCache";
 import { hasUnread, loadSeenVersion, markSeen, RELEASES, unreadReleases, WhatsNew } from "./components/WhatsNew";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { Avatar, Btn, Card, ChessKnight, INPUT, SideDot, Toggle } from "./components/ui";
+import { Avatar, Btn, Card, INPUT, SideDot, Toggle } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
 import { APP_VERSION, apiFetch, clientHeaders, clientId } from "./bridge/identity";
 import { channel } from "./bridge/channel";
@@ -2843,10 +2843,10 @@ export function App() {
           onClick={() => (webVersion ? window.location.assign("/") : goTo("home"))}
           className={`${screen === "home" || webVersion ? "flex" : "hidden sm:flex"} items-center gap-2 sm:mr-2`}
         >
-          <span className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
-            <ChessKnight className="w-5 h-5" />
+          <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="w-8 h-8" />
+          <span className="hidden lg:inline font-display text-lg text-white">
+            Gambit<span className="text-amber-500">Lab</span>
           </span>
-          <span className="hidden lg:inline font-extrabold text-white">GambitLab</span>
         </button>
         <nav className="hidden sm:flex gap-1">
           {NAV.map(({ id, label, icon: Icon }) => {

@@ -34,8 +34,8 @@ function layout(title: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="GambitLab, studio d'échecs gratuit pour Windows et Linux.">
-<link rel="icon" href="/site/icon.png"><link rel="stylesheet" href="/site/style.css"></head>
-<body><header class="top"><a class="brand" href="/"><img src="/site/icon.png" alt="" width="32" height="32">GambitLab</a>
+<link rel="icon" type="image/svg+xml" href="/site/icon.svg"><link rel="icon" type="image/png" href="/site/icon.png"><link rel="stylesheet" href="/site/style.css"></head>
+<body><header class="top"><a class="brand" href="/"><img src="/site/icon.svg" alt="" width="32" height="32">GambitLab</a>
 <nav><a href="/nouveautes">Nouveautés</a><a href="/aide">Aide</a><a class="btn top-dl" href="/#telecharger" data-download-top>Télécharger</a>
 <a class="account-btn" href="/compte" data-account title="Se connecter ou créer un compte" aria-label="Se connecter ou créer un compte"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span data-initial></span></a></nav></header>
 <main>${body}</main>
