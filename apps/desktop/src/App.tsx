@@ -2331,9 +2331,9 @@ export function App() {
       text: "Voici les endroits importants de l'app, un par un. Le cadre orange montre de quoi on parle. Tu peux arrêter à tout moment avec la croix.",
     },
     {
-      title: "Ton bilan",
-      text: "Ton avatar, ton pseudo et tes résultats. Clique sur l'avatar pour modifier ton profil.",
-      target: ".home-hero",
+      title: "Partie rapide",
+      text: "Un clic pour relancer une partie contre le bot avec tes derniers réglages. « Changer l'adversaire » descend aux réglages du bot.",
+      target: '[data-tour="quick-play"]',
       before: () => goTo("home"),
     },
     {
@@ -2941,73 +2941,95 @@ export function App() {
       {screen === "home" && (
         <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
           <UpdateBanner serverUrl={serverUrl} />
-          <section className="home-hero rounded-3xl border border-white/10 p-4 sm:p-6 lg:p-8 flex flex-wrap items-center gap-4 sm:gap-6">
-            <button type="button" title="Mon profil" onClick={() => goTo("profile")}>
-              <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-14 h-14 sm:w-16 sm:h-16" />
+          {/* Hello and the player's numbers in one line */}
+          <section data-tour="home-hello" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button type="button" title="Ma page" onClick={showMyPage} className="shrink-0">
+              <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-12 h-12" />
             </button>
-            <div className="flex-1 min-w-[10rem]">
-              <h1 className="font-display text-3xl lg:text-4xl text-white">Bonjour {myName}</h1>
-              <p className="text-zinc-400 mt-1">
-                {stats.games === 0
-                  ? "Ta première partie t'attend."
-                  : `${stats.wins} victoire${stats.wins > 1 ? "s" : ""} en ${stats.games} partie${stats.games > 1 ? "s" : ""}${
-                      ccGames ? `, dont ${ccGames} sur Chess.com` : ""
-                    }.`}
-              </p>
-            </div>
-            <div className="flex gap-3">
-              {(
-                [
-                  ["Réussite", stats.games ? `${Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100)} %` : "–"],
-                  ["Parties", String(games.length)],
-                  ...(settings.chesscom?.ratings.rapid
-                    ? ([["Rapide Chess.com", String(settings.chesscom.ratings.rapid)]] as const)
-                    : []),
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="rounded-2xl bg-black/70 border border-white/10 px-4 py-3 text-center">
-                  <div className="font-display text-2xl text-white">{value}</div>
-                  <div className="text-xs text-zinc-400">{label}</div>
-                </div>
-              ))}
-            </div>
+            <h1 className="font-display text-3xl lg:text-4xl text-white">
+              {new Date().getHours() >= 18 || new Date().getHours() < 5 ? "Bonsoir" : "Bonjour"}, {myName}
+            </h1>
+            <p className="text-sm text-zinc-400 sm:ml-auto tabular-nums">
+              {stats.games === 0
+                ? "Ta première partie t'attend."
+                : [
+                    `${stats.games} partie${stats.games > 1 ? "s" : ""}`,
+                    `${Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100)} % des points`,
+                    ccGames ? `dont ${ccGames} sur Chess.com` : null,
+                    settings.chesscom?.ratings.rapid ? `rapide Chess.com ${settings.chesscom.ratings.rapid}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+            </p>
           </section>
 
-          {resumable.map((g) => (
-            <div key={g.id} className="relative">
-            <button
-              type="button"
-              onClick={() => resumeGame(g)}
-              className="w-full text-left rounded-3xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15 transition p-4 pr-14 flex items-center gap-4"
-            >
-              <span className="w-24 shrink-0">
-                <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
+          {/* Quick play (last settings) and the game in progress */}
+          <section className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${resumable.length ? "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]" : ""}`}>
+            <div data-tour="quick-play" className="rounded-3xl bg-zinc-50 text-zinc-950 p-5 sm:p-6 flex items-center gap-5">
+              <div className="flex-1 min-w-0 space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-amber-600">Partie rapide</p>
+                <h2 className="font-display text-xl sm:text-2xl xl:text-3xl leading-tight !text-zinc-950 break-words">
+                  Bot {(BOT_PLAYSTYLE_CATALOG[settings.botPlaystyle].label.split(" (")[0] ?? "").split(" / ")[0]}, {settings.botElo} Elo
+                </h2>
+                <p className="text-sm text-zinc-600">
+                  {settings.botMinutes === 0 ? "Sans pendule" : `${settings.botMinutes} min + ${settings.botIncrement} s`}
+                  {" · "}
+                  {settings.botColor === "random" ? "couleur au hasard" : settings.botColor === "white" ? "avec les blancs" : "avec les noirs"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startMatch(settings.botColor)}
+                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
+                  >
+                    <Play className="w-5 h-5" /> Jouer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => document.querySelector('[data-tour="bot"]')?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    className="px-4 py-3 rounded-xl border-2 border-zinc-950 text-zinc-950 font-semibold hover:bg-zinc-950 hover:text-white transition"
+                  >
+                    Changer l'adversaire
+                  </button>
+                </div>
+              </div>
+              <span className="hidden sm:block w-36 shrink-0">
+                <MiniBoard fen={INITIAL_FEN} theme={settings.boardTheme} />
               </span>
-              <span className="min-w-0">
-                <span className="block font-display text-xl text-white">Reprendre ta partie</span>
-                <span className="block text-sm text-zinc-300 truncate">
-                  {g.whiteName} contre {g.blackName}
-                </span>
-                {g.openingName && <span className="block text-sm text-zinc-400 truncate">{g.openingName}</span>}
-              </span>
-              <Play className="w-6 h-6 text-amber-400 ml-auto shrink-0" />
-            </button>
-            <button
-              type="button"
-              title="Abandonner cette partie (comptée comme perdue)"
-              aria-label="Abandonner cette partie"
-              onClick={() => {
-                if (settings.confirmResign && !window.confirm("Abandonner cette partie ? Elle comptera comme perdue.")) return;
-                upsertGame(forfeit(g));
-              }}
-              className="absolute top-2 right-2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800/80"
-            >
-              <X className="w-4 h-4" />
-            </button>
             </div>
-          ))}
+            {resumable.map((g) => (
+              <div key={g.id} className="relative rounded-3xl border border-white/10 bg-zinc-900/80 p-5 flex items-center gap-4">
+                <button type="button" onClick={() => resumeGame(g)} className="w-24 shrink-0" title="Reprendre ta partie">
+                  <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
+                </button>
+                <div className="min-w-0 space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Partie en cours</p>
+                  <p className="font-semibold text-white truncate">
+                    {g.whiteName} contre {g.blackName}
+                  </p>
+                  {g.openingName && <p className="text-sm text-zinc-400 truncate">{g.openingName}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <Btn onClick={() => resumeGame(g)}>
+                      <Play className="w-4 h-4" /> Reprendre
+                    </Btn>
+                    <button
+                      type="button"
+                      title="Abandonner cette partie (comptée comme perdue)"
+                      aria-label="Abandonner cette partie"
+                      onClick={() => {
+                        if (settings.confirmResign && !window.confirm("Abandonner cette partie ? Elle comptera comme perdue.")) return;
+                        upsertGame(forfeit(g));
+                      }}
+                      className="px-3 py-2 rounded-xl text-sm text-red-400 hover:bg-zinc-800"
+                    >
+                      Abandonner
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </section>
 
-          <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
 
           <div className="grid lg:grid-cols-2 gap-5 items-start">
             <Card className="space-y-4" tour="bot">
@@ -3093,6 +3115,32 @@ export function App() {
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Users className="w-6 h-6 text-emerald-400" /> Avec un ami
               </h2>
+              {(() => {
+                const around = (social?.friends ?? []).filter((f) => f.status !== "offline").slice(0, 4);
+                if (!around.length) return null;
+                return (
+                  <div className="space-y-2" data-tour="friends-online">
+                    <p className="text-sm text-zinc-300">Tes amis en ligne</p>
+                    {around.map((f) => (
+                      <div key={f.id} className="flex items-center gap-3 rounded-xl bg-zinc-950/60 border border-white/5 px-3 py-2">
+                        <Avatar avatar={f.avatar} color={f.color} photo={f.photo} size="w-8 h-8" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-white truncate">{f.name}</span>
+                          <span className="block text-xs text-zinc-400">{f.status === "playing" ? "En partie" : "Disponible"}</span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={f.status === "playing"}
+                          onClick={() => inviteFriend(f)}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 text-sm font-semibold hover:bg-amber-500/25 disabled:opacity-40"
+                        >
+                          Défier
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
               <MatchOptions
                 value={{
                   minutes: settings.mpMinutes,
@@ -3162,6 +3210,7 @@ export function App() {
             </Card>
           </div>
 
+          <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
           <ModeIdeas
             boardTheme={settings.boardTheme}
             onLaunch={(p, kind) => launchMode(presetMode(p, kind, settings))}
