@@ -17,18 +17,15 @@ import {
   MessageCircle,
   Play,
   Radar,
+  Target,
   RotateCcw,
   Loader2,
-  Settings as SettingsIcon,
   Swords,
   Undo2,
   Users,
   Sparkles,
-  CircleHelp,
   X,
   BarChart3,
-  Volume2,
-  VolumeX,
   WifiOff,
 } from "lucide-react";
 import {
@@ -75,6 +72,8 @@ import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions"
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
+import { TrainingScreen } from "./components/TrainingScreen";
+import { AvatarMenu } from "./components/AvatarMenu";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ReviewPanel, verdictOf } from "./components/ReviewPanel";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -138,6 +137,7 @@ type ScreenMode =
   | "chesscom_scanner"
   | "profile"
   | "player"
+  | "training"
   | "settings";
 
 /** A friend's game as a record to show (never saved: its id marks it as someone else's) */
@@ -217,6 +217,7 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   chesscom_scanner: "Diagnostic",
   profile: "Profil",
   player: "Profil du joueur",
+  training: "Entraînement",
   settings: "Paramètres",
 };
 const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
@@ -2177,9 +2178,9 @@ export function App() {
 
   const NAV: Array<{ id: ScreenMode; label: string; icon: typeof Play }> = [
     { id: "home", label: "Jouer", icon: Swords },
+    { id: "training", label: "Entraînement", icon: Target },
     { id: "analysis", label: "Analyser", icon: FlaskConical },
     { id: "games", label: "Mes parties", icon: History },
-    { id: "chesscom_scanner", label: "Diagnostic", icon: Radar },
   ];
 
   const rematch = room && room.yourColor !== "spectator"
@@ -2250,6 +2251,7 @@ export function App() {
   const updateRequired = health && isOlderVersion(APP_VERSION, health.version) ? health.version : null;
   /** Served by the website under /app/ (not the installed app, not the dev preview) */
   const webVersion = !isDesktop && window.location.pathname.startsWith("/app");
+  const [avatarMenu, setAvatarMenu] = useState(false);
 
   // ------------------------------------------------------------- Custom modes
   const saveMode = (kind: CustomMode["kind"], name: string) =>
@@ -2422,10 +2424,10 @@ export function App() {
       before: () => goTo("games"),
     },
     {
-      title: "Le diagnostic",
-      text: "Entre un pseudo Chess.com : Stockfish analyse ses dernières parties et donne ses points forts, ses points faibles et des exercices. Le tien, ou celui de ton prochain adversaire.",
-      target: '[data-nav="chesscom_scanner"]',
-      before: () => goTo("chesscom_scanner"),
+      title: "L'entraînement",
+      text: "Pour progresser : « Mes points faibles » analyse tes parties Chess.com (ou celles de ton prochain adversaire) et en tire des exercices. Les problèmes, les cours et l'histoire arrivent bientôt ici.",
+      target: '[data-nav="training"]',
+      before: () => goTo("training"),
     },
     {
       title: "Tes amis",
@@ -2434,9 +2436,9 @@ export function App() {
       before: () => goTo("home"),
     },
     {
-      title: "Le tuto",
-      text: "Ce bouton ouvre le Tuto : un guide illustré pour chaque fonctionnalité, et cette visite à relancer quand tu veux.",
-      target: 'header button[title^="Tuto"]',
+      title: "Ton menu",
+      text: "Ton avatar ouvre ton menu : ta page, ton profil et ton compte, les paramètres, le son, et l'aide (un guide illustré par fonctionnalité, et cette visite à relancer quand tu veux).",
+      target: '[data-tour="avatar"]',
     },
     {
       title: "Ton profil et ton compte",
@@ -2851,7 +2853,9 @@ export function App() {
         <nav className="hidden sm:flex gap-1">
           {NAV.map(({ id, label, icon: Icon }) => {
             const active =
-              screen === id || (id === "home" && (screen === "bot_match" || screen === "multiplayer_match"));
+              screen === id ||
+              (id === "home" && (screen === "bot_match" || screen === "multiplayer_match")) ||
+              (id === "training" && screen === "chesscom_scanner");
             return (
               <button
                 key={id}
@@ -2882,14 +2886,6 @@ export function App() {
           )}
           <Btn
             kind="ghost"
-            className="!p-2 !hidden sm:!flex"
-            title={settings.muted ? "Activer les sons" : "Couper les sons"}
-            onClick={() => update({ muted: !settings.muted })}
-          >
-            {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </Btn>
-          <Btn
-            kind="ghost"
             className="!p-2 relative"
             title="Amis"
             onClick={() => {
@@ -2905,28 +2901,17 @@ export function App() {
               </span>
             )}
           </Btn>
-          <Btn
-            kind="ghost"
-            className="!p-2"
-            title="Tuto : comment marche GambitLab"
-            onClick={() => {
-              setSettingsTab("Tuto");
-              goTo("settings");
-            }}
-          >
-            <CircleHelp className="w-4 h-4" />
-          </Btn>
           <Btn kind="ghost" className="!p-2 relative" title="Nouveautés" onClick={() => setNews(unread ? "unread" : "all")}>
             <Sparkles className="w-4 h-4" />
             {unread && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" />}
           </Btn>
-          <Btn kind="ghost" className="!p-2" title="Paramètres" onClick={() => (setSettingsTab("Échiquier"), goTo("settings"))}>
-            <SettingsIcon className="w-4 h-4" />
-          </Btn>
           <button
             type="button"
-            title={account ? `Mon profil · connecté (${account.name})` : "Mon profil"}
-            onClick={() => goTo("profile")}
+            data-tour="avatar"
+            title={account ? `Mon menu · connecté (${account.name})` : "Mon menu"}
+            aria-haspopup="menu"
+            aria-expanded={avatarMenu}
+            onClick={() => setAvatarMenu((v) => !v)}
             className="relative"
           >
             <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-8 h-8" />
@@ -2936,6 +2921,21 @@ export function App() {
           </button>
         </div>
       </header>
+      {avatarMenu && (
+        <AvatarMenu
+          name={myName}
+          signedIn={Boolean(account)}
+          muted={settings.muted}
+          webVersion={webVersion}
+          onClose={() => setAvatarMenu(false)}
+          onMyPage={showMyPage}
+          onProfile={() => goTo("profile")}
+          onSettings={() => (setSettingsTab("Échiquier"), goTo("settings"))}
+          onHelp={() => (setSettingsTab("Tuto"), goTo("settings"))}
+          onTour={startTour}
+          onToggleSound={() => update({ muted: !settings.muted })}
+        />
+      )}
 
       <div ref={scrollRef} className="app-scroll flex-1 min-h-0">
       {screen === "home" && (
@@ -3298,6 +3298,8 @@ export function App() {
           })()}
         />
       )}
+
+      {screen === "training" && <TrainingScreen onDiagnostic={() => goTo("chesscom_scanner")} />}
 
       {screen === "player" && playerPage && (
         <PlayerPage
