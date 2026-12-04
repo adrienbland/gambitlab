@@ -124,7 +124,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
               "Au-dessus de l'échiquier, le bot te dit ce qu'il voit : « Attention, je menace ta dame », une fourchette, une pièce non défendue...",
             ],
           },
-          { tip: "Une partie contre le bot non terminée t'attend sur l'accueil et dans Mes parties : tu la reprends là où tu l'as laissée, pendules comprises. La croix retire la proposition de l'accueil, la partie reste dans Mes parties." },
+          { tip: "Une partie contre le bot non terminée t'attend sur l'accueil et dans Mes parties : tu la reprends là où tu l'as laissée, pendules comprises. La croix sur l'accueil abandonne la partie : elle compte comme perdue." },
         ],
       },
       {

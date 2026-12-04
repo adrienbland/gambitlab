@@ -345,6 +345,21 @@ export function App() {
     setGames(saveGameRecords([r]));
     setDirty((n) => n + 1);
   }, []);
+  /** Closing the "Reprendre ta partie" card is a resignation: the game ends as a loss. */
+  const forfeit = (g: SavedGameRecord): SavedGameRecord => ({
+    ...g,
+    inProgress: false,
+    resumeHidden: true,
+    resultLabel: "Abandon",
+    playerResult: "loss",
+    updatedAt: Date.now(),
+  });
+  // Games closed that way before 0.7.9 stayed "En cours": finish them as resigned
+  useEffect(() => {
+    const stale = games.filter((g) => g.inProgress && g.resumeHidden);
+    if (stale.length) for (const g of stale) upsertGame(forfeit(g));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games]);
   const [shownProfile, setShownProfile] = useState<{ name: string; profile: PlayerProfile } | null>(
     null,
   );
@@ -2922,10 +2937,11 @@ export function App() {
             </button>
             <button
               type="button"
-              title="Ne plus proposer cette partie (elle reste dans Mes parties)"
-              aria-label="Ne plus proposer cette partie"
+              title="Abandonner cette partie (comptée comme perdue)"
+              aria-label="Abandonner cette partie"
               onClick={() => {
-                upsertGame({ ...g, resumeHidden: true, updatedAt: Date.now() });
+                if (settings.confirmResign && !window.confirm("Abandonner cette partie ? Elle comptera comme perdue.")) return;
+                upsertGame(forfeit(g));
               }}
               className="absolute top-2 right-2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800/80"
             >

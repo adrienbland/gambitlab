@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [À venir]
+
+### Corrigé
+- La croix de « Reprendre ta partie » sur l'accueil abandonne maintenant la partie : elle compte comme perdue au lieu de rester « En cours » dans Mes parties. Les parties déjà fermées ainsi sont terminées de la même façon.
+
 ## [0.7.9] - 2026-12-04
 
 ### Nouveau
