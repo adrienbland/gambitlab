@@ -122,8 +122,9 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (finished
 
   // Open the step, then follow its element (screens change, panels open, the page scrolls)
   useEffect(() => {
+    // The bubble keeps its place until measured again (hidden meanwhile): resetting it here ran after
+    // the layout pass, so a step without a target never got a position and stayed invisible
     setRect(null);
-    setBubble(null);
     setReady(false);
     setMet(false);
     step.before?.();

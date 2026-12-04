@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.11] - 2026-12-04
+
+### Corrigé
+- La visite guidée s'affiche de nouveau : sa première bulle restait invisible et seul le fond assombri apparaissait.
+
 ## [0.7.10] - 2026-12-04
 
 ### Nouveau
