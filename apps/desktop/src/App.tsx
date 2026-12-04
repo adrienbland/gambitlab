@@ -2460,7 +2460,7 @@ export function App() {
     },
     {
       title: "À toi de jouer !",
-      text: "C'est fini. Lance ta première partie, ou ouvre le Tuto (bouton « ? ») pour aller plus loin.",
+      text: "C'est fini. Lance ta première partie, ou ouvre l'aide depuis ton menu (ton avatar) pour aller plus loin.",
       before: () => goTo("home"),
     },
   ];

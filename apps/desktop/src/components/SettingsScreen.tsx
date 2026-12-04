@@ -23,8 +23,8 @@ function SetPreview({ id }: { id: AppSettings["pieceSet"] }) {
     id === "net" || id === "classic" ? CSS_SET_PREVIEWS[id][code] : `${import.meta.env.BASE_URL}pieces/${id}/${code}.svg`;
   return (
     <span className="flex shrink-0 rounded-md overflow-hidden" aria-hidden="true">
-      <img src={src("wN")} alt="" className="w-8 h-8 p-0.5 bg-[#769656]" />
-      <img src={src("bK")} alt="" className="w-8 h-8 p-0.5 bg-[#eeeed2]" />
+      <img src={src("wN")} alt="" className="w-8 h-8 p-0.5 bg-[#5a5a62]" />
+      <img src={src("bK")} alt="" className="w-8 h-8 p-0.5 bg-[#ede6d6]" />
     </span>
   );
 }
