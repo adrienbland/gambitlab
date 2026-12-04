@@ -226,6 +226,8 @@ export interface ChessComGameSummary {
   playerWon: boolean | null;
   playerColor: "white" | "black";
   timeClass: string;
+  /** Rated game; false for a friendly (unrated) one. Sent since 0.7.10 */
+  rated?: boolean;
   endTime: number;
   /** How it ended, from the player's side: "checkmated", "timeout", "resigned", "agreed"... or the opponent's when the player won */
   endReason?: string;

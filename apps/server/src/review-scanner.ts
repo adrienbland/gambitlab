@@ -76,6 +76,7 @@ export async function fetchChessComProfileAndGames(
         url: string;
         pgn?: string;
         time_class?: string;
+        rated?: boolean;
         end_time?: number;
         /** "chess", or a variant: "chess960", "kingofthehill", "threecheck", "crazyhouse", "bughouse" */
         rules?: string;
@@ -117,6 +118,7 @@ export async function fetchChessComProfileAndGames(
         playerWon,
         playerColor: isWhite ? "white" : "black",
         timeClass: g.time_class ?? "blitz",
+        rated: g.rated,
         endTime: g.end_time ?? 0,
         endReason: (playerWon === true ? (isWhite ? g.black?.result : g.white?.result) : myResult) ?? "",
         pgn: g.pgn,

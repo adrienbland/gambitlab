@@ -500,8 +500,7 @@ export function App() {
       const p = await fetchChessComProfile(serverUrl, username, 50);
       // Games already there, or deleted by the player: never brought back
       const known = new Set([...loadSavedGames().map((g) => g.id), ...Object.keys(loadDeleted())]);
-      const fresh = p.recentGames
-        .map(
+      const all = p.recentGames.map(
           (g): SavedGameRecord => ({
             id: `cc_${g.id}`,
             timestamp: g.endTime * 1000,
@@ -512,11 +511,18 @@ export function App() {
             resultLabel: g.timeClass,
             playerResult: g.playerWon === null ? "draw" : g.playerWon ? "win" : "loss",
             playerColor: g.playerColor,
+            rated: g.rated,
             pgn: g.pgn,
           }),
-        )
-        .filter((g) => !known.has(g.id));
-      if (fresh.length > 0) setGames(saveGameRecords(fresh));
+        );
+      // Games imported before the server sent "rated": fill it in
+      const saved = new Map(loadSavedGames().map((g) => [g.id, g]));
+      const patched = all.flatMap((g) => {
+        const old = saved.get(g.id);
+        return old && old.rated === undefined && g.rated !== undefined ? [{ ...old, rated: g.rated }] : [];
+      });
+      const fresh = all.filter((g) => !known.has(g.id));
+      if (fresh.length + patched.length > 0) setGames(saveGameRecords([...patched, ...fresh]));
       const { recentGames: _unused, ...profile } = p;
       update({ chesscom: { ...profile, syncedAt: Date.now() } });
       return fresh.length;

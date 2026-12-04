@@ -26,6 +26,8 @@ export interface SavedGameRecord {
   playerResult?: PlayerResult;
   playerColor?: "white" | "black";
   inProgress?: boolean;
+  /** Chess.com: rated game (false: friendly). Unknown for games imported before 0.7.10 */
+  rated?: boolean;
   /** The player closed the "Reprendre ta partie" card; it comes back if the game is played again */
   resumeHidden?: boolean;
   bot?: { elo: number; playstyle: BotPlaystyle };

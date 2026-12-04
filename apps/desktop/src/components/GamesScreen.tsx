@@ -15,6 +15,14 @@ const MODE_LABEL: Record<GameMode, string> = {
   imported: "Importée",
 };
 
+/** Chess.com time controls, as stored in resultLabel */
+const CADENCES = [
+  ["bullet", "Bullet"],
+  ["blitz", "Blitz"],
+  ["rapid", "Rapide"],
+  ["daily", "Correspondance"],
+] as const;
+
 const RESULT = {
   win: { label: "Victoire", cls: "bg-emerald-500/15 text-emerald-300" },
   loss: { label: "Défaite", cls: "bg-red-500/15 text-red-300" },
@@ -212,6 +220,7 @@ function GameCard({
           <span className="inline-flex items-center gap-1">
             <Icon className="w-3.5 h-3.5" /> {MODE_LABEL[game.mode]}
           </span>
+          {game.rated === false && <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">Amicale</span>}
           <span className="truncate">{game.playedAt}</span>
           <span className="ml-auto flex gap-1">
             {canResume && (
@@ -253,6 +262,8 @@ export function GamesScreen({
 }) {
   const [mode, setMode] = useState<GameMode | "all">("all");
   const [outcome, setOutcome] = useState<"all" | "win" | "loss" | "draw" | "playing">("all");
+  const [rated, setRated] = useState<"all" | "rated" | "casual">("all");
+  const [cadence, setCadence] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(24);
   // Level played in each game already analysed on this device
@@ -271,6 +282,8 @@ export function GamesScreen({
     (g) =>
       (mode === "all" ? !(hideBots && g.mode === "bot") : g.mode === mode) &&
       (outcome === "all" || (outcome === "playing" ? g.inProgress : g.playerResult === outcome)) &&
+      (mode !== "chesscom" || rated === "all" || g.rated === (rated === "rated")) &&
+      (mode !== "chesscom" || cadence === "all" || g.resultLabel === cadence) &&
       (!q || `${g.whiteName} ${g.blackName} ${g.openingName ?? ""}`.toLowerCase().includes(q)),
   );
   // Summary of what is shown: results and the player's average accuracy
@@ -361,6 +374,27 @@ export function GamesScreen({
           </button>
         ))}
       </div>
+      {mode === "chesscom" && (
+        <div className="flex flex-wrap gap-2 -mt-3" aria-label="Filtres Chess.com">
+          {(
+            [
+              ["all", "Classées et amicales"],
+              ["rated", "Classées"],
+              ["casual", "Amicales"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setRated(id)} className={chip(rated === id)}>
+              {label}
+            </button>
+          ))}
+          <span className="w-px bg-zinc-800 mx-1" />
+          {[["all", "Toutes cadences"] as const, ...CADENCES].map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setCadence(id)} className={chip(cadence === id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {shown.length === 0 ? (
         <Card>

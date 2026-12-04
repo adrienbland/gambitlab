@@ -4,6 +4,9 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 
 ## [À venir]
 
+### Nouveau
+- Mes parties, onglet Chess.com : trie tes parties classées et tes parties amicales (contre tes amis par exemple), et par cadence (bullet, blitz, rapide, correspondance). Les parties amicales portent une étiquette « Amicale ».
+
 ### Corrigé
 - La croix de « Reprendre ta partie » sur l'accueil abandonne maintenant la partie : elle compte comme perdue au lieu de rester « En cours » dans Mes parties. Les parties déjà fermées ainsi sont terminées de la même façon.
 
