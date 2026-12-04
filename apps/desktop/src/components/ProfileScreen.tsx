@@ -17,7 +17,10 @@ export function ProfileScreen({
   account,
   onAccountChange,
   accountNotice,
+  onShowPage,
 }: {
+  /** Opens the player's own page, as their friends see it */
+  onShowPage?: () => void;
   accountNotice?: string | null;
   account: Account | null;
   onAccountChange: (a: Account | null) => void;
@@ -63,6 +66,11 @@ export function ProfileScreen({
             <p className="text-sm text-zinc-400">
               Ton profil, visible par tes adversaires en multijoueur.
             </p>
+            {onShowPage && (
+              <button type="button" onClick={onShowPage} className="mt-1 text-sm font-semibold text-amber-300 hover:text-amber-200 underline-offset-4 hover:underline">
+                Voir ma page
+              </button>
+            )}
           </div>
         </div>
 
@@ -219,6 +227,13 @@ export function ProfileScreen({
           {stats.games > 0 && (
             <p className="text-sm text-zinc-400 mt-3">Réussite : {winRate} %</p>
           )}
+          <div className="mt-3">
+            <Toggle
+              label="Montrer mes dernières parties à mes amis"
+              value={settings.shareGames !== false}
+              onChange={(v) => update({ shareGames: v })}
+            />
+          </div>
         </Card>
 
         <AccountCard serverUrl={serverUrl} name={settings.name} account={account} onChange={onAccountChange} notice={accountNotice} />

@@ -438,6 +438,57 @@ export const PlayerProfileSchema = z.object({
 });
 export type PlayerProfile = z.infer<typeof PlayerProfileSchema>;
 
+export interface ResultCount {
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+}
+
+/** Figures of a profile page, computed from the player's saved games */
+export interface ProfileInsights {
+  /** Finished games by kind: bot, multiplayer, chesscom, imported */
+  modes: Record<string, ResultCount>;
+  /** Average accuracy over the analysed games, and how many there are */
+  accuracy: number | null;
+  analysed: number;
+  /** Most played opening families */
+  openings: Array<ResultCount & { name: string }>;
+  /** Current run of the same result, from the latest game */
+  streak: { result: "win" | "loss" | "draw"; count: number } | null;
+  bestWinStreak: number;
+  firstAt: number | null;
+  lastAt: number | null;
+}
+
+/** One of a friend's last games, as shown on their profile page */
+export interface SharedGame {
+  id: string;
+  mode: "bot" | "multiplayer" | "chesscom" | "imported";
+  timestamp?: number;
+  playedAt: string;
+  whiteName: string;
+  blackName: string;
+  resultLabel: string;
+  playerResult?: "win" | "loss" | "draw";
+  playerColor?: "white" | "black";
+  openingName?: string;
+  accuracy?: { white: number; black: number };
+  rated?: boolean;
+  bot?: { elo: number; playstyle: string };
+  pgn: string;
+}
+
+/** A friend's full profile page (GET /api/friends/:id/profile) */
+export interface FriendProfileResponse {
+  name: string;
+  profile: PlayerProfile;
+  insights?: ProfileInsights;
+  games?: SharedGame[];
+  /** The friend chose not to show their games */
+  gamesHidden?: boolean;
+}
+
 export const ClientWsEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ping"), ts: z.number() }),
   z.object({

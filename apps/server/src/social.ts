@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { AccountsApi } from "./accounts.js";
+import { profileInsights, type ProfileGameLike } from "@gambitlab/chess-core";
+import type { FriendProfileResponse, SharedGame } from "@gambitlab/protocol";
 
 /**
  * Friends, presence, messages and game invites, for signed-in players only.
@@ -227,6 +229,40 @@ export function registerSocialRoutes(
     return stateOf(me);
   });
 
+  /** The last finished games of a save, reduced to what a profile page shows */
+  const sharedGames = (all: Array<Record<string, unknown>>): SharedGame[] => {
+    const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
+    const modes = ["bot", "multiplayer", "chesscom", "imported"] as const;
+    return all
+      .filter((g) => !g.inProgress && typeof g.pgn === "string" && g.pgn.length < 30_000 && modes.includes(g.mode as (typeof modes)[number]))
+      .sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0))
+      .slice(0, 30)
+      .map((g) => {
+        const acc = g.accuracy as { white?: unknown; black?: unknown } | undefined;
+        const bot = g.bot as { elo?: unknown; playstyle?: unknown } | undefined;
+        const result = (["win", "loss", "draw"] as const).find((r) => r === g.playerResult);
+        const color = (["white", "black"] as const).find((c) => c === g.playerColor);
+        const out: SharedGame = {
+          id: str(g.id, 80) ?? "",
+          mode: g.mode as SharedGame["mode"],
+          ...(typeof g.timestamp === "number" ? { timestamp: g.timestamp } : {}),
+          playedAt: str(g.playedAt, 40) ?? "",
+          whiteName: str(g.whiteName, 80) ?? "?",
+          blackName: str(g.blackName, 80) ?? "?",
+          resultLabel: str(g.resultLabel, 40) ?? "",
+          ...(result ? { playerResult: result } : {}),
+          ...(color ? { playerColor: color } : {}),
+          ...(str(g.openingName, 120) ? { openingName: str(g.openingName, 120) } : {}),
+          ...(acc && typeof acc.white === "number" && typeof acc.black === "number" ? { accuracy: { white: acc.white, black: acc.black } } : {}),
+          ...(typeof g.rated === "boolean" ? { rated: g.rated } : {}),
+          ...(bot && typeof bot.elo === "number" && typeof bot.playstyle === "string" ? { bot: { elo: bot.elo, playstyle: bot.playstyle.slice(0, 20) } } : {}),
+          pgn: g.pgn as string,
+        };
+        return out;
+      })
+      .filter((g) => g.id);
+  };
+
   // A friend's public profile, built from their account save (same fields as in a room)
   app.get<{ Params: { id: string } }>("/api/friends/:id/profile", { preHandler: requireUser }, async (request, reply) => {
     const me = userIdOf(request);
@@ -234,7 +270,7 @@ export function registerSocialRoutes(
     if (id !== me && (!areFriends(me, id) || blocked(me, id))) return reply.status(403).send({ error: "Profil réservé à tes amis." });
     const person = personOf(id);
     if (!person) return reply.status(404).send({ error: "Joueur introuvable." });
-    let save: { settings?: Record<string, unknown> | null; games?: Array<{ playerResult?: string; mode?: string }> } = {};
+    let save: { settings?: Record<string, unknown> | null; games?: Array<Record<string, unknown>> } = {};
     try {
       const row = db.prepare("SELECT data FROM user_data WHERE user_id = ?").get(id) as { data: string } | undefined;
       if (row) save = JSON.parse(row.data) as typeof save;
@@ -242,7 +278,8 @@ export function registerSocialRoutes(
       // no save yet
     }
     const st = save.settings ?? {};
-    const done = (save.games ?? []).filter((g) => g.playerResult && g.mode !== "chesscom");
+    const all = Array.isArray(save.games) ? save.games.filter((g) => g && typeof g === "object") : [];
+    const done = all.filter((g) => g.playerResult && !g.inProgress && g.mode !== "chesscom");
     const count = (r: string) => done.filter((g) => g.playerResult === r).length;
     const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
     const cc = st.shareChessCom && st.chesscom && typeof st.chesscom === "object" ? (st.chesscom as { username?: string; ratings?: Record<string, number> }) : null;
@@ -257,7 +294,9 @@ export function registerSocialRoutes(
         stats: { games: done.length, wins: count("win"), draws: count("draw"), losses: count("loss") },
         ...(cc?.username ? { chesscom: { username: text(cc.username, 40), ...(cc.ratings ?? {}) } } : {}),
       },
-    });
+      insights: profileInsights(all as unknown as ProfileGameLike[]),
+      ...(st.shareGames === false ? { gamesHidden: true } : { games: sharedGames(all) }),
+    } satisfies FriendProfileResponse);
   });
 
   app.post<{ Params: { id: string } }>("/api/friends/:id/accept", { preHandler: requireUser }, async (request) => {

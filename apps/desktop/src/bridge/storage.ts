@@ -50,6 +50,8 @@ export interface AppSettings {
   bio: string;
   favoriteOpening: string;
   shareChessCom: boolean;
+  /** Friends see the last games on the profile page (on unless turned off) */
+  shareGames?: boolean;
   chesscom: (Omit<ChessComProfileResponse, "recentGames"> & { syncedAt: number }) | null;
   // Board
   boardTheme: BoardTheme;
@@ -312,7 +314,7 @@ export function deleteGameRecord(id: string): SavedGameRecord[] {
 
 /** Results; Chess.com games left out by default (the profile shows their ratings apart). */
 export function computeStats(games: SavedGameRecord[], withChessCom = false): PlayerProfile["stats"] {
-  const done = games.filter((g) => g.playerResult && (withChessCom || g.mode !== "chesscom"));
+  const done = games.filter((g) => g.playerResult && !g.inProgress && (withChessCom || g.mode !== "chesscom"));
   const count = (r: PlayerResult) => done.filter((g) => g.playerResult === r).length;
   return { games: done.length, wins: count("win"), draws: count("draw"), losses: count("loss") };
 }
