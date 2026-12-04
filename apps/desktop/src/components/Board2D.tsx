@@ -8,6 +8,7 @@ import { isPromotionMove, premoveDests } from "@gambitlab/chess-core";
 import { PromotionModal, type PromotionPiece } from "./PromotionModal";
 
 export const BOARD_THEMES = [
+  { id: "ink", label: "Encre et ivoire", light: "#ede6d6", dark: "#5a5a62" },
   { id: "emerald", label: "Émeraude", light: "#ebefd8", dark: "#4c8465" },
   { id: "classic_wood", label: "Bois", light: "#f0d9b5", dark: "#b58863" },
   { id: "slate", label: "Ardoise", light: "#dce4ee", dark: "#4b5c73" },
@@ -53,12 +54,12 @@ const NO_SHAPES: BoardArrowShape[] = [];
 /** Colours of chessground's brushes, with the arrow layer's own transparency */
 const BRUSH_LOOK: Record<string, { color: string; opacity: number }> = {
   green: { color: "#15781B", opacity: 0.6 },
-  red: { color: "#882020", opacity: 0.6 },
+  red: { color: "#B5501C", opacity: 0.65 },
   blue: { color: "#003088", opacity: 0.6 },
   yellow: { color: "#e68f00", opacity: 0.6 },
   purple: { color: "#68217a", opacity: 0.55 },
   paleGreen: { color: "#15781B", opacity: 0.25 },
-  paleRed: { color: "#882020", opacity: 0.25 },
+  paleRed: { color: "#B5501C", opacity: 0.28 },
   paleBlue: { color: "#003088", opacity: 0.25 },
   paleGrey: { color: "#4a4a4a", opacity: 0.2 },
 };
@@ -102,14 +103,14 @@ const isKnightDrawing = (s: DrawShape) => Boolean(s.customSvg?.html.includes('da
 
 /** Chess.com style marks: colour and sign of each verdict */
 export const BADGES: Record<string, { sign: string; bg: string; label: string }> = {
-  book: { sign: "book", bg: "#a88865", label: "Coup théorique" },
+  book: { sign: "book", bg: "#B79A74", label: "Coup théorique" },
   brilliant: { sign: "!!", bg: "#1baca6", label: "Coup brillant" },
   great: { sign: "!", bg: "#5c8bb0", label: "Très bon coup" },
-  best: { sign: "★", bg: "#81b64c", label: "Meilleur coup" },
-  good: { sign: "✓", bg: "#95b776", label: "Bon coup" },
-  inaccuracy: { sign: "?!", bg: "#f7c631", label: "Imprécision" },
-  mistake: { sign: "?", bg: "#ffa459", label: "Erreur" },
-  blunder: { sign: "??", bg: "#fa412d", label: "Grosse erreur" },
+  best: { sign: "★", bg: "#4FA884", label: "Meilleur coup" },
+  good: { sign: "✓", bg: "#8FBFA5", label: "Bon coup" },
+  inaccuracy: { sign: "?!", bg: "#E3B341", label: "Imprécision" },
+  mistake: { sign: "?", bg: "#EE8A3A", label: "Erreur" },
+  blunder: { sign: "??", bg: "#C4581E", label: "Grosse erreur" },
   missed_win: { sign: "✕", bg: "#dbac16", label: "Gain manqué" },
 };
 

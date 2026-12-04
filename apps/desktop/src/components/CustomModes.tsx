@@ -144,7 +144,7 @@ export function MyModes({
                   }}
                 >
                   <input autoFocus className={INPUT} maxLength={40} value={draft} onChange={(e) => setDraft(e.target.value)} />
-                  <button type="submit" className="px-3 rounded-xl bg-amber-500 text-zinc-950 font-bold text-sm">
+                  <button type="submit" className="px-3 rounded-xl bg-amber-500 text-white font-bold text-sm">
                     OK
                   </button>
                 </form>
@@ -237,7 +237,7 @@ export function SaveMode({ onSave }: { onSave: (name: string) => void }) {
       }}
     >
       <input autoFocus className={INPUT} maxLength={40} placeholder="Nom du mode (ex. Blitz du midi)" value={name} onChange={(e) => setName(e.target.value)} />
-      <button type="submit" disabled={!name.trim()} className="px-3 rounded-xl bg-amber-500 text-zinc-950 font-bold text-sm disabled:opacity-40">
+      <button type="submit" disabled={!name.trim()} className="px-3 rounded-xl bg-amber-500 text-white font-bold text-sm disabled:opacity-40">
         Enregistrer
       </button>
     </form>
@@ -313,7 +313,7 @@ export function ModeIdeas({
                       key={k}
                       type="button"
                       onClick={() => onLaunch(p, k)}
-                      className={`${kinds.length === 1 ? "col-span-2" : ""} py-2 rounded-lg bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 border border-zinc-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition`}
+                      className={`${kinds.length === 1 ? "col-span-2" : ""} py-2 rounded-lg bg-zinc-800 hover:bg-amber-500 hover:text-white border border-zinc-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition`}
                     >
                       {k === "bot" ? <Bot className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />}
                       {k === "bot" ? "Contre le bot" : "Avec un ami"}
@@ -331,7 +331,7 @@ export function ModeIdeas({
                           setSaving(null);
                           setSaved(p.id);
                         }}
-                        className="flex-1 py-1.5 rounded-lg bg-amber-500 text-zinc-950 font-bold"
+                        className="flex-1 py-1.5 rounded-lg bg-amber-500 text-white font-bold"
                       >
                         {k === "bot" ? "Pour le bot" : "Pour un ami"}
                       </button>

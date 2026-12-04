@@ -7,7 +7,7 @@ import { playedLevel } from "./GameSummary";
 import { Btn, Card, SideDot } from "./ui";
 
 const VERDICT: Record<string, { label: string; cls: string; dot: string }> = {
-  book: { label: "Théorique", cls: "border-amber-800/60 bg-amber-950/30", dot: "bg-[#a88865]" },
+  book: { label: "Théorique", cls: "border-amber-800/60 bg-amber-950/30", dot: "bg-[#B79A74]" },
   best: { label: "Meilleur coup", cls: "border-emerald-600/60 bg-emerald-950/40", dot: "bg-emerald-500" },
   good: { label: "Bon coup", cls: "border-sky-700/60 bg-sky-950/40", dot: "bg-sky-500" },
   inaccuracy: { label: "Imprécision", cls: "border-yellow-700/60 bg-yellow-950/40", dot: "bg-yellow-400" },
@@ -20,7 +20,7 @@ export const verdictOf = (c: string) =>
 
 function SideSummary({ side, name, summary, level }: { side: "white" | "black"; name: string; summary: SideReviewSummary; level: number | null }) {
   const rows = [
-    ["Théoriques", summary.book ?? 0, "bg-[#a88865]"],
+    ["Théoriques", summary.book ?? 0, "bg-[#B79A74]"],
     ["Meilleurs coups", summary.best, "bg-emerald-500"],
     ["Bons coups", summary.good, "bg-sky-500"],
     ["Imprécisions", summary.inaccuracy, "bg-yellow-400"],

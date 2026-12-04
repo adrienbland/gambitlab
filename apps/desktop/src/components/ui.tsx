@@ -26,7 +26,7 @@ export const AVATARS = {
 } as const;
 
 export const AVATAR_COLORS: Record<string, string> = {
-  amber: "bg-amber-500 text-zinc-950",
+  amber: "bg-amber-500 text-white",
   emerald: "bg-emerald-500 text-zinc-950",
   sky: "bg-sky-500 text-zinc-950",
   violet: "bg-violet-500 text-white",
@@ -83,7 +83,7 @@ export function Card({ children, className = "", tour }: { children: ReactNode; 
 }
 
 const BTN = {
-  primary: "bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold",
+  primary: "bg-amber-500 hover:bg-amber-600 text-white font-bold",
   secondary: "bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-semibold border border-zinc-700",
   ghost: "hover:bg-zinc-800 text-zinc-300 font-medium",
   danger: "bg-red-950/50 hover:bg-red-900/60 text-red-200 font-semibold border border-red-800/60",

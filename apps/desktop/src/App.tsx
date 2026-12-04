@@ -2102,7 +2102,7 @@ export function App() {
           bumpTree();
         }}
         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-sm ${
-          id === node.id ? "bg-amber-500 text-zinc-950 font-bold" : "text-zinc-200 hover:bg-zinc-800"
+          id === node.id ? "bg-amber-500 text-white font-bold" : "text-zinc-200 hover:bg-zinc-800"
         }`}
       >
         {dot && <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />}
@@ -2843,7 +2843,7 @@ export function App() {
           onClick={() => (webVersion ? window.location.assign("/") : goTo("home"))}
           className={`${screen === "home" || webVersion ? "flex" : "hidden sm:flex"} items-center gap-2 sm:mr-2`}
         >
-          <span className="w-8 h-8 rounded-lg bg-amber-500 text-zinc-950 flex items-center justify-center">
+          <span className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
             <ChessKnight className="w-5 h-5" />
           </span>
           <span className="hidden lg:inline font-extrabold text-white">GambitLab</span>
@@ -2900,7 +2900,7 @@ export function App() {
           >
             <Users className="w-4 h-4" />
             {socialBadge > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
                 {socialBadge}
               </span>
             )}
@@ -3945,7 +3945,7 @@ function PhoneAction({
       aria-pressed={active}
       onClick={onClick}
       className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs disabled:opacity-35 ${
-        active ? "bg-amber-500 text-zinc-950 font-bold" : "bg-zinc-800 text-zinc-200"
+        active ? "bg-amber-500 text-white font-bold" : "bg-zinc-800 text-zinc-200"
       }`}
     >
       <Icon className="w-5 h-5" /> {label}

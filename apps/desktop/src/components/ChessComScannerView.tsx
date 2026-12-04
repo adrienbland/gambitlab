@@ -227,7 +227,7 @@ export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGam
               <p className="text-xs uppercase tracking-wide text-zinc-500">Diagnostic de tes parties Chess.com</p>
               {username && !editing ? (
                 <p className="flex items-center gap-2 min-w-0">
-                  {profile?.title && <span className="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[11px]">{profile.title}</span>}
+                  {profile?.title && <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white font-black text-[11px]">{profile.title}</span>}
                   <span className="text-xl font-extrabold text-white truncate">{profile?.username ?? username}</span>
                   <button type="button" title="Analyser un autre joueur" className="p-1 rounded text-zinc-500 hover:text-white" onClick={() => (setDraft(username), setEditing(true))}>
                     <Pencil className="w-3.5 h-3.5" />
@@ -460,7 +460,7 @@ export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGam
                         fen={b.fenBefore}
                         theme={boardTheme}
                         flipped={b.playerColor === "black"}
-                        arrows={playedUciOf(b) ? [{ uci: playedUciOf(b)!, color: "#ef4444" }] : []}
+                        arrows={playedUciOf(b) ? [{ uci: playedUciOf(b)!, color: "#EE8A3A" }] : []}
                       />
                     </button>
                     <div className="p-3.5 space-y-2 flex-1 flex flex-col">

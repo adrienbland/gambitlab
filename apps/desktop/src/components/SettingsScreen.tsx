@@ -83,7 +83,7 @@ export function SettingsScreen({
             type="button"
             onClick={() => setTab(t)}
             className={`px-3.5 py-2 rounded-xl text-sm ${
-              tab === t ? "bg-amber-500 text-zinc-950 font-bold" : "bg-zinc-900 text-zinc-300"
+              tab === t ? "bg-amber-500 text-white font-bold" : "bg-zinc-900 text-zinc-300"
             }`}
           >
             {t}

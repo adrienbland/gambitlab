@@ -68,7 +68,7 @@ export function RoomChat({
             aria-label="Message à ton adversaire"
             className="flex-1 min-w-0 rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-500/60"
           />
-          <button type="submit" title="Envoyer" className="px-3 rounded-xl bg-amber-500 text-zinc-950 hover:bg-amber-400 disabled:opacity-40" disabled={!draft.trim()}>
+          <button type="submit" title="Envoyer" className="px-3 rounded-xl bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-40" disabled={!draft.trim()}>
             <Send className="w-4 h-4" />
           </button>
         </form>

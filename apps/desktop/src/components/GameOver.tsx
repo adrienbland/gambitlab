@@ -32,7 +32,7 @@ export function GameOver({ result, reason, details, onAnalyze, onNew, onClose, r
         </button>
         <div
           className={`mx-auto w-12 h-12 rounded-2xl flex items-center justify-center ${
-            result === "win" ? "bg-amber-500 text-zinc-950" : "bg-zinc-800 text-zinc-300"
+            result === "win" ? "bg-amber-500 text-white" : "bg-zinc-800 text-zinc-300"
           }`}
         >
           {result === "draw" ? <Handshake className="w-6 h-6" /> : <Trophy className="w-6 h-6" />}

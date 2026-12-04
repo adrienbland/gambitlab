@@ -404,7 +404,7 @@ export function GameSummary({
             {moments.map(({ p, why }) => (
               <Card key={p.ply} className="!p-0 overflow-hidden flex flex-col">
                 <button type="button" title="Voir dans la partie" onClick={() => onOpenPly(p.ply)} className="relative block w-full">
-                  <MiniBoard fen={p.fenBefore} theme={boardTheme} flipped={me === "black"} arrows={[{ uci: p.uci, color: "#22c55e" }]} />
+                  <MiniBoard fen={p.fenBefore} theme={boardTheme} flipped={me === "black"} arrows={[{ uci: p.uci, color: "#4FA884" }]} />
                   <span className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-full bg-zinc-950/85 pl-1 pr-2.5 py-1 text-xs text-white">
                     <BadgeIcon kind={p.classification} size="w-5 h-5 text-[10px]" /> {nth(Math.ceil(p.ply / 2))} coup
                   </span>
@@ -449,7 +449,7 @@ export function GameSummary({
                     theme={boardTheme}
                     flipped={me === "black"}
                     // The best move only once asked for: it is the answer of the exercise
-                    arrows={[{ uci: d.playedUci, color: "#ef4444" }, ...(revealed.has(d.ply) ? [{ uci: d.bestUci, color: "#22c55e" }] : [])]}
+                    arrows={[{ uci: d.playedUci, color: "#EE8A3A" }, ...(revealed.has(d.ply) ? [{ uci: d.bestUci, color: "#4FA884" }] : [])]}
                   />
                   <span className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-full bg-zinc-950/85 pl-1 pr-2.5 py-1 text-xs text-white">
                     <BadgeIcon kind={d.kind} size="w-5 h-5 text-[10px]" /> {nth(d.moveNumber)} coup · {PHASE[d.phase].toLowerCase()}

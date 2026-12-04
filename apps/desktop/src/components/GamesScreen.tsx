@@ -306,7 +306,7 @@ export function GamesScreen({
   }, [shown]);
   const groups = PERIODS.map((p) => ({ p, list: shown.slice(0, limit).filter((g) => periodOf(g.timestamp) === p) })).filter((g) => g.list.length);
   const chip = (active: boolean) =>
-    `px-3 py-1.5 rounded-lg text-sm transition ${active ? "bg-amber-500 text-zinc-950 font-bold" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"}`;
+    `px-3 py-1.5 rounded-lg text-sm transition ${active ? "bg-amber-500 text-white font-bold" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"}`;
 
   return (
     <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-6">

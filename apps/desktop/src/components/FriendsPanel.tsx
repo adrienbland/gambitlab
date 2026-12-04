@@ -161,7 +161,7 @@ function Chat({
           <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"} group`}>
             <div
               className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
-                m.mine ? "bg-amber-500 text-zinc-950 rounded-br-md" : "bg-zinc-800 text-zinc-100 rounded-bl-md"
+                m.mine ? "bg-amber-500 text-white rounded-br-md" : "bg-zinc-800 text-zinc-100 rounded-bl-md"
               }`}
             >
               {m.invite ? (
@@ -181,7 +181,7 @@ function Chat({
                           setMessages((list) => list.map((x) => (x.id === m.id && x.invite ? { ...x, invite: { ...x.invite, valid: false } } : x)));
                           onAnswer({ id: m.invite!.inviteId!, roomCode: m.invite!.roomCode }, true);
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 text-xs font-bold hover:bg-amber-400"
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold hover:bg-amber-600"
                       >
                         Rejoindre
                       </button>
@@ -234,7 +234,7 @@ function Chat({
         }}
       >
         <input className={INPUT} maxLength={500} placeholder={`Message à ${friend.name}`} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" title="Envoyer" disabled={!text.trim()} className="px-3 rounded-xl bg-amber-500 text-zinc-950 disabled:opacity-40">
+        <button type="submit" title="Envoyer" disabled={!text.trim()} className="px-3 rounded-xl bg-amber-500 text-white disabled:opacity-40">
           <Send className="w-4 h-4" />
         </button>
       </form>
@@ -404,7 +404,7 @@ export function FriendsPanel({
                             type="button"
                             title={`Rejoindre la partie de ${f.name}`}
                             onClick={() => onAnswerInvite(f.invite!, true)}
-                            className="px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 text-xs font-bold hover:bg-amber-400"
+                            className="px-2 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold hover:bg-amber-600"
                           >
                             Jouer
                           </button>
@@ -422,7 +422,7 @@ export function FriendsPanel({
                       <button type="button" title="Message" className={`${iconBtn} relative`} onClick={() => setChatWith(f.id)}>
                         <MessageCircle className="w-4 h-4" />
                         {f.unread > 0 && (
-                          <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center">
+                          <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
                             {f.unread}
                           </span>
                         )}

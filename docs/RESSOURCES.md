@@ -16,6 +16,7 @@ Les fichiers bruts lourds ne vont **jamais** dans le dépôt : ils sont rangés 
 | Pièces Celtic, Fantasy, Spatial | Maurizio Monge, via Lichess | MIT | `apps/desktop/public/pieces/{celtic,fantasy,spatial}/` | Styles de pièces |
 | Pièces Papercut | Nikolay Anzarov, via Lichess | CC BY 4.0 | `apps/desktop/public/pieces/papercut/` | Style de pièces |
 | Pièces mpchess (Minimal) | Maxime Chupin, via Lichess | GPL-3.0-or-later | `apps/desktop/public/pieces/mpchess/` | Style de pièces |
+| Polices Archivo et Inter (sous-ensemble latin, woff2) | Google Fonts (fonts.gstatic.com), téléchargées le 2026-12-04 ; brut dans `/home/snow/dev/gambitlab-resources/fonts/` | SIL Open Font License 1.1 | `apps/desktop/src/assets/archivo.woff2`, `inter.woff2` | Titres (Archivo) et texte (Inter) de la charte |
 | Moteur Stockfish | stockfishchess.org | GPL-3.0 | `apps/desktop/src-tauri/binaries/` (hors git) | Analyse, bots, bilan |
 
 ## Téléchargées, pas encore intégrées
