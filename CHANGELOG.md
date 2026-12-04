@@ -2,7 +2,7 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [À venir]
+## [0.7.13] - 2026-12-04
 
 ### Nouveau
 - Nouvelle allure : encre, ivoire et rouge, titres en capitales, et un nouveau logo (le fou dans une goutte rouge) pour l'app, ses icônes et le site.
