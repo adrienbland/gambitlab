@@ -3685,11 +3685,16 @@ export function App() {
                     >
                       <Flag className="w-4 h-4" /> Abandonner
                     </Btn>
-                    <Toggle
-                      label="Barre d'évaluation"
-                      value={settings.showEvalInMatch}
-                      onChange={(v) => update({ showEvalInMatch: v })}
-                    />
+                    <details className="group rounded-xl border border-white/10 px-3 py-1">
+                      <summary className="cursor-pointer select-none py-1.5 text-sm font-semibold text-zinc-200 list-none flex items-center justify-between">
+                        Options de la partie
+                        <ChevronRight className="w-4 h-4 text-zinc-500 transition group-open:rotate-90" />
+                      </summary>
+                      <Toggle label="Barre d'évaluation" value={settings.showEvalInMatch} onChange={(v) => update({ showEvalInMatch: v })} />
+                      <Toggle label="Barre calme (moins de grands sauts)" value={settings.calmBar !== false} onChange={(v) => update({ calmBar: v })} />
+                      <Toggle label="Messages du bot en haut" value={settings.botChatTop !== false} onChange={(v) => update({ botChatTop: v })} />
+                      <Toggle label="Sons" value={!settings.muted} onChange={(v) => update({ muted: !v })} />
+                    </details>
                   </Card>
                   )
                 )}
