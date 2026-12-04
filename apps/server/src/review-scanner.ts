@@ -76,6 +76,7 @@ export async function fetchChessComProfileAndGames(
         url: string;
         pgn?: string;
         time_class?: string;
+        rated?: boolean;
         end_time?: number;
         /** "chess", or a variant: "chess960", "kingofthehill", "threecheck", "crazyhouse", "bughouse" */
         rules?: string;
@@ -117,6 +118,7 @@ export async function fetchChessComProfileAndGames(
         playerWon,
         playerColor: isWhite ? "white" : "black",
         timeClass: g.time_class ?? "blitz",
+        rated: g.rated,
         endTime: g.end_time ?? 0,
         endReason: (playerWon === true ? (isWhite ? g.black?.result : g.white?.result) : myResult) ?? "",
         pgn: g.pgn,
@@ -251,7 +253,9 @@ export async function runBatchDiagnosticScan(params: {
       if (moveNumber === 10) evalAfterOpeningCp = after.cp * sign;
       const phase = phaseOf(fens[idx]!, moveNumber);
       phaseAcc[phase].push(acc);
-      const kind = playedBest ? "best" : classifyWinPercentDrop(winBefore, winAfter);
+      const clampCp = (cp: number) => Math.max(-1500, Math.min(1500, cp));
+      const cpLoss = Math.max(0, (clampCp(before.cp) - clampCp(after.cp)) * moverSign);
+      const kind = playedBest ? "best" : classifyWinPercentDrop(winBefore, winAfter, cpLoss);
       if (kind === "best" || kind === "good" || kind === "inaccuracy" || kind === "mistake" || kind === "blunder") counts[kind]++;
       if (kind === "mistake") phaseErrors[phase].mistakes++;
       if (kind !== "blunder") return;

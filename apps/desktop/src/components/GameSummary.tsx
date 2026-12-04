@@ -23,23 +23,41 @@ function phaseOf(ply: ReviewedPly): Phase {
 /** "1er", "6e" */
 const nth = (n: number) => (n === 1 ? "1er" : `${n}e`);
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+/** Average loss per move (centipawns) → rating, from public amateur and club data (rough) */
+const LEVEL_TABLE: Array<[number, number]> = [
+  [10, 2700], [20, 2350], [30, 2050], [40, 1800], [50, 1600], [65, 1350], [80, 1150], [100, 950], [130, 750], [180, 550], [250, 400],
+];
+const eloOfLoss = (acpl: number) => {
+  if (acpl <= LEVEL_TABLE[0]![0]) return LEVEL_TABLE[0]![1];
+  for (let k = 1; k < LEVEL_TABLE.length; k++) {
+    const [a, ea] = LEVEL_TABLE[k - 1]!;
+    const [b, eb] = LEVEL_TABLE[k]!;
+    if (acpl <= b) return ea + ((eb - ea) * (acpl - a)) / (b - a);
+  }
+  return LEVEL_TABLE[LEVEL_TABLE.length - 1]![1];
+};
+
 /**
- * Level the moves were worth, from the average loss per move (centipawns).
- * Rough public correlation between that loss and rating: an estimate, given as a range.
+ * Level the moves were worth: average loss per move, only while the game was still open (less
+ * than 5 pawns either way: once it is decided, every move "costs" nothing and would flatter the
+ * player), opening theory left out, one blunder counted at most 6 pawns. An estimate, as a range.
  */
 export function playedLevel(plies: ReviewedPly[], me: Side): { low: number; high: number; mid: number } | null {
   const sign = me === "white" ? 1 : -1;
   const clamp = (cp: number) => Math.max(-1000, Math.min(1000, cp));
   const losses: number[] = [];
   plies.forEach((p, i) => {
-    if (p.mover !== me) return;
-    const before = clamp(i === 0 ? 20 : plies[i - 1]!.evalCpWhite) * sign;
-    losses.push(Math.max(0, before - clamp(p.evalCpWhite) * sign));
+    if (p.mover !== me || p.classification === "book") return;
+    const raw = i === 0 ? 20 : plies[i - 1]!.evalCpWhite;
+    if (Math.abs(raw) >= 500) return;
+    losses.push(Math.min(600, Math.max(0, clamp(raw) * sign - clamp(p.evalCpWhite) * sign)));
   });
-  if (losses.length < 15) return null;
+  // Few moves before the game was decided: still shown, with a wider range
+  if (losses.length < 5) return null;
   const acpl = losses.reduce((a, b) => a + b, 0) / losses.length;
-  const mid = Math.round(Math.max(400, Math.min(2800, 3100 * Math.exp(-0.01 * acpl))) / 50) * 50;
-  return { low: Math.max(400, mid - 150), high: mid + 150, mid };
+  const mid = Math.round(eloOfLoss(acpl) / 50) * 50;
+  const spread = losses.length < 8 ? 250 : 150;
+  return { low: Math.max(400, mid - spread), high: mid + spread, mid };
 }
 const elo = (n: number) => n.toLocaleString("fr-FR");
 
@@ -287,7 +305,7 @@ export function GameSummary({
                   <>Entre {elo(level.low)} et {elo(level.high)}</>
                 )
               ) : (
-                "Partie trop courte pour estimer"
+                "Partie décidée trop tôt pour estimer"
               )}
               <span className="block text-[11px] text-zinc-500">
                 Précision {fr(mySum.accuracy, 0)} % · adversaire {fr(oppSum.accuracy, 0)} %

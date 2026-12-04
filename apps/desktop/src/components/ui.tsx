@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { serverUrlNow } from "../bridge/serverUrl";
 import { Cat, Crown, Flame, Ghost, Rocket, Shield, Star, Swords, Zap } from "lucide-react";
 
 /** lucide 0.468 has no knight. */
@@ -37,11 +38,19 @@ export function Avatar({
   avatar,
   color,
   size = "w-9 h-9",
+  photo,
 }: {
   avatar: string;
   color: string;
   size?: string;
+  /** The player's picture, used when they chose it as avatar ("photo") */
+  photo?: string | null;
 }) {
+  if (avatar === "photo" && photo) {
+    // Our own server only (the profile format refuses any other address)
+    const src = photo.startsWith("/") ? `${serverUrlNow()}${photo}` : "";
+    if (src) return <img src={src} alt="" loading="lazy" className={`${size} rounded-xl object-cover shrink-0 bg-zinc-800`} />;
+  }
   const Icon = AVATARS[avatar as keyof typeof AVATARS] ?? ChessKnight;
   return (
     <div

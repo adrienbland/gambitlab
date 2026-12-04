@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// In the app (browser, Tauri), the security policy forbids eval: tell zod not to probe for it,
+// otherwise its test shows a CSP warning in the console. The server keeps the fast path.
+if ("document" in globalThis) z.config({ jitless: true });
+
 // ============================================================================
 // 1. Bot Engine & Playstyle Matrix (Elo x Playstyle)
 // ============================================================================
@@ -101,6 +105,8 @@ export type BotConfig = z.infer<typeof BotConfigSchema>;
 // ============================================================================
 
 export const MoveClassificationSchema = z.enum([
+  /** A known opening move (theory), not judged */
+  "book",
   "brilliant",
   "great",
   "best",
@@ -181,6 +187,8 @@ export interface ReviewedPly {
 
 export interface SideReviewSummary {
   accuracy: number;
+  /** Known opening moves (since 0.7.8) */
+  book?: number;
   best: number;
   good: number;
   inaccuracy: number;
@@ -218,6 +226,8 @@ export interface ChessComGameSummary {
   playerWon: boolean | null;
   playerColor: "white" | "black";
   timeClass: string;
+  /** Rated game; false for a friendly (unrated) one. Sent since 0.7.10 */
+  rated?: boolean;
   endTime: number;
   /** How it ended, from the player's side: "checkmated", "timeout", "resigned", "agreed"... or the opponent's when the player won */
   endReason?: string;
@@ -409,6 +419,8 @@ export const PlayerProfileSchema = z.object({
   color: z.string().max(20),
   bio: z.string().max(160).default(""),
   favoriteOpening: z.string().max(60).default(""),
+  /** Own picture, only as served by GambitLab (never an outside address: no tracking pixels) */
+  photo: z.string().regex(/^\/api\/photos\/[A-Za-z0-9_-]{1,64}\?v=\d{1,9}$/).optional(),
   stats: z.object({
     games: z.number().int().min(0),
     wins: z.number().int().min(0),
@@ -453,6 +465,8 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     clientId: z.string().regex(/^[a-z0-9]{16,40}$/),
     appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
     profile: PlayerProfileSchema.optional(),
+    /** Session token, when signed in: proves the picture in the profile is the player's own */
+    authToken: z.string().max(200).optional(),
   }),
   z.object({
     type: z.literal("make_move"),
@@ -464,6 +478,13 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     type: z.literal("resign"),
     sessionId: z.string().min(4).max(64),
     roomCode: z.string(),
+  }),
+  /** A line in the room's chat (players only) */
+  z.object({
+    type: z.literal("chat"),
+    sessionId: z.string().min(4).max(64),
+    roomCode: z.string(),
+    text: z.string().trim().min(1).max(200),
   }),
   z.object({
     type: z.literal("rematch"),
@@ -524,6 +545,18 @@ export interface RoomStatePayload {
   status: "waiting" | "active" | "finished";
   winner: "white" | "black" | "draw" | null;
   reason: GameOverReason | null;
+  /** The room's chat, kept across rematches (most recent last) */
+  chat?: RoomChatLine[];
+}
+
+export interface RoomChatLine {
+  id: number;
+  /** Who wrote it, by side at the time (sides swap on rematch) and by name */
+  name: string;
+  /** The writer's session, so each player can tell their own lines */
+  mine?: boolean;
+  text: string;
+  at: number;
 }
 
 export type ServerWsEvent =

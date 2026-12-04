@@ -15,14 +15,14 @@ export function ProfileModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-white/10 p-6 space-y-5 shadow-2xl"
       >
         <div className="flex items-center gap-4">
-          <Avatar avatar={profile.avatar} color={profile.color} size="w-16 h-16" />
+          <Avatar avatar={profile.avatar} color={profile.color} photo={profile.photo} size="w-16 h-16" />
           <div className="min-w-0 flex-1">
             <div className="text-lg font-bold text-white truncate">{name}</div>
             {profile.bio && <p className="text-sm text-zinc-400">{profile.bio}</p>}

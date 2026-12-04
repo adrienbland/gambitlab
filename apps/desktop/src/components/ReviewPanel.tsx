@@ -7,7 +7,8 @@ import { playedLevel } from "./GameSummary";
 import { Btn, Card, SideDot } from "./ui";
 
 const VERDICT: Record<string, { label: string; cls: string; dot: string }> = {
-  best: { label: "Excellent", cls: "border-emerald-600/60 bg-emerald-950/40", dot: "bg-emerald-500" },
+  book: { label: "Théorique", cls: "border-amber-800/60 bg-amber-950/30", dot: "bg-[#a88865]" },
+  best: { label: "Meilleur coup", cls: "border-emerald-600/60 bg-emerald-950/40", dot: "bg-emerald-500" },
   good: { label: "Bon coup", cls: "border-sky-700/60 bg-sky-950/40", dot: "bg-sky-500" },
   inaccuracy: { label: "Imprécision", cls: "border-yellow-700/60 bg-yellow-950/40", dot: "bg-yellow-400" },
   mistake: { label: "Erreur", cls: "border-orange-700/60 bg-orange-950/40", dot: "bg-orange-500" },
@@ -19,7 +20,9 @@ export const verdictOf = (c: string) =>
 
 function SideSummary({ side, name, summary, level }: { side: "white" | "black"; name: string; summary: SideReviewSummary; level: number | null }) {
   const rows = [
-    ["Excellents", summary.best, "bg-emerald-500"],
+    ["Théoriques", summary.book ?? 0, "bg-[#a88865]"],
+    ["Meilleurs coups", summary.best, "bg-emerald-500"],
+    ["Bons coups", summary.good, "bg-sky-500"],
     ["Imprécisions", summary.inaccuracy, "bg-yellow-400"],
     ["Erreurs", summary.mistake, "bg-orange-500"],
     ["Grosses erreurs", summary.blunder, "bg-red-500"],
@@ -33,7 +36,7 @@ function SideSummary({ side, name, summary, level }: { side: "white" | "black"; 
         {level ? <>≈ {level.toLocaleString("fr-FR")}</> : "—"} <span className="text-xs font-normal text-zinc-500">niveau joué</span>
       </div>
       <p className="text-[11px] text-zinc-500">
-        {level ? "Estimation d'après la qualité des coups · " : "Partie trop courte pour estimer · "}précision {Math.round(summary.accuracy)} %
+        {level ? "Estimation d'après la qualité des coups · " : "Partie décidée trop tôt pour estimer · "}précision {Math.round(summary.accuracy)} %
       </p>
       {rows.map(([label, n, dot]) => (
         <div key={label} className="flex items-center gap-2 text-xs text-zinc-400">

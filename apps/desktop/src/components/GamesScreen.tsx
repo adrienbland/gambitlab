@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { serverUrlNow } from "../bridge/serverUrl";
 import { Bot, FileUp, Globe, Play, Search, Trash2, Users } from "lucide-react";
 import type { GameMode, SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
@@ -13,6 +14,14 @@ const MODE_LABEL: Record<GameMode, string> = {
   chesscom: "Chess.com",
   imported: "Importée",
 };
+
+/** Chess.com time controls, as stored in resultLabel */
+const CADENCES = [
+  ["bullet", "Bullet"],
+  ["blitz", "Blitz"],
+  ["rapid", "Rapide"],
+  ["daily", "Correspondance"],
+] as const;
 
 const RESULT = {
   win: { label: "Victoire", cls: "bg-emerald-500/15 text-emerald-300" },
@@ -97,8 +106,31 @@ export const opponentOf = (g: SavedGameRecord) => (g.playerColor === "black" ? g
 /** Round avatar of the opponent: the bot icon, or their initial on a colour of their own */
 export function OpponentAvatar({ game, size = "w-7 h-7 text-xs" }: { game: SavedGameRecord; size?: string }) {
   const name = opponentOf(game) || "?";
-  if (game.opponentAvatar) return <Avatar avatar={game.opponentAvatar.avatar} color={game.opponentAvatar.color} size={size} />;
+  if (game.opponentAvatar) return <Avatar avatar={game.opponentAvatar.avatar} color={game.opponentAvatar.color} photo={game.opponentAvatar.photo} size={size} />;
+  if (game.mode === "chesscom" && /^[A-Za-z0-9_-]{2,40}$/.test(name)) return <ChessComAvatar name={name} size={size} />;
   return <NameAvatar name={name} bot={game.mode === "bot"} size={size} />;
+}
+
+/** Players without a picture on Chess.com, so their initial shows at once next time */
+const noPicture = new Set<string>();
+/** The Chess.com picture of a player, through our server; the initial if there is none */
+function ChessComAvatar({ name, size }: { name: string; size: string }) {
+  const [failed, setFailed] = useState(noPicture.has(name.toLowerCase()));
+  const base = serverUrlNow();
+  if (failed || !base) return <NameAvatar name={name} size={size} />;
+  return (
+    <img
+      src={`${base}/api/chesscom/avatar/${encodeURIComponent(name)}`}
+      alt={name}
+      title={name}
+      loading="lazy"
+      className={`${size} shrink-0 rounded-full object-cover bg-zinc-800`}
+      onError={() => {
+        noPicture.add(name.toLowerCase());
+        setFailed(true);
+      }}
+    />
+  );
 }
 
 /** Avatar from a name alone: the bot icon, or the initial on a colour of its own */
@@ -188,6 +220,7 @@ function GameCard({
           <span className="inline-flex items-center gap-1">
             <Icon className="w-3.5 h-3.5" /> {MODE_LABEL[game.mode]}
           </span>
+          {game.rated === false && <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">Amicale</span>}
           <span className="truncate">{game.playedAt}</span>
           <span className="ml-auto flex gap-1">
             {canResume && (
@@ -213,7 +246,12 @@ export function GamesScreen({
   boardTheme,
   finalFen,
   usualElo,
+  hideBots = false,
+  onHideBots,
 }: {
+  /** Leave out the games against bots (kept in the settings) */
+  hideBots?: boolean;
+  onHideBots?: (v: boolean) => void;
   usualElo?: number | null;
   games: SavedGameRecord[];
   onReview: (g: SavedGameRecord) => void;
@@ -224,6 +262,8 @@ export function GamesScreen({
 }) {
   const [mode, setMode] = useState<GameMode | "all">("all");
   const [outcome, setOutcome] = useState<"all" | "win" | "loss" | "draw" | "playing">("all");
+  const [rated, setRated] = useState<"all" | "rated" | "casual">("all");
+  const [cadence, setCadence] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(24);
   // Level played in each game already analysed on this device
@@ -240,8 +280,10 @@ export function GamesScreen({
   const q = query.trim().toLowerCase();
   const shown = games.filter(
     (g) =>
-      (mode === "all" || g.mode === mode) &&
+      (mode === "all" ? !(hideBots && g.mode === "bot") : g.mode === mode) &&
       (outcome === "all" || (outcome === "playing" ? g.inProgress : g.playerResult === outcome)) &&
+      (mode !== "chesscom" || rated === "all" || g.rated === (rated === "rated")) &&
+      (mode !== "chesscom" || cadence === "all" || g.resultLabel === cadence) &&
       (!q || `${g.whiteName} ${g.blackName} ${g.openingName ?? ""}`.toLowerCase().includes(q)),
   );
   // Summary of what is shown: results and the player's average accuracy
@@ -312,6 +354,11 @@ export function GamesScreen({
             {m === "all" ? "Toutes" : MODE_LABEL[m]}
           </button>
         ))}
+        {onHideBots && mode === "all" && (
+          <button type="button" aria-pressed={hideBots} onClick={() => onHideBots(!hideBots)} className={chip(hideBots)}>
+            Sans les bots
+          </button>
+        )}
         <span className="w-px bg-zinc-800 mx-1" />
         {(
           [
@@ -327,6 +374,27 @@ export function GamesScreen({
           </button>
         ))}
       </div>
+      {mode === "chesscom" && (
+        <div className="flex flex-wrap gap-2 -mt-3" aria-label="Filtres Chess.com">
+          {(
+            [
+              ["all", "Classées et amicales"],
+              ["rated", "Classées"],
+              ["casual", "Amicales"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setRated(id)} className={chip(rated === id)}>
+              {label}
+            </button>
+          ))}
+          <span className="w-px bg-zinc-800 mx-1" />
+          {[["all", "Toutes cadences"] as const, ...CADENCES].map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setCadence(id)} className={chip(cadence === id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {shown.length === 0 ? (
         <Card>

@@ -15,6 +15,19 @@ import { isDesktop } from "../bridge/native";
 import { BOARD_THEMES } from "./Board2D";
 import { Btn, Card, Field, INPUT, Toggle } from "./ui";
 import { TutorialGuides } from "./tutorial/TutorialGuides";
+import { CSS_SET_PREVIEWS } from "./piecePreviews";
+
+/** A white knight and a black king of a piece set, on two squares, for the picker */
+function SetPreview({ id }: { id: AppSettings["pieceSet"] }) {
+  const src = (code: "wN" | "bK") =>
+    id === "net" || id === "classic" ? CSS_SET_PREVIEWS[id][code] : `${import.meta.env.BASE_URL}pieces/${id}/${code}.svg`;
+  return (
+    <span className="flex shrink-0 rounded-md overflow-hidden" aria-hidden="true">
+      <img src={src("wN")} alt="" className="w-8 h-8 p-0.5 bg-[#769656]" />
+      <img src={src("bK")} alt="" className="w-8 h-8 p-0.5 bg-[#eeeed2]" />
+    </span>
+  );
+}
 
 const TABS = ["Échiquier", "Partie", "Son", "Coach IA", "Données", "Tuto"] as const;
 
@@ -106,11 +119,18 @@ export function SettingsScreen({
             </div>
             <div className="py-2 space-y-2">
               <span className="block text-sm text-zinc-100">Pièces</span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(
                   [
                     ["net", "Net", "gras, lisible partout"],
                     ["classic", "Classique", "traits fins"],
+                    ["merida", "Merida", "le style des livres d'échecs"],
+                    ["chessnut", "Chessnut", "moderne, contrasté"],
+                    ["celtic", "Celtique", "élégant, ombré"],
+                    ["fantasy", "Fantaisie", "détaillé, médiéval"],
+                    ["spatial", "Spatial", "lignes effilées"],
+                    ["papercut", "Papier", "doux, découpé"],
+                    ["mpchess", "Minimal", "silhouettes pleines"],
                   ] as const
                 ).map(([id, label, hint]) => (
                   <button
@@ -118,12 +138,15 @@ export function SettingsScreen({
                     type="button"
                     aria-pressed={settings.pieceSet === id}
                     onClick={() => update({ pieceSet: id })}
-                    className={`rounded-xl px-4 py-2 border text-left ${
+                    className={`rounded-xl px-3 py-2 border text-left flex items-center gap-2.5 ${
                       settings.pieceSet === id ? "border-amber-500 text-amber-300" : "border-zinc-800 text-zinc-300"
                     }`}
                   >
-                    <span className="block text-sm font-semibold">{label}</span>
-                    <span className="block text-xs text-zinc-500">{hint}</span>
+                    <SetPreview id={id} />
+                    <span>
+                      <span className="block text-sm font-semibold">{label}</span>
+                      <span className="block text-xs text-zinc-500">{hint}</span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -165,6 +188,16 @@ export function SettingsScreen({
             </Field>
             <Toggle label="Barre d'évaluation pendant la partie" hint="Elle se met à jour une fois que le bot a répondu" value={settings.showEvalInMatch} onChange={(v) => update({ showEvalInMatch: v })} />
             <Toggle label="Le bot commente ses coups" value={settings.showBotChat} onChange={(v) => update({ showBotChat: v })} />
+            <Toggle
+              label="Messages du bot en grand, au-dessus de l'échiquier (menaces, échecs, pièces en prise)"
+              value={settings.botChatTop !== false}
+              onChange={(v) => update({ botChatTop: v })}
+            />
+            <Toggle
+              label="Barre d'évaluation calme contre les bots (moins de grands sauts)"
+              value={settings.calmBar !== false}
+              onChange={(v) => update({ calmBar: v })}
+            />
             <Toggle label="Promotion automatique en dame" value={settings.autoQueen} onChange={(v) => update({ autoQueen: v })} />
             <Toggle label="Coups en avance" hint="Joue pendant le tour de l'adversaire : ton coup part dès qu'il a joué" value={settings.premoves} onChange={(v) => update({ premoves: v })} />
             <Toggle label="Confirmer avant d'abandonner" value={settings.confirmResign} onChange={(v) => update({ confirmResign: v })} />

@@ -47,6 +47,7 @@ import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
+import { registerChessComAvatars } from "./chesscom-avatars.js";
 import { resolveDefaultStockfishPath, StockfishPool, UnsupportedPositionError } from "./stockfish.js";
 import {
   fetchChessComProfileAndGames,
@@ -108,9 +109,23 @@ interface LiveRoom {
   journaledGameId?: string;
   /** When the last client left; the room is dropped after EMPTY_ROOM_TTL_MS */
   emptySince: number | null;
+  /** The room's chat: it stays across rematches, and goes with the room */
+  chat: Array<{ id: number; sessionId: string; name: string; text: string; at: number }>;
+  /** Last line per session, against flooding */
+  chatLastAt: Map<string, number>;
 }
 
 const rooms = new Map<string, LiveRoom>();
+/** A room profile keeps a picture only if it is the signed-in player's own */
+const ownProfile = (profile: PlayerProfile | undefined, token: unknown): PlayerProfile | null => {
+  if (!profile) return null;
+  if (!profile.photo) return profile;
+  const id = accounts.userIdOfToken(token);
+  const mine = id ? accounts.userOf(id)?.photo : null;
+  if (mine === profile.photo) return profile;
+  const { photo: _photo, ...rest } = profile;
+  return rest;
+};
 const ROOMS_FILE = path.join(REPO_ROOT, "apps/server/data/rooms.json");
 const MAX_ROOMS = 500;
 const EMPTY_ROOM_TTL_MS = 30 * 60_000;
@@ -247,6 +262,7 @@ function broadcastRoom(room: LiveRoom): void {
         serverNow: Date.now(),
       },
       rematchVotes: room.rematchVotes,
+      chat: room.chat.map((c) => ({ id: c.id, name: c.name, text: c.text, at: c.at, ...(c.sessionId === sessionId ? { mine: true } : {}) })),
       status: room.status,
       winner: room.winner,
       reason: room.reason,
@@ -325,7 +341,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.8";
+const SERVER_VERSION = "0.7.10";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -379,6 +395,7 @@ app.addHook("onSend", async (_request, reply, payload) => {
 
 const site = registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: path.join(DATA_DIR, "updates"), siteDir: SITE_DIR, webDir: path.join(REPO_ROOT, "apps/server/webapp"), changelog: path.join(REPO_ROOT, "CHANGELOG.md") });
 registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
+registerChessComAvatars(app, path.join(DATA_DIR, "chesscom-avatars"));
 const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambitlab.db"), page: site.page });
 registerSocialRoutes(app, {
   accounts,
@@ -408,6 +425,7 @@ registerAdminRoutes(app, {
   aiOk: checkOllamaStatus,
   blocks,
   messages,
+  photos: accounts.photos,
   releases: SITE_ENV === "test" ? null : new Releases(path.join(DATA_DIR, "control")),
   onBlocked: (block) => {
     for (const c of connections) {
@@ -722,8 +740,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
             black: creatorIsWhite ? null : evt.playerName,
           },
           profiles: {
-            white: creatorIsWhite ? (evt.profile ?? null) : null,
-            black: creatorIsWhite ? null : (evt.profile ?? null),
+            white: creatorIsWhite ? ownProfile(evt.profile, evt.authToken) : null,
+            black: creatorIsWhite ? null : ownProfile(evt.profile, evt.authToken),
           },
           initialSeconds: evt.initialSeconds,
           incrementSeconds: evt.incrementSeconds,
@@ -736,6 +754,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           winner: null,
           reason: null,
           emptySince: null,
+          chat: [],
+          chatLastAt: new Map(),
           creator: who,
         };
         rooms.set(code, room);
@@ -771,8 +791,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           room.blackSessionId = evt.sessionId;
           room.players.black = evt.playerName;
         }
-        if (room.whiteSessionId === evt.sessionId) room.profiles.white = evt.profile ?? null;
-        else if (room.blackSessionId === evt.sessionId) room.profiles.black = evt.profile ?? null;
+        if (room.whiteSessionId === evt.sessionId) room.profiles.white = ownProfile(evt.profile, evt.authToken);
+        else if (room.blackSessionId === evt.sessionId) room.profiles.black = ownProfile(evt.profile, evt.authToken);
 
         if (room.whiteSessionId && room.blackSessionId && room.status === "waiting") {
           room.status = "active";
@@ -845,6 +865,23 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           room.lastTickAt = null;
         }
 
+        broadcastRoom(room);
+        return;
+      }
+
+      if (evt.type === "chat") {
+        const room = rooms.get(roomKey(evt.roomCode));
+        if (!room) return;
+        const color = evt.sessionId === room.whiteSessionId ? "white" : evt.sessionId === room.blackSessionId ? "black" : null;
+        if (!color) return; // spectators read, players write
+        const now = Date.now();
+        if (now - (room.chatLastAt.get(evt.sessionId) ?? 0) < 700) return;
+        room.chatLastAt.set(evt.sessionId, now);
+        // No control characters, no line breaks: one plain line
+        const text = evt.text.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+        if (!text) return;
+        room.chat.push({ id: (room.chat.at(-1)?.id ?? 0) + 1, sessionId: evt.sessionId, name: room.players[color] ?? (color === "white" ? "Blancs" : "Noirs"), text, at: now });
+        if (room.chat.length > 100) room.chat.splice(0, room.chat.length - 100);
         broadcastRoom(room);
         return;
       }

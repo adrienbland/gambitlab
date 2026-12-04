@@ -2,6 +2,47 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.10] - 2026-12-04
+
+### Nouveau
+- Mes parties, onglet Chess.com : trie tes parties classées et tes parties amicales (contre tes amis par exemple), et par cadence (bullet, blitz, rapide, correspondance). Les parties amicales portent une étiquette « Amicale ».
+
+### Corrigé
+- La croix de « Reprendre ta partie » sur l'accueil abandonne maintenant la partie : elle compte comme perdue au lieu de rester « En cours » dans Mes parties. Les parties déjà fermées ainsi sont terminées de la même façon.
+
+## [0.7.9] - 2026-12-04
+
+### Nouveau
+- Coups théoriques (icône livre) : les coups connus de l'ouverture ne sont plus jugés, et le livre connaît environ 3 900 lignes (noms d'ouvertures plus précis, en français pour les plus courantes).
+- Partie en ligne : revois les coups pendant la partie (boutons, flèches du clavier, clic sur un coup), avec un bandeau pour revenir à la position actuelle. Pareil contre le bot.
+- Discussion pendant les parties en ligne, gardée d'une revanche à l'autre.
+- Invitations : elles s'affichent dans la conversation (historique, encore valable ou non), et tu peux répondre « Jouer » ou refuser directement depuis ta liste d'amis.
+- Les flèches des coups de cavalier sont tracées en L.
+- « Sans les bots » dans Mes parties et l'onglet Analyser.
+- Un aperçu des pièces à côté de chaque jeu, dans les paramètres.
+- Une croix pour ne plus voir la proposition de reprendre une partie (elle reste dans Mes parties).
+- Photo de profil : mets ta propre photo (si tu as un compte). Elle est recadrée, allégée et débarrassée de ses informations cachées (lieu, appareil).
+- 7 nouveaux jeux de pièces : Merida, Chessnut, Celtique, Fantaisie, Spatial, Papier et Minimal.
+- La visite guidée te fait jouer une petite partie d'essai contre le bot (sans compte, rien n'est enregistré) : ton premier coup, la réponse du bot, un indice.
+- Les vraies photos Chess.com de tes adversaires dans Mes parties et le résumé.
+- Défier un ami : tu choisis maintenant la cadence, ta couleur et la position (ou un de tes modes) avant d'envoyer le défi.
+- Salle d'attente : invite tes amis directement depuis la salle que tu viens de créer.
+- Profil de tes amis : clique sur leur avatar ou leur pseudo pour voir leur présentation, leur ouverture préférée et leurs statistiques.
+- Le bot parle vraiment de la partie : « Attention, je menace ta dame », « Fourchette ! », « Ton fou n'est pas défendu »... dans un bandeau au-dessus de l'échiquier (réglable dans Paramètres, Partie).
+
+### Corrigé
+- Analyse : « Meilleur coup » seulement pour le coup de Stockfish (ou aussi bon) ; une fois la partie décidée, les coups ne sont plus tous « meilleurs ».
+- Niveau joué beaucoup plus réaliste : seuls les coups joués avant que la partie soit décidée comptent, et l'échelle suit mieux les joueurs amateurs.
+- Coups en avance : les cases proposées s'arrêtent à la première pièce rencontrée au lieu de traverser tout l'échiquier.
+- Partie en ligne : le panneau de la salle se réduit une fois la partie lancée, avec des réglages rapides.
+- Une salle introuvable (invitation expirée) affiche un message clair au lieu d'une page bloquée.
+- Visite guidée : la bulle apparaît directement au bon endroit, le message du bot reste affiché jusqu'à « Suivant », le bouton d'indice est bien encadré, plus d'étape « joue un coup » en double.
+- Barre d'évaluation contre les bots plus calme : calcul plus poussé, échelle plus douce, et les grands sauts sont vérifiés avant d'être affichés (réglable).
+- Les évaluations provisoires de Stockfish (pendant qu'il affine sa recherche) ne sont plus prises pour de vraies évaluations.
+- Linux : le son marche dans l'AppImage.
+- Plus d'avertissement de sécurité dans la console de la version web.
+- Ombre des pièces « Classique » plus nette.
+
 ## [0.7.8] - 2026-12-03
 
 ### Nouveau

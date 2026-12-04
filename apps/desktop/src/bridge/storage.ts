@@ -26,9 +26,13 @@ export interface SavedGameRecord {
   playerResult?: PlayerResult;
   playerColor?: "white" | "black";
   inProgress?: boolean;
+  /** Chess.com: rated game (false: friendly). Unknown for games imported before 0.7.10 */
+  rated?: boolean;
+  /** The player closed the "Reprendre ta partie" card; it comes back if the game is played again */
+  resumeHidden?: boolean;
   bot?: { elo: number; playstyle: BotPlaystyle };
   /** Online opponent's profile picture (icon and colour), since 0.7.7 */
-  opponentAvatar?: { avatar: string; color: string };
+  opponentAvatar?: { avatar: string; color: string; photo?: string | null };
   /** Time left after the last move, to resume a game with its clocks */
   clocks?: { minutes: number; increment: number; whiteMs: number; blackMs: number };
   accuracy?: { white: number; black: number };
@@ -49,7 +53,7 @@ export interface AppSettings {
   chesscom: (Omit<ChessComProfileResponse, "recentGames"> & { syncedAt: number }) | null;
   // Board
   boardTheme: BoardTheme;
-  pieceSet: "net" | "classic";
+  pieceSet: "net" | "classic" | "merida" | "chessnut" | "celtic" | "fantasy" | "spatial" | "papercut" | "mpchess";
   coordinates: boolean;
   showDests: boolean;
   highlightLastMove: boolean;
@@ -76,6 +80,12 @@ export interface AppSettings {
   premoves: boolean;
   confirmResign: boolean;
   showBotChat: boolean;
+  /** The bot's lines in a band above the board (instead of a small bubble by its name) */
+  botChatTop?: boolean;
+  /** Bot games: a gentler evaluation bar that does not swing on every exchange */
+  calmBar?: boolean;
+  /** Mes parties and the Analyser list: leave out the games against bots */
+  hideBotGames?: boolean;
   /** "Mes modes": synced with the other settings */
   customModes: CustomMode[];
   // Analysis
@@ -129,6 +139,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   premoves: true,
   confirmResign: true,
   showBotChat: true,
+  botChatTop: true,
+  calmBar: true,
   customModes: [],
   showEngineArrows: true,
   coachArrows: true,
@@ -305,10 +317,12 @@ export function computeStats(games: SavedGameRecord[], withChessCom = false): Pl
   return { games: done.length, wins: count("win"), draws: count("draw"), losses: count("loss") };
 }
 
-export function toPublicProfile(s: AppSettings, games: SavedGameRecord[]): PlayerProfile {
+export function toPublicProfile(s: AppSettings, games: SavedGameRecord[], photo?: string | null): PlayerProfile {
   return {
     avatar: s.avatar,
     color: s.avatarColor,
+    // The picture only when chosen as avatar (the server checks it is the player's own)
+    ...(s.avatar === "photo" && photo ? { photo } : {}),
     bio: s.bio,
     favoriteOpening: s.favoriteOpening,
     stats: computeStats(games),

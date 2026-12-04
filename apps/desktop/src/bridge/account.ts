@@ -6,6 +6,8 @@ import { loadJson, saveJson } from "./storage";
 export interface Account {
   id: string;
   name: string;
+  /** Own picture, served by the server ("/api/photos/..."), or null */
+  photo?: string | null;
   createdAt: number;
   identities: { provider: string; login: string }[];
 }
@@ -135,6 +137,36 @@ export async function deleteAccount(serverUrl: string): Promise<void> {
 }
 
 export const exportAccount = (serverUrl: string) => withToken<unknown>(serverUrl, "/api/me/export");
+
+/**
+ * Sends a profile picture: cropped to a centred square and redrawn at 256 x 256 here, which also
+ * drops its metadata (place, camera). The server checks it and strips metadata again anyway.
+ */
+export async function uploadPhoto(serverUrl: string, file: File): Promise<Account> {
+  if (!file.type.startsWith("image/")) throw new Error("Choisis une image (photo, capture...).");
+  if (file.size > 20 * 1024 * 1024) throw new Error("Image trop lourde (20 Mo au plus).");
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("Image illisible.");
+  });
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256);
+  bitmap.close();
+  const blobOf = (type: string, q: number) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, q));
+  // WebP when the browser can write it (Safari cannot), JPEG otherwise
+  let blob = await blobOf("image/webp", 0.85);
+  if (!blob || blob.type !== "image/webp") blob = await blobOf("image/jpeg", 0.85);
+  if (!blob) throw new Error("Image impossible à préparer.");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return withToken<Account>(serverUrl, "/api/me/photo", { method: "PUT", body: JSON.stringify({ image: btoa(bin) }) });
+}
+
+export const removePhoto = (serverUrl: string) => withToken<Account>(serverUrl, "/api/me/photo", { method: "DELETE" });
 
 /** Removes a provider from the account (the server keeps at least one). */
 export async function unlinkProvider(serverUrl: string, provider: string): Promise<Account> {

@@ -1,4 +1,5 @@
 import type { BotPlaystyle } from "@gambitlab/protocol";
+import { LICHESS_OPENINGS } from "./openings-lichess.js";
 
 export interface OpeningEntry {
   eco: string;
@@ -58,6 +59,160 @@ export const ECO_OPENINGS: OpeningEntry[] = [
   { eco: "A04", name: "Ouverture Réti", moves: ["Nf3"] },
 ];
 
+// ------------------------------------------------------------------ Lichess opening data
+
+/** French names of the common families (the rest of the name is translated word by word) */
+const FAMILY_FR: Record<string, string> = {
+  "Sicilian Defense": "Défense sicilienne",
+  "French Defense": "Défense française",
+  "Caro-Kann Defense": "Défense Caro-Kann",
+  "Ruy Lopez": "Partie espagnole",
+  "Italian Game": "Partie italienne",
+  "Scotch Game": "Partie écossaise",
+  "Queen's Gambit Declined": "Gambit dame refusé",
+  "Queen's Gambit Accepted": "Gambit dame accepté",
+  "Queen's Gambit": "Gambit dame",
+  "King's Gambit Accepted": "Gambit du roi accepté",
+  "King's Gambit Declined": "Gambit du roi refusé",
+  "King's Gambit": "Gambit du roi",
+  "Slav Defense": "Défense slave",
+  "Semi-Slav Defense": "Défense semi-slave",
+  "King's Indian Defense": "Défense est-indienne",
+  "Nimzo-Indian Defense": "Défense nimzo-indienne",
+  "Queen's Indian Defense": "Défense ouest-indienne",
+  "Bogo-Indian Defense": "Défense bogo-indienne",
+  "Old Indian Defense": "Ancienne défense indienne",
+  "Indian Defense": "Défense indienne",
+  "Grünfeld Defense": "Défense Grünfeld",
+  "English Opening": "Ouverture anglaise",
+  "Pirc Defense": "Défense Pirc",
+  "Modern Defense": "Défense moderne",
+  "Scandinavian Defense": "Défense scandinave",
+  "Alekhine Defense": "Défense Alekhine",
+  "Petrov's Defense": "Défense Petrov",
+  "Russian Game": "Défense russe (Petrov)",
+  "Philidor Defense": "Défense Philidor",
+  "Vienna Game": "Partie viennoise",
+  "Four Knights Game": "Partie des quatre cavaliers",
+  "Three Knights Opening": "Partie des trois cavaliers",
+  "Two Knights Defense": "Défense des deux cavaliers",
+  "Dutch Defense": "Défense hollandaise",
+  "Benoni Defense": "Défense Benoni",
+  "Benko Gambit": "Gambit Benko",
+  "London System": "Système de Londres",
+  "Catalan Opening": "Ouverture catalane",
+  "Réti Opening": "Ouverture Réti",
+  "Bishop's Opening": "Partie du fou",
+  "Center Game": "Partie du centre",
+  "Danish Gambit": "Gambit danois",
+  "Evans Gambit": "Gambit Evans",
+  "Owen Defense": "Défense Owen",
+  "Nimzowitsch Defense": "Défense Nimzowitsch",
+  "Bird Opening": "Ouverture Bird",
+  "Polish Opening": "Ouverture polonaise",
+  "Grob Opening": "Ouverture Grob",
+  "King's Pawn Game": "Partie du pion roi",
+  "Queen's Pawn Game": "Partie du pion dame",
+  "Englund Gambit": "Gambit Englund",
+  "Trompowsky Attack": "Attaque Trompowsky",
+  "Elephant Gambit": "Gambit de l'éléphant",
+  "Latvian Gambit": "Gambit letton",
+  "Ponziani Opening": "Ouverture Ponziani",
+  "King's Indian Attack": "Attaque est-indienne",
+  "Budapest Defense": "Gambit de Budapest",
+  "Tarrasch Defense": "Défense Tarrasch",
+  "Chigorin Defense": "Défense Tchigorine",
+  "Albin Countergambit": "Contre-gambit Albin",
+  "Colle System": "Système Colle",
+  "Torre Attack": "Attaque Torre",
+  "Stonewall Attack": "Attaque Stonewall",
+  "Blackmar-Diemer Gambit": "Gambit Blackmar-Diemer",
+  "Hippopotamus Defense": "Défense hippopotame",
+  "Rat Defense": "Défense du rat",
+  "St. George Defense": "Défense Saint-Georges",
+  "Zukertort Opening": "Ouverture Zukertort",
+  "Hungarian Opening": "Ouverture hongroise",
+  "Van't Kruijs Opening": "Ouverture Van't Kruijs",
+  "Amar Opening": "Ouverture Amar",
+  "Rapport-Jobava System": "Système Rapport-Jobava",
+  "Portuguese Opening": "Ouverture portugaise",
+  "Mieses Opening": "Ouverture Mieses",
+};
+const WORDS_FR: Array<[RegExp, string]> = [
+  [/\bMain Line\b/g, "ligne principale"],
+  [/\bAccepted\b/g, "accepté"],
+  [/\bDeclined\b/g, "refusé"],
+  [/\bExchange\b/g, "d'échange"],
+  [/\bAdvance\b/g, "d'avance"],
+  [/\bClassical\b/g, "classique"],
+  [/\bModern\b/g, "moderne"],
+  [/\bClosed\b/g, "fermée"],
+  [/\bOpen\b/g, "ouverte"],
+  [/\bDefense\b/g, "défense"],
+  [/\bOpening\b/g, "ouverture"],
+  [/\bCountergambit\b/g, "contre-gambit"],
+  [/\bSystem\b/g, "système"],
+  [/\bDeferred\b/g, "différée"],
+  [/\bwith\b/g, "avec"],
+  [/\bEnglish\b/g, "anglaise"],
+  [/\bChigorin\b/g, "Tchigorine"],
+];
+
+/** "Sicilian Defense: Najdorf Variation" → "Défense sicilienne : variante Najdorf" */
+export function openingNameFr(name: string): string {
+  const [family = name, ...rest] = name.split(": ");
+  const head =
+    FAMILY_FR[family] ??
+    family
+      .replace(/^(.*) Opening$/, "Ouverture $1")
+      .replace(/^(.*) Defense$/, "Défense $1")
+      .replace(/^(.*) Countergambit$/, "Contre-gambit $1")
+      .replace(/^(.*) Gambit$/, "Gambit $1")
+      .replace(/^(.*) Game$/, "Partie $1")
+      .replace(/^(.*) Attack$/, "Attaque $1")
+      .replace(/^(.*) System$/, "Système $1");
+  const tail = rest
+    .join(", ")
+    .split(", ")
+    .map((part) => {
+      let t = part
+        .replace(/^(.*) Variation$/, "variante $1")
+        .replace(/^(.*) Defense$/, "défense $1")
+        .replace(/^(.*) Attack$/, "attaque $1")
+        .replace(/^(.*) Gambit$/, "gambit $1")
+        .replace(/^(.*) Line$/, "ligne $1");
+      for (const [re, fr] of WORDS_FR) t = t.replace(re, fr);
+      return t;
+    })
+    .filter(Boolean)
+    .join(", ");
+  return tail ? `${head} : ${tail}` : head;
+}
+
+let lichessIndex: { byMoves: Map<string, { eco: string; name: string }>; prefixes: Set<string> } | null = null;
+/** Built on first use: the lines by their moves, and every move sequence that is still theory */
+const lichess = () => {
+  if (lichessIndex) return lichessIndex;
+  const byMoves = new Map<string, { eco: string; name: string }>();
+  const prefixes = new Set<string>();
+  for (const [eco, name, moves] of LICHESS_OPENINGS) {
+    if (!byMoves.has(moves)) byMoves.set(moves, { eco, name });
+    const list = moves.split(" ");
+    for (let k = 1; k <= list.length; k++) prefixes.add(list.slice(0, k).join(" "));
+  }
+  for (const e of ECO_OPENINGS) for (let k = 1; k <= e.moves.length; k++) prefixes.add(e.moves.slice(0, k).join(" "));
+  lichessIndex = { byMoves, prefixes };
+  return lichessIndex;
+};
+
+/** How many of the first moves follow a known opening line (theory), move by move. */
+export function bookLength(movesSan: string[]): number {
+  const { prefixes } = lichess();
+  let n = 0;
+  while (n < movesSan.length && prefixes.has(movesSan.slice(0, n + 1).join(" "))) n++;
+  return n;
+}
+
 export function detectOpening(movesSan: string[]): { eco: string; name: string } | null {
   if (movesSan.length === 0) return null;
   let best: OpeningEntry | null = null;
@@ -73,6 +228,12 @@ export function detectOpening(movesSan: string[]): { eco: string; name: string }
     if (match && (!best || entry.moves.length > best.moves.length)) {
       best = entry;
     }
+  }
+  // The Lichess data set knows far more lines: its name wins when it goes deeper
+  const { byMoves } = lichess();
+  for (let k = Math.min(movesSan.length, 40); k > (best?.moves.length ?? 0); k--) {
+    const hit = byMoves.get(movesSan.slice(0, k).join(" "));
+    if (hit) return { eco: hit.eco, name: openingNameFr(hit.name) };
   }
   return best ? { eco: best.eco, name: best.name } : null;
 }

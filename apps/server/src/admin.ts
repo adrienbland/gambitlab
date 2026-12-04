@@ -48,6 +48,8 @@ export interface AdminDeps {
   messages: Messages;
   /** Absent on the test server */
   releases: Releases | null;
+  /** Players' profile pictures, to remove one that breaks the rules */
+  photos: { list: () => { id: string; name: string; photo: string }[]; remove: (id: string) => void };
   /** Cuts the open connections of a player who was just blocked */
   onBlocked: (block: Block) => void;
 }
@@ -227,6 +229,14 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
   );
 
   app.get("/admin/api/messages", { preHandler: requireAdmin }, async () => deps.messages.all().reverse());
+  app.get("/admin/api/photos", { preHandler: requireAdmin }, async () => deps.photos.list());
+  app.post<{ Body: { id?: unknown } }>("/admin/api/photos/remove", { preHandler: requireAdmin, bodyLimit: 2048 }, async (request) => {
+    if (typeof request.body?.id === "string") {
+      deps.photos.remove(request.body.id);
+      monitor.record({ kind: "admin_photo_removed", detail: request.body.id });
+    }
+    return { ok: true };
+  });
   app.post<{ Body: { id?: unknown } }>(
     "/admin/api/messages/remove",
     { preHandler: requireAdmin, bodyLimit: 2048 },

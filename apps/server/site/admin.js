@@ -1,6 +1,6 @@
 // Every value below can come from a stranger: text is only ever set with textContent.
 const $ = (id) => document.getElementById(id);
-const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", release: "Version", blocked: "Blocage", unblocked: "Déblocage", admin_login: "Connexion admin", admin_login_failed: "Échec admin", engine_failure: "Moteur bloqué", message_report: "Message signalé" };
+const KIND = { http: "Requête", room_create: "Salle créée", room_join: "Salle rejointe", game_start: "Début de partie", game_end: "Fin de partie", rejected: "Refusé", disconnect: "Déconnexion", release: "Version", blocked: "Blocage", unblocked: "Déblocage", admin_login: "Connexion admin", admin_login_failed: "Échec admin", engine_failure: "Moteur bloqué", message_report: "Message signalé", admin_photo_removed: "Photo supprimée" };
 const STATUS = { waiting: "En attente", active: "En cours", finished: "Terminée" };
 const when = (t) => new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" });
 const hour = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -167,7 +167,7 @@ async function askRelease(action, version, text) {
 async function refresh() {
   await refreshReleases();
   const query = new URLSearchParams({ kind: $("kind").value, client, problems: $("problems").checked ? "1" : "" });
-  const [o, players, events, blocks, messages] = await Promise.all([api("overview"), api("players"), api(`events?${query}`), api("blocks"), api("messages")]);
+  const [o, players, events, blocks, messages, photos] = await Promise.all([api("overview"), api("players"), api(`events?${query}`), api("blocks"), api("messages"), api("photos")]);
   const blocked = new Set(blocks.map((b) => b.client));
   $("login").hidden = true;
   $("app").hidden = false;
@@ -235,6 +235,23 @@ async function refresh() {
     ),
     6,
     "Personne n'est bloqué.",
+  );
+  fill(
+    "photos",
+    photos.map((p) => {
+      const tr = action(row(["", p.name]), "Supprimer", async () => {
+        if (window.confirm(`Supprimer la photo de ${p.name} ? Son avatar redevient une icône.`)) await post("photos/remove", { id: p.id });
+      });
+      const img = el("img");
+      img.src = p.photo;
+      img.alt = p.name;
+      img.width = img.height = 40;
+      img.style.borderRadius = "8px";
+      tr.firstChild.append(img);
+      return tr;
+    }),
+    3,
+    "Aucune photo.",
   );
   fill(
     "messages",
