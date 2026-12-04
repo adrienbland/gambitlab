@@ -45,6 +45,7 @@ import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
+import { registerPuzzleRoutes } from "./puzzles.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
 import { registerChessComAvatars } from "./chesscom-avatars.js";
@@ -397,6 +398,7 @@ const site = registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: pa
 registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
 registerChessComAvatars(app, path.join(DATA_DIR, "chesscom-avatars"));
 const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambitlab.db"), page: site.page });
+registerPuzzleRoutes(app, { accounts, contentFile: path.join(REPO_ROOT, "apps/server/content/puzzles-v1.tsv.gz") });
 registerSocialRoutes(app, {
   accounts,
   roomInfo: (code) => {

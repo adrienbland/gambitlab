@@ -27,7 +27,7 @@ Les fichiers bruts lourds ne vont **jamais** dans le dépôt : ils sont rangés 
 
 Format du CSV : `PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags,DailyDate` (`DailyDate` : rempli pour les problèmes qui ont été « problème du jour » sur Lichess). Lecture : `zstd -dc lichess_db_puzzle.csv.zst | head`.
 La FEN est la position **avant** le coup de l'adversaire ; le premier coup de `Moves` est joué par l'adversaire, le joueur cherche la suite.
-Intégration prévue : sélection de 50 000 à 100 000 problèmes (populaires, bien notés, répartis par thème et par Elo) chargée dans la base du serveur.
+**Intégrée (2026-12-04)** : `scripts/select-puzzles.py` en tire **70 000 problèmes** (2 800 par tranche de 100 points, de 400 à 2 900 ; populaires, joués souvent, niveau établi, critères assouplis aux deux extrémités) dans `apps/server/content/puzzles-v1.tsv.gz` (3,5 Mo, dans le dépôt), chargés par le serveur dans sa base au démarrage.
 
 ## À utiliser sans téléchargement
 

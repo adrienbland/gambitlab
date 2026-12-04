@@ -638,3 +638,77 @@ export function isOlderVersion(version: string, than: string): boolean {
 }
 
 export const UPDATE_REQUIRED_TEXT = "Mise à jour obligatoire : installe la dernière version de GambitLab pour continuer.";
+
+// ----------------------------------------------------------------------------- Puzzles
+
+/**
+ * A puzzle from the Lichess database (CC0). `fen` is the position BEFORE the opponent's move:
+ * moves[0] is played by the opponent, then the player must find moves[1], the opponent answers
+ * moves[2], and so on.
+ */
+export interface PuzzleData {
+  id: string;
+  fen: string;
+  moves: string[];
+  rating: number;
+  themes: string[];
+  opening?: string;
+}
+
+export type PuzzleMode = "daily" | "rated" | "theme" | "storm" | "survival";
+
+/** The player's puzzle figures (shown in Entraînement and on the profile) */
+export interface PuzzleStats {
+  rating: number;
+  /** Rated puzzles played (the rating settles after about 20) */
+  games: number;
+  solved: number;
+  failed: number;
+  /** Days in a row with the 5 daily puzzles done, and the best run */
+  dailyStreak: number;
+  dailyBest: number;
+  /** Paris date (YYYY-MM-DD) of the last completed daily set */
+  lastDaily: string | null;
+  stormBest: number;
+  survivalBest: number;
+}
+
+export interface DailyPuzzles {
+  /** Paris date, YYYY-MM-DD */
+  date: string;
+  puzzles: PuzzleData[];
+  /** Per puzzle: true solved, false failed, null not played yet */
+  done: Array<boolean | null>;
+}
+
+export interface PuzzleResultRequest {
+  mode: PuzzleMode;
+  success: boolean;
+  /** A hint was used (rated puzzles: counts as failed) */
+  hint?: boolean;
+  /** Index in today's set, for daily puzzles */
+  dailyIndex?: number;
+}
+
+export interface PuzzleResultResponse {
+  stats: PuzzleStats;
+  /** Rated modes: the rating change */
+  ratingChange?: number;
+}
+
+export interface PuzzleTheme {
+  id: string;
+  label: string;
+  count: number;
+}
+
+/** Friends' daily puzzles today, for the small ranking */
+export interface DailyBoardEntry {
+  name: string;
+  avatar: string;
+  color: string;
+  solved: number;
+  done: number;
+  streak: number;
+  me?: boolean;
+}

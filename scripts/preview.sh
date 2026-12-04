@@ -19,8 +19,8 @@ pnpm --filter @gambitlab/server build >/dev/null
 
 # Same layout as the repository, so the server finds its files; data/ stays between rebuilds
 mkdir -p "$DIR/apps/server/data" "$DIR/apps/desktop/src-tauri"
-rm -rf "$DIR/apps/server/dist" "$DIR/apps/server/site"
-cp -r apps/server/dist apps/server/site apps/server/package.json "$DIR/apps/server/"
+rm -rf "$DIR/apps/server/dist" "$DIR/apps/server/site" "$DIR/apps/server/content"
+cp -r apps/server/dist apps/server/site apps/server/content apps/server/package.json "$DIR/apps/server/"
 cp CHANGELOG.md package.json "$DIR/"
 for link in node_modules packages apps/server/node_modules apps/desktop/src-tauri/binaries; do
   ln -sfn "$ROOT/$link" "$DIR/$link"
