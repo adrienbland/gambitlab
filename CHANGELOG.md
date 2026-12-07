@@ -2,7 +2,7 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [Non publié]
+## [0.7.15] - 2026-12-08
 
 ### Nouveau
 - Le logo GambitLab remplace le cavalier des avatars par défaut.
