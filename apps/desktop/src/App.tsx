@@ -1843,25 +1843,39 @@ export function App() {
         reply(errors.length ? "Je préfère ne pas affirmer quelque chose de faux sur cette position : regarde la suite prévue par Stockfish, ou repose ta question autrement." : res.explanation);
         return;
       }
-      // On a reviewed move, talk about the decision (position before it); otherwise about the board
-      const top = matched ? undefined : (await analysisHere())?.lines[0];
-      const before = path[path.length - 2]?.fen ?? tree.root.fen;
-      const bestMoveText = matched?.bestText ?? (top ? describeMove(fen, top.bestUci) : undefined);
-      const coachFen = matched?.fenBefore ?? fen;
+      // Who played the last move: the coach must not blame the player for the opponent's move
       const player = screen === "bot_match" && match ? match.humanColor : orientation;
-      const evalText = matched
-        ? evalInWords(matched.evalCpWhite, matched.mateWhite)
+      const before = path[path.length - 2]?.fen ?? tree.root.fen;
+      const lastMover: Side | null = node.uci ? (before.split(" ")[1] === "w" ? "white" : "black") : null;
+      // A reviewed move is discussed as a decision only when it is the player's own; otherwise the
+      // coach talks about the position on the board now
+      const m = matched && lastMover === player ? matched : null;
+      // On a reviewed move, talk about the decision (position before it); otherwise about the board
+      const top = m ? undefined : (await analysisHere())?.lines[0];
+      const bestMoveText = m?.bestText ?? (top ? describeMove(fen, top.bestUci) : undefined);
+      const coachFen = m?.fenBefore ?? fen;
+      const evalText = m
+        ? evalInWords(m.evalCpWhite, m.mateWhite)
         : top
           ? evalInWords(top.evalCpWhite, top.mateWhite)
           : null;
       // In words: small models misread raw numbers
+      const colorFr = (c: Side) => (c === "white" ? "les blancs" : "les noirs");
       const facts = [
+        ...(lastMover && node.uci
+          ? [
+              lastMover === player
+                ? `Le dernier coup (${describeMove(before, node.uci)}) a été joué par le joueur (${colorFr(player)}).`
+                : `Le dernier coup (${describeMove(before, node.uci)}) a été joué par l'adversaire (${colorFr(lastMover)}), pas par le joueur.`,
+            ]
+          : []),
+        ...(m ? [] : [`La question porte sur la position actuelle : c'est aux ${colorFr(fen.split(" ")[1] === "w" ? "white" : "black").slice(4)} de jouer.`]),
         ...(evalText ? [`Évaluation de Stockfish : ${evalText}.`] : []),
         ...positionFacts(coachFen, player),
       ];
       // Every move the coach is told about, with the position it is played in
       const known: Array<{ fenBefore: string; uci: string }> = [];
-      if (matched) known.push({ fenBefore: coachFen, uci: matched.uci }, { fenBefore: coachFen, uci: matched.bestUci });
+      if (m) known.push({ fenBefore: coachFen, uci: m.uci }, { fenBefore: coachFen, uci: m.bestUci });
       else if (node.uci) known.push({ fenBefore: before, uci: node.uci });
       const line = new GameTree(coachFen);
       const planText: string[] = [];
@@ -1878,10 +1892,10 @@ export function App() {
           facts,
           planText,
           openingName: opening?.name,
-          lastMoveText: matched?.playedText ?? (node.uci ? describeMove(before, node.uci) : undefined),
-          bestMoveSan: matched?.bestSan ?? top?.bestSan,
+          lastMoveText: m?.playedText ?? (node.uci ? describeMove(before, node.uci) : undefined),
+          bestMoveSan: m?.bestSan ?? top?.bestSan,
           bestMoveText,
-          classification: matched?.classification,
+          classification: m?.classification,
           playerColor: player,
           history: history.map((h) => ({ ...h, text: h.text.slice(0, 1500) })),
           question: q.slice(0, 1000),
@@ -1915,10 +1929,10 @@ export function App() {
           dest: uci.slice(2, 4),
           brush,
         });
-        const best = matched?.bestUci ?? top?.bestUci;
+        const best = m?.bestUci ?? top?.bestUci;
         const answerUci = top?.pvUci[1];
         const arrows = [
-          ...(matched && matched.uci !== matched.bestUci ? [move(matched.uci, "red")] : []),
+          ...(m && m.uci !== m.bestUci ? [move(m.uci, "red")] : []),
           ...(best ? [move(best, "green")] : []),
           ...(answerUci && planText.length > 1 ? [move(answerUci, "blue")] : []),
         ];
@@ -1926,7 +1940,7 @@ export function App() {
         const cited = [...new Set(answer.match(/\b[a-h][1-8]\b/g) ?? [])].filter((sq) => !used.has(sq)).slice(0, 4);
         setCoachShapes({ fen: coachFen, shapes: [...arrows, ...cited.map((orig) => ({ orig, brush: "yellow" as const }))] });
         // A reviewed move is discussed on the position before it
-        if (matched) setPreviewing(true);
+        if (m) setPreviewing(true);
       }
       // Small LLMs can misquote squares: the exact engine move always closes the answer
       reply(bestMoveText ? `${answer}\n\nStockfish conseille : ${bestMoveText}.` : answer);
@@ -3589,7 +3603,7 @@ export function App() {
               onSend={(text) => sendWs({ type: "chat", roomCode: room.roomCode, text })}
             />
           )}
-          <div className="flex flex-col gap-2 items-center shrink-0 max-w-full">
+          <div className="flex flex-col gap-2 items-center shrink-0 max-w-full lg:sticky lg:top-3 lg:self-start">
             <div className="board-col">{renderPlayer(opposite(orientation))}</div>
             {screen === "bot_match" && match && ((settings.showBotChat && settings.botChatTop !== false) || match.demo) && (
               // Always the same height: the board must not move when the bot speaks
@@ -3651,6 +3665,24 @@ export function App() {
               />
             </div>
             <div className="board-col">{renderPlayer(orientation)}</div>
+            {screen === "analysis" && !drill && (
+              <div className="board-col flex gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => update({ showEngineArrows: !settings.showEngineArrows })}
+                  className={`px-2.5 py-1 rounded-lg border ${settings.showEngineArrows ? "border-emerald-500/50 text-emerald-300" : "border-white/10 text-zinc-500"}`}
+                >
+                  Flèche du moteur : {settings.showEngineArrows ? "oui" : "non"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update({ moveArrows: !settings.moveArrows })}
+                  className={`px-2.5 py-1 rounded-lg border ${settings.moveArrows ? "border-emerald-500/50 text-emerald-300" : "border-white/10 text-zinc-500"}`}
+                >
+                  Flèche du coup joué : {settings.moveArrows ? "oui" : "non"}
+                </button>
+              </div>
+            )}
           </div>
 
           <aside className="w-full lg:w-[420px] space-y-3">

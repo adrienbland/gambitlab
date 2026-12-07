@@ -11,9 +11,14 @@ export function ChessKnight({ className }: { className?: string }) {
   );
 }
 
-/** Icon avatars (no emoji: they render differently on every OS). */
+/** The GambitLab logo (the blood drop with the bishop). */
+export function LogoMark({ className }: { className?: string }) {
+  return <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" draggable={false} className={className} />;
+}
+
+/** Icon avatars (no emoji: they render differently on every OS). "knight" is the default and now shows the logo. */
 export const AVATARS = {
-  knight: ChessKnight,
+  knight: LogoMark,
   crown: Crown,
   shield: Shield,
   swords: Swords,
@@ -52,14 +57,15 @@ export function Avatar({
     const src = photo.startsWith("/") ? `${serverUrlNow()}${photo}` : "";
     if (src) return <img src={src} alt="" loading="lazy" className={`${size} rounded-xl object-cover shrink-0 bg-zinc-800`} />;
   }
-  const Icon = AVATARS[avatar as keyof typeof AVATARS] ?? ChessKnight;
+  const Icon = AVATARS[avatar as keyof typeof AVATARS] ?? LogoMark;
+  const logo = Icon === LogoMark;
   return (
     <div
       className={`${size} rounded-xl flex items-center justify-center shrink-0 ${
-        AVATAR_COLORS[color] ?? AVATAR_COLORS.amber
+        logo ? "bg-zinc-800 border border-white/10" : AVATAR_COLORS[color] ?? AVATAR_COLORS.amber
       }`}
     >
-      <Icon className="w-1/2 h-1/2" />
+      <Icon className={logo ? "w-2/3 h-2/3" : "w-1/2 h-1/2"} />
     </div>
   );
 }

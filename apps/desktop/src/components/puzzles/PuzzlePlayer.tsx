@@ -31,6 +31,7 @@ export function PuzzlePlayer({
   look,
   hints = true,
   autoNext = false,
+  maxTries,
   onResult,
   onDone,
   actions,
@@ -43,6 +44,8 @@ export function PuzzlePlayer({
   hints?: boolean;
   /** Timed series: a miss ends the puzzle at once */
   autoNext?: boolean;
+  /** Daily set: after this many wrong moves the solution is shown */
+  maxTries?: number;
   onResult: (success: boolean, hintUsed: boolean) => void;
   onDone: (success: boolean) => void;
 }) {
@@ -55,6 +58,7 @@ export function PuzzlePlayer({
   const reported = useRef<boolean | null>(null);
   const hintUsed = useRef(false);
   const [line, setLine] = useState(() => nyxLine("start"));
+  const [misses, setMisses] = useState(0);
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
 
@@ -78,6 +82,7 @@ export function PuzzlePlayer({
     reported.current = null;
     hintUsed.current = false;
     setStep(1);
+    setMisses(0);
     setHintSquare(null);
     setPhase("intro");
     setLine(nyxLine("start"));
@@ -126,16 +131,22 @@ export function PuzzlePlayer({
     // Wrong: shown for a moment, then taken back
     report(false);
     setLine(nyxLine("wrong"));
+    const used = misses + 1;
+    setMisses(used);
+    const out = autoNext || (maxTries !== undefined && used >= maxTries);
+    const after = () => {
+      if (autoNext) finish(false);
+      else if (out) showSolution();
+      else setPhase("wrong");
+    };
     if (tree.current.playUci(uci)) {
       bump();
       later(() => {
         tree.current.goBack();
         bump();
-        if (autoNext) finish(false);
-        else setPhase("wrong");
+        after();
       }, 550);
-    } else if (autoNext) finish(false);
-    else setPhase("wrong");
+    } else after();
   };
 
   const showHint = () => {
@@ -169,8 +180,8 @@ export function PuzzlePlayer({
   const shapes: BoardArrowShape[] = hintSquare ? [{ orig: hintSquare, brush: "green" }] : [];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
-      <div className="mx-auto" style={{ "--board": "clamp(260px, min(600px, 100vw - 32px, 100dvh - 19rem), 600px)" } as CSSProperties}>
+    <div className="flex flex-col lg:flex-row gap-5 items-center lg:items-start justify-center">
+      <div className="shrink-0 max-w-full" style={{ "--board": "clamp(260px, min(100vw - 32px, 100dvh - 9rem, 100vw - 26rem), 860px)" } as CSSProperties}>
         <Board2D
           fen={node.fen}
           turnColor={status.turn}
@@ -189,7 +200,12 @@ export function PuzzlePlayer({
           onMove={onMove}
         />
       </div>
-      <div className="space-y-3">
+      <div className="space-y-3 w-full lg:w-80 shrink-0">
+        {maxTries !== undefined && (phase === "play" || phase === "wrong") && (
+          <p className="text-xs text-zinc-400">
+            Essais : <strong className="text-white tabular-nums">{Math.max(0, maxTries - misses)}</strong> sur {maxTries}
+          </p>
+        )}
         <p className="text-sm text-zinc-300">
           {phase === "intro" ? "L'adversaire joue..." : `Les ${playerColor === "white" ? "blancs" : "noirs"} jouent et gagnent.`}
         </p>

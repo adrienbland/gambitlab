@@ -53,10 +53,14 @@ export function playedLevel(plies: ReviewedPly[], me: Side): { low: number; high
     losses.push(Math.min(600, Math.max(0, clamp(raw) * sign - clamp(p.evalCpWhite) * sign)));
   });
   // Few moves before the game was decided: still shown, with a wider range
-  if (losses.length < 5) return null;
+  if (losses.length < 6) return null;
   const acpl = losses.reduce((a, b) => a + b, 0) / losses.length;
-  const mid = Math.round(eloOfLoss(acpl) / 50) * 50;
-  const spread = losses.length < 8 ? 250 : 150;
+  // Few measured moves (the game was decided early): pulled toward an average club level, so a
+  // handful of easy moves never reads as a master's game (a 800 bot was shown at 2450)
+  const n = losses.length;
+  const raw = eloOfLoss(acpl);
+  const mid = Math.round((1200 + ((raw - 1200) * n) / (n + 15)) / 50) * 50;
+  const spread = n < 10 ? 300 : n < 20 ? 200 : 150;
   return { low: Math.max(400, mid - spread), high: mid + spread, mid };
 }
 const elo = (n: number) => n.toLocaleString("fr-FR");

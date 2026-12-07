@@ -36,7 +36,7 @@ export function PuzzlesScreen({ serverUrl, look, onBack }: { serverUrl: string; 
   }, [serverUrl]);
 
   return (
-    <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-5">
+    <main className="max-w-[1500px] w-full mx-auto px-4 lg:px-6 py-5 lg:py-6 space-y-4">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white">
         <ArrowLeft className="w-4 h-4" /> Entraînement
       </button>
@@ -48,8 +48,14 @@ export function PuzzlesScreen({ serverUrl, look, onBack }: { serverUrl: string; 
               Classement <strong className="text-white tabular-nums">{stats.rating}</strong>
               {stats.games < 20 && <span className="text-zinc-500"> (provisoire)</span>}
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10 flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-amber-400" /> {stats.dailyStreak} jour{stats.dailyStreak > 1 ? "s" : ""} d'affilée
+            <span
+              title="Série : fais tes 5 problèmes du jour chaque jour pour garder ta flamme"
+              className={`px-3 py-1.5 rounded-xl border flex items-center gap-1.5 font-semibold ${
+                stats.dailyStreak > 0 ? "bg-orange-500/15 border-orange-400/40 text-orange-200" : "bg-zinc-900 border-white/10 text-zinc-400"
+              }`}
+            >
+              <Flame className={`w-5 h-5 ${stats.dailyStreak > 0 ? "text-orange-400 fill-orange-500/70 animate-pulse" : "text-zinc-600"}`} />
+              <span className="tabular-nums text-base">{stats.dailyStreak}</span> jour{stats.dailyStreak > 1 ? "s" : ""} d'affilée
             </span>
             <span className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10 text-zinc-300">{stats.solved} résolu{stats.solved > 1 ? "s" : ""}</span>
           </div>
@@ -137,6 +143,7 @@ function DailyTab({ serverUrl, look, onStats }: { serverUrl: string; look: Board
           <PuzzlePlayer
             puzzle={puzzle}
             look={look}
+            maxTries={3}
             onResult={(success, hint) => {
               if (daily.done[index] !== null) return;
               void sendPuzzleResult(serverUrl, puzzle.id, { mode: "daily", success, hint, dailyIndex: index }).then((r) => {
