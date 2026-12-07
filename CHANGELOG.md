@@ -2,6 +2,18 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [Non publié]
+
+### Nouveau
+- Le logo GambitLab remplace le cavalier des avatars par défaut.
+- Problèmes : plateau beaucoup plus grand, flamme de série mise en valeur, 3 essais par problème du jour.
+- Analyse : l'échiquier reste visible quand on fait défiler le panneau ; boutons pour afficher ou cacher les flèches.
+
+### Corrigé
+- Plus de points bleus ni de contours gris : les coups en avance ont les mêmes points que les coups normaux.
+- Le niveau joué n'est plus gonflé quand la partie s'est décidée tôt (un bot 800 affichait 2450).
+- Le coach sait qui a joué le dernier coup et parle de la position actuelle quand c'est l'adversaire qui a joué.
+
 ## [0.7.14] - 2026-12-04
 
 ### Nouveau

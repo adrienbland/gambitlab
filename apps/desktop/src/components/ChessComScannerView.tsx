@@ -14,7 +14,7 @@ import { LAST_SCAN_KEY, loadJson, saveJson } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
 import { MiniBoard } from "./MiniBoard";
 import { costOf, playedTextOf, playedUciOf } from "../bridge/puzzle";
-import { Btn, Card, ChessKnight, INPUT, SideDot } from "./ui";
+import { Btn, Card, INPUT, LogoMark, SideDot } from "./ui";
 
 export interface ChessComScannerViewProps {
   serverUrl: string;
@@ -524,7 +524,7 @@ export function ChessComScannerView({ serverUrl, initialUsername = "", onOpenGam
 
       {!shown && !username && (
         <div className="text-center text-zinc-500 space-y-2 py-6">
-          <ChessKnight className="w-10 h-10 mx-auto text-zinc-700" />
+          <LogoMark className="w-10 h-10 mx-auto opacity-60" />
           <p>Tu peux aussi lier ton compte Chess.com dans ton profil : il sera analysé directement.</p>
         </div>
       )}
