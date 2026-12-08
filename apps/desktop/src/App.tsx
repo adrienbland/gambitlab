@@ -46,6 +46,7 @@ import {
   botRemark,
   profileInsights,
   VARIANTS,
+  variantOfPgn,
   type Variant,
 } from "@gambitlab/chess-core";
 import { askCoach } from "@gambitlab/ai-coach";
@@ -972,7 +973,7 @@ export function App() {
   // During a bot match, only evaluate when it is the human's turn: the bar then moves once per
   // full exchange instead of bouncing between the two half-moves.
   const shouldEvaluate =
-    (screen === "analysis" && !drill) ||
+    (screen === "analysis" && !drill && analysisTree.current.variant === "standard") ||
     (screen === "bot_match" && match !== null && !matchEnd && status.turn === match.humanColor);
 
   /** Last evaluation shown during a bot game, to spot a sudden swing */
@@ -1353,7 +1354,8 @@ export function App() {
   // ----------------------------------------------------------------- Analysis
   const openReview = useCallback(
     async (pgn: string, record?: SavedGameRecord, color?: "white" | "black", summary = false, save = true) => {
-      const fresh = new GameTree();
+      const variant = variantOfPgn(pgn);
+      const fresh = new GameTree(variant === "standard" ? undefined : VARIANTS[variant].fen, variant);
       const loaded = fresh.loadPgnMoves(pgn);
       fresh.goToStart();
       analysisTree.current = fresh;
@@ -1368,6 +1370,13 @@ export function App() {
       navigate(summary ? "game_summary" : "analysis");
       bumpTree();
       if (loaded === 0) return;
+      // Stockfish does not know the variants' rules: the game is replayed move by move, without a bill
+      if (variant !== "standard") {
+        setReviewLoading(false);
+        setNotice(`Partie en variante « ${VARIANTS[variant].label} » : pas de bilan ni de moteur (Stockfish ne connaît pas ces règles). Tu peux la rejouer coup par coup.`);
+        if (summary) navigate("analysis");
+        return;
+      }
 
       // Already analysed on this device: instant
       const kept = cachedReview(pgn);

@@ -165,6 +165,15 @@ export const VARIANTS: Record<Variant, { label: string; rules: string; fen: stri
   },
 };
 const VARIANT_PGN: Record<Variant, string> = { standard: "Standard", kingofthehill: "King of the Hill", "3check": "Three-check", horde: "Horde" };
+/** The variant named by a PGN's [Variant "..."] header (standard when none, or unknown) */
+export function variantOfPgn(pgn: string): Variant {
+  const name = /\[Variant "([^"]+)"\]/i.exec(pgn)?.[1]?.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!name) return "standard";
+  if (name === "kingofthehill") return "kingofthehill";
+  if (name === "threecheck" || name === "3check") return "3check";
+  if (name === "horde") return "horde";
+  return "standard";
+}
 export const isVariant = (v: unknown): v is Variant => typeof v === "string" && v in VARIANTS;
 const RULES = { standard: "chess", kingofthehill: "kingofthehill", "3check": "3check", horde: "horde" } as const;
 

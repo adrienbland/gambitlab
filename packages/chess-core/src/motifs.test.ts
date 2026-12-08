@@ -45,3 +45,18 @@ describe("variants", () => {
     expect(t.toPgn()).toContain('[Variant "Horde"]');
   });
 });
+
+import { variantOfPgn, VARIANTS } from "./index.js";
+describe("variant games in the analysis", () => {
+  it("replays a Horde PGN with its rules", () => {
+    const g = new GameTree(VARIANTS.horde.fen, "horde");
+    g.playUci("e4e5");
+    g.playUci("d7d6");
+    const pgn = g.toPgn();
+    const v = variantOfPgn(pgn);
+    expect(v).toBe("horde");
+    const back = new GameTree(VARIANTS[v].fen, v);
+    expect(back.loadPgnMoves(pgn)).toBe(2);
+    expect(variantOfPgn('[Variant "Three-check"]')).toBe("3check");
+  });
+});
