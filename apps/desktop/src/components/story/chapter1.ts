@@ -109,6 +109,12 @@ export interface GameLevel extends LevelBase {
   dark?: boolean;
   badge?: string;
   badgeMaitre?: string;
+  /** Maître: the bot's poisoned piece (its start square); taking it loses the third star */
+  poisonMaitre?: string;
+  /** Maître: seconds the bot starts with on top of the player's time */
+  botExtraSecondsMaitre?: number;
+  /** Maître: seconds the bot gains on each of its moves, on top of the increment */
+  botIncrementMaitre?: number;
   rule?: BossRule;
   anim?: BossAnim;
 }
@@ -866,12 +872,12 @@ const village: StoryWorld = {
       title: "Odilon", objective: "Battre Odilon : tes 3 cavaliers contre ses 8 pions", bonusText: "Gagner avant le coup 45",
       bonus: { type: "winBefore", moves: 45 }, success: "win", offset: 100, speaker: "odilon",
       opponentName: "Odilon", playstyle: "tricky", playerColor: "black",
-      fen: PEASANTS, fenMaitre: STANDARD_START, playerColorMaitre: "black",
-      badge: "Marché truqué : 8 pions contre 3 cavaliers", badgeMaitre: "Partie normale, Odilon a les blancs",
+      fen: PEASANTS, fenMaitre: STANDARD_START, playerColorMaitre: "black", poisonMaitre: "b1",
+      badge: "Marché truqué : 8 pions contre 3 cavaliers", badgeMaitre: "Son cavalier b1 est empoisonné : le prendre coûte la 3e étoile",
       rule: {
         name: "Le marché du village",
         text: "Variante Révolte paysanne : Odilon a huit pions et un roi, toi trois cavaliers et un roi.",
-        maitre: "En Maître, partie normale, et c'est Odilon qui a les blancs.",
+        maitre: "En Maître, partie normale avec Odilon aux blancs. Son cavalier b1 est empoisonné (entouré) : le prendre fait perdre la 3e étoile.",
       },
       anim: "odilon",
       intro: [
@@ -1086,11 +1092,11 @@ const chateau: StoryWorld = {
       title: "Le miroir sans reflet", objective: "Battre Lucien devant la Comtesse, en Chess960", bonusText: "Gagner avant le coup 45",
       bonus: { type: "winBefore", moves: 45 }, success: "win", offset: 100, speaker: "lucien",
       opponentName: "Lucien Vespera", playstyle: "human_balanced", playerColor: "white",
-      fen: CHESS960_START, badge: "Miroir : pas de théorie",
+      fen: CHESS960_START, badge: "Miroir : pas de théorie", badgeMaitre: "Lucien gagne 10 s à chaque coup", botIncrementMaitre: 10,
       rule: {
         name: "Le miroir sans reflet",
         text: "Départ Chess960 : la dernière rangée est mélangée, la même des deux côtés. Pas de théorie.",
-        maitre: "En Maître, la pendule tourne : 10 minutes chacun.",
+        maitre: "En Maître, 10 minutes à la pendule, et Lucien gagne 10 secondes de plus à chaque coup.",
       },
       anim: "lucien",
       intro: [L("Je dois jouer contre toi devant elle. Joue comme si j'étais encore ton ennemi.", "worried")],
@@ -1112,11 +1118,11 @@ const chateau: StoryWorld = {
       title: "La Comtesse", objective: "Battre la Comtesse Isolde Vespera, en deux manches", bonusText: "Gagner la manche 2 sans perdre ta dame",
       bonus: { type: "keepQueen" }, success: "win", offset: 150, speaker: "comtesse",
       opponentName: "Comtesse Isolde Vespera", playstyle: "human_balanced", playerColor: "white",
-      badge: "Manche 2 : partie loyale",
+      badge: "Manche 2 : partie loyale", badgeMaitre: "Elle commence avec une minute de plus", botExtraSecondsMaitre: 60,
       rule: {
         name: "La pièce maudite",
         text: "Manche 1 : sa pièce maudite voit tes coups, la manche est perdue d'avance. Manche 2 : la vraie partie.",
-        maitre: "En Maître : 10 minutes à la pendule et aucun indice.",
+        maitre: "En Maître : 10 minutes à la pendule, une de plus pour elle, et aucun indice.",
       },
       anim: "comtesse",
       intro: [

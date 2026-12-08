@@ -12,7 +12,9 @@ import {
   type GameLevel,
   type Playstyle,
   type StoryLevel,
+  type SpeakerId,
   type StoryMode,
+  type VillagerLook,
 } from "./chapter1";
 
 export type { StoryMode } from "./chapter1";
@@ -328,6 +330,11 @@ export interface StoryBotLevel {
   takeback: boolean;
   noCaptureUntil?: number; // the bot makes no capture before its Nth move
   dark?: boolean; // Grimault: no move dots, last move, eval bar (Maître: no check either)
+  poison?: string; // Odilon in Maître: start square of the bot's poisoned piece
+  speaker?: SpeakerId; // whose portrait shows in the game
+  look?: VillagerLook;
+  botExtraSeconds?: number; // the bot starts with this much more time
+  botIncrement?: number; // seconds the bot gains on each of its moves, on top of the increment
   badge?: string; // short rule shown during the game
   objective: string; // shown in the game
 }
@@ -339,6 +346,19 @@ export interface StoryGameOutcome {
   lostQueen: boolean;
   promoted: boolean;
   usedHint: boolean;
+  /** Odilon in Maître: the poisoned piece was taken */
+  tookPoison?: boolean;
+}
+
+/** Where a piece that started on `start` stands after these moves, or null once it was taken */
+export function trackPiece(start: string, ucis: string[]): string | null {
+  let sq: string | null = start;
+  for (const u of ucis) {
+    if (!sq) break;
+    if (u.slice(0, 2) === sq) sq = u.slice(2, 4);
+    else if (u.slice(2, 4) === sq) sq = null;
+  }
+  return sq;
 }
 
 /** Fischer Random start, the same on both sides; no castling rights (the board uses standard castling) */
@@ -381,6 +401,11 @@ export function botLevelFor(level: GameLevel, mode: StoryMode): StoryBotLevel {
     takeback: mode === "normal",
     ...(level.noCaptureUntil && !maitre ? { noCaptureUntil: level.noCaptureUntil } : {}),
     ...(level.dark ? { dark: true } : {}),
+    ...(level.speaker ? { speaker: level.speaker } : {}),
+    ...(level.look ? { look: level.look } : {}),
+    ...(maitre && level.poisonMaitre ? { poison: level.poisonMaitre } : {}),
+    ...(maitre && level.botExtraSecondsMaitre ? { botExtraSeconds: level.botExtraSecondsMaitre } : {}),
+    ...(maitre && level.botIncrementMaitre ? { botIncrement: level.botIncrementMaitre } : {}),
     ...((maitre && level.badgeMaitre) || level.badge ? { badge: (maitre && level.badgeMaitre) || level.badge } : {}),
     objective: level.objective,
   };
@@ -438,6 +463,8 @@ export function gameStars(level: GameLevel, mode: StoryMode, o: StoryGameOutcome
     else if (b.type === "win") bonus = o.won;
     else if (b.type === "holdMoves") bonus = (o.won || o.draw) && o.fullMoves >= b.moves;
   }
+  // Odilon in Maître: the poisoned piece costs the third star
+  if (mode === "maitre" && level.poisonMaitre && o.tookPoison) bonus = false;
   return { stars: [success, second, bonus], success };
 }
 

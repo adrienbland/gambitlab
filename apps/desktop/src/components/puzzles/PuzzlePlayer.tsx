@@ -36,7 +36,10 @@ export function PuzzlePlayer({
   onDone,
   actions,
   top,
+  source,
 }: {
+  /** Where the puzzle comes from (replaces the Lichess line) */
+  source?: string;
   /** Shown at the top of the side panel (mode switcher, stats) */
   top?: ReactNode;
   /** Shown under Nyx (rating change, "next puzzle") */
@@ -226,7 +229,7 @@ export function PuzzlePlayer({
         )}
         {actions}
         <p className="text-xs text-zinc-500">
-          Problème {puzzle.id} · niveau {puzzle.rating} · tiré de la base libre de Lichess
+          {source ?? `Problème ${puzzle.id} · niveau ${puzzle.rating} · tiré de la base libre de Lichess`}
         </p>
       </div>
     </div>

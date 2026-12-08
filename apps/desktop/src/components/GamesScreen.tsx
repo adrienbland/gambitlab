@@ -1,4 +1,11 @@
 import { useMemo, useState } from "react";
+import { menuProps } from "./ContextMenu";
+import { copyTextUniversal } from "../bridge/clipboard";
+import { Copy as CopyIcon, Eye as EyeIcon, Play as PlayIcon, Trash2 as TrashIcon } from "lucide-react";
+import type { BotPlaystyle } from "@gambitlab/protocol";
+import { BotPortrait } from "./bots/BotPortrait";
+import { PERSONAS } from "./bots/personas";
+const BOT_NAMES = Object.fromEntries(Object.values(PERSONAS).map((p) => [p.name, true]));
 import { serverUrlNow } from "../bridge/serverUrl";
 import { Bot, FileUp, Globe, Play, Search, Trash2, Users } from "lucide-react";
 import type { GameMode, SavedGameRecord } from "../bridge/storage";
@@ -107,6 +114,9 @@ export const opponentOf = (g: SavedGameRecord) => (g.playerColor === "black" ? g
 export function OpponentAvatar({ game, size = "w-7 h-7 text-xs" }: { game: SavedGameRecord; size?: string }) {
   const name = opponentOf(game) || "?";
   if (game.opponentAvatar) return <Avatar avatar={game.opponentAvatar.avatar} color={game.opponentAvatar.color} photo={game.opponentAvatar.photo} size={size} />;
+  // A bot game: its resident's portrait (story bosses keep their name avatar)
+  const base = name.replace(/ \(\d+\)$/, "");
+  if (game.mode === "bot" && game.bot && (base in BOT_NAMES || base.startsWith("Bot "))) return <BotPortrait playstyle={game.bot.playstyle as BotPlaystyle} elo={game.bot.elo} className={size} />;
   if (game.mode === "chesscom" && /^[A-Za-z0-9_-]{2,40}$/.test(name)) return <ChessComAvatar name={name} size={size} />;
   return <NameAvatar name={name} bot={game.mode === "bot"} size={size} />;
 }
@@ -175,8 +185,21 @@ export function GameCard({
   const canResume = onResume && game.inProgress && game.mode === "bot" && game.bot;
   const Icon = MODE_ICON[game.mode];
   const acc = myAccuracy(game);
+  const menu = menuProps(() => [
+    { label: "Voir le résumé", icon: EyeIcon, onClick: () => onReview(game), hidden: !!game.inProgress },
+    { label: "Reprendre la partie", icon: PlayIcon, onClick: () => onResume?.(game), hidden: !canResume },
+    { label: "Copier le PGN", icon: CopyIcon, onClick: () => void copyTextUniversal(game.pgn) },
+    {
+      label: "Supprimer",
+      icon: TrashIcon,
+      danger: true,
+      hidden: !onDelete,
+      onClick: () => window.confirm("Supprimer cette partie ?") && onDelete?.(game),
+    },
+  ]);
   return (
     <article
+      {...menu}
       className={`group rounded-2xl border-2 bg-zinc-900/70 hover:brightness-110 transition overflow-hidden flex flex-col ${
         game.playerResult === "win"
           ? "border-emerald-500/70"

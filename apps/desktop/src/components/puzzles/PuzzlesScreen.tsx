@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, CalendarDays, Flame, Heart, Loader2, Shapes, Timer, TrendingUp, Trophy } from "lucide-react";
+import { ArrowLeft, CalendarDays, Crosshair, Flame, Heart, Loader2, Shapes, Timer, TrendingUp, Trophy } from "lucide-react";
+import { isSolved, markMistakeSolved, myMistakes, type MistakePuzzle } from "./myMistakes";
 import type { DailyBoardEntry, DailyPuzzles, PuzzleData, PuzzleStats, PuzzleTheme } from "@gambitlab/protocol";
 import {
   fetchDailyBoard,
@@ -15,13 +16,14 @@ import { Avatar, Card } from "../ui";
 import { PuzzlePlayer, type BoardLook } from "./PuzzlePlayer";
 import { NyxSays } from "./Nyx";
 
-type Tab = "daily" | "rated" | "theme" | "storm" | "survival";
+type Tab = "daily" | "rated" | "theme" | "storm" | "survival" | "mine";
 const MODES: Array<[Tab, string, typeof Flame]> = [
   ["daily", "Du jour", CalendarDays],
   ["rated", "Classés", TrendingUp],
   ["theme", "Thèmes", Shapes],
   ["storm", "Chrono", Timer],
   ["survival", "Survie", Heart],
+  ["mine", "Mes erreurs", Crosshair],
 ];
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -71,7 +73,7 @@ export function PuzzlesScreen({ serverUrl, look, onBack }: { serverUrl: string; 
           </div>
         )}
       </div>
-      <div role="tablist" aria-label="Type de problèmes" className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-zinc-950 border border-white/10">
+      <div role="tablist" aria-label="Type de problèmes" className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-3 gap-1 p-1 rounded-2xl bg-zinc-950 border border-white/10">
         {MODES.map(([id, label, Icon]) => (
           <button
             key={id}
@@ -119,6 +121,7 @@ export function PuzzlesScreen({ serverUrl, look, onBack }: { serverUrl: string; 
         ) : (
           <Waiting rail={rail} text="Choisis un thème dans la liste : fourchette, clouage, mat en 2... Je te sers des problèmes à ton niveau." />
         ))}
+      {tab === "mine" && <MineTab look={look} rail={rail} />}
       {(tab === "storm" || tab === "survival") && (
         <SeriesTab key={tab} mode={tab} serverUrl={serverUrl} look={look} stats={stats} onStats={setStats} rail={rail} />
       )}
@@ -327,6 +330,54 @@ function RatedTab({
         }
       />
     </div>
+  );
+}
+
+// ------------------------------------------------------------------------- My mistakes
+function MineTab({ look, rail }: { look: BoardLook; rail: ReactNode }) {
+  const [{ list, solved }, setData] = useState(() => myMistakes());
+  const [index, setIndex] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const [ok, setOk] = useState<boolean | null>(null);
+  if (list.length === 0)
+    return (
+      <Waiting
+        rail={rail}
+        text="Pas encore d'erreurs à revoir. Analyse tes parties (bouton « Analyser » à la fin d'une partie, ou dans Mes parties) : chaque erreur et chaque gaffe deviendra un problème ici."
+      />
+    );
+  const puzzle: MistakePuzzle = list[index % list.length]!;
+  const next = () => {
+    setData(myMistakes());
+    setIndex((i) => i + 1);
+    setFinished(false);
+    setOk(null);
+  };
+  return (
+    <PuzzlePlayer
+      key={`${puzzle.id}-${index}`}
+      puzzle={puzzle}
+      look={look}
+      top={rail}
+      source={`Ta partie ${puzzle.source}. Tu avais joué ${puzzle.played} (${puzzle.kind === "blunder" ? "gaffe" : "erreur"}) : trouve mieux.`}
+      onResult={(success, hint) => {
+        if (success && !hint) markMistakeSolved(puzzle.id);
+        setOk(success && !hint);
+      }}
+      onDone={() => setFinished(true)}
+      actions={
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-zinc-400 tabular-nums">
+            {solved + (ok && !isSolved(puzzle.id) ? 1 : 0)} sur {list.length} corrigée{list.length > 1 ? "s" : ""}
+          </span>
+          {finished && (
+            <button type="button" onClick={next} className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold">
+              Erreur suivante
+            </button>
+          )}
+        </div>
+      }
+    />
   );
 }
 
