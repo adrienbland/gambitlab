@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.25] - 2026-12-09
+
+### Corrigé
+- **Parties en variante** : elles s'ouvrent dans l'analyse avec leurs vraies règles (Roi de la colline, Trois échecs, Horde) pour les rejouer coup par coup. Pas de bilan ni de moteur pour elles : Stockfish ne connaît pas ces règles.
+
 ## [0.7.24] - 2026-12-09
 
 ### Nouveau
