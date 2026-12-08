@@ -6,16 +6,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { Check, Lightbulb, Timer, X } from "lucide-react";
 import type { PuzzleData } from "@gambitlab/protocol";
 import { PuzzlePlayer, type BoardLook } from "../puzzles/PuzzlePlayer";
-import { MODE_LABEL, type PuzzleLevel, type StoryMode } from "./chapter1";
+import { MODES, MODE_LABEL, type PuzzleLevel, type StoryMode } from "./chapter1";
 import { WorldBackdrop } from "./decor";
-import { freezeLevelElo, recordLevelResult, type LastResult, type Stars } from "./progress";
+import { freezeLevelElo, levelElo, recordLevelResult, type LastResult, type Stars } from "./progress";
 import { STAR_FILL, fmt } from "./storyUi";
 
-/** The puzzle of a pool closest to the rating E */
-export function pickPuzzle(pool: PuzzleData[], e: number): PuzzleData | undefined {
-  let best: PuzzleData | undefined;
-  for (const p of pool) if (!best || Math.abs(p.rating - e) < Math.abs(best.rating - e)) best = p;
-  return best;
+/**
+ * The puzzle of a pool closest to the rating E. With `normalE` and a mode rank (Normal 0,
+ * Difficile 1, Maître 2), a harder mode never gets the same puzzle as Normal: at least one step
+ * up in the pool per mode.
+ */
+export function pickPuzzle(pool: PuzzleData[], e: number, normalE = e, rank = 0): PuzzleData | undefined {
+  if (pool.length === 0) return undefined;
+  const sorted = [...pool].sort((a, b) => a.rating - b.rating);
+  const closest = (x: number) => sorted.reduce((bi, p, i) => (Math.abs(p.rating - x) < Math.abs(sorted[bi]!.rating - x) ? i : bi), 0);
+  return sorted[Math.min(sorted.length - 1, Math.max(closest(e), closest(normalE) + rank))];
 }
 
 interface PuzzleOutcome {
@@ -51,7 +56,10 @@ export function StoryPuzzleRun({
   onFinish: (last: LastResult) => void;
 }) {
   const e = useMemo(() => freezeLevelElo(level.id, mode), [level.id, mode]);
-  const puzzles = useMemo(() => level.slots.map((pool) => pickPuzzle(pool, e)).filter((p): p is PuzzleData => !!p), [level.slots, e]);
+  const puzzles = useMemo(() => {
+    const normalE = mode === "normal" ? e : levelElo(level.id, "normal");
+    return level.slots.map((pool) => pickPuzzle(pool, e, normalE, MODES.indexOf(mode))).filter((p): p is PuzzleData => !!p);
+  }, [level.slots, level.id, mode, e]);
   const [idx, setIdx] = useState(0);
   const [results, setResults] = useState<PuzzleOutcome[]>([]);
   const [doneCurrent, setDoneCurrent] = useState(false);

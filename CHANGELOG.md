@@ -2,6 +2,16 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.19] - 2026-12-09
+
+### Corrigé
+- **Bots** : ils jouent enfin à leur niveau. Avant, un bot à 1 100 jouait presque toujours le meilleur coup (jusqu'à 96 % de précision). Maintenant il fait les petites imprécisions et, de temps en temps, les vraies erreurs d'un joueur de son Elo. C'est mesuré avec Stockfish de 800 à 2 000.
+- **Histoire** : en Difficile et en Maître, les problèmes sont toujours plus durs qu'en Normal (ils pouvaient être les mêmes).
+- **Niveau joué** : l'estimation est moins tirée vers 1 200 quand la partie a assez de coups.
+
+### Nouveau
+- **Histoire** : la question de départ propose aussi « Je joue en compétition » (2 000).
+
 ## [0.7.18] - 2026-12-09
 
 ### Changé

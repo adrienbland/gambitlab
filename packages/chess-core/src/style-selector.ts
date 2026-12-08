@@ -105,7 +105,8 @@ export function selectStyledMove(
   const eloClamped = Math.max(400, Math.min(3200, bot.elo));
   const maxAllowedDropCp = Math.round(370 * Math.pow((3250 - eloClamped) / 2850, 2.0) + 28);
 
-  let pool = candidates.filter((c) => bestEval - c.evalCpMover <= maxAllowedDropCp);
+  // Deterministic (tests): the old Elo window; otherwise every candidate, the human pick weighs them
+  let pool = deterministic ? candidates.filter((c) => bestEval - c.evalCpMover <= maxAllowedDropCp) : [...candidates];
   if (pool.length === 0) {
     pool = [candidates[0]!];
   }
@@ -186,8 +187,8 @@ export function selectStyledMove(
     return { cand, san, score: finalScore };
   });
 
-  scored.sort((a, b) => b.score - a.score);
-  const chosen = scored[0]!;
+  let chosen = scored.sort((a, b) => b.score - a.score)[0]!;
+  if (!deterministic) chosen = humanPick(bot, bestEval, scored) ?? chosen;
   const lines = FLAVOR_LINES[bot.playstyle];
   const flavorLine = lines[deterministic ? 0 : Math.floor(Math.random() * lines.length)]!;
 
@@ -196,4 +197,64 @@ export function selectStyledMove(
     san: chosen.san,
     flavorLine,
   };
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Human-like strength: a bot at a given Elo loses about as many centipawns per move as a     */
+/* player of that Elo, and now and then makes a real mistake.                                  */
+/* ------------------------------------------------------------------------------------------ */
+
+const lerp = (table: Array<[number, number]>, x: number): number => {
+  if (x <= table[0]![0]) return table[0]![1];
+  for (let i = 1; i < table.length; i++) {
+    const [x1, y1] = table[i]!;
+    const [x0, y0] = table[i - 1]!;
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return table[table.length - 1]![1];
+};
+
+/** Softmax temperature in centipawns: about the average loss per move at that Elo */
+const TEMPERATURE: Array<[number, number]> = [
+  [400, 400], [800, 260], [1100, 140], [1400, 100], [1700, 70], [2000, 45], [2400, 22], [2800, 9], [3200, 3],
+];
+/** Chance per move of a real mistake (a move that drops at least a pawn) */
+const MISTAKE: Array<[number, number]> = [
+  [400, 0.25], [800, 0.16], [1100, 0.08], [1400, 0.05], [1700, 0.03], [2000, 0.012], [2400, 0.003], [2800, 0],
+];
+
+export function botTemperature(elo: number): number {
+  return lerp(TEMPERATURE, elo);
+}
+
+function humanPick(
+  bot: BotConfig,
+  bestEval: number,
+  scored: Array<{ cand: CandidateEngineMove; san: string; score: number }>,
+): { cand: CandidateEngineMove; san: string; score: number } | null {
+  const elo = Math.max(400, Math.min(3200, bot.elo));
+  const legal = scored.filter((s) => s.score > -99999);
+  if (legal.length === 0) return null;
+  const loss = (s: { cand: CandidateEngineMove }) => Math.max(0, bestEval - s.cand.evalCpMover);
+
+  // A real mistake now and then: a move that loses between a pawn and a cap that shrinks with Elo
+  if (Math.random() < lerp(MISTAKE, elo)) {
+    const cap = elo < 1000 ? 900 : elo < 1600 ? 500 : 300;
+    const bad = legal.filter((s) => loss(s) >= 100 && loss(s) <= cap);
+    if (bad.length > 0) return bad[Math.floor(Math.random() * bad.length)]!;
+  }
+
+  // Otherwise a softmax on the loss, nudged by the playstyle (the style part of the score)
+  const t = botTemperature(elo);
+  const weights = legal.map((s) => {
+    const style = s.score - (s.cand.evalCpMover - bestEval) * 0.55; // style bonus + jitter
+    return Math.exp((-loss(s) + Math.max(-60, Math.min(60, style)) * 0.5) / t);
+  });
+  const total = weights.reduce((a, b) => a + b, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < legal.length; i++) {
+    roll -= weights[i]!;
+    if (roll <= 0) return legal[i]!;
+  }
+  return legal[legal.length - 1]!;
 }

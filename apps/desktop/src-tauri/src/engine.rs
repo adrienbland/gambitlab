@@ -59,7 +59,7 @@ impl Engine {
         if fen.len() > 100 || fen.chars().any(|c| c.is_control()) {
             return Err("FEN invalide".into()); // a newline would inject UCI commands
         }
-        self.send(&format!("setoption name MultiPV value {}", multipv.clamp(1, 6)))?;
+        self.send(&format!("setoption name MultiPV value {}", multipv.clamp(1, 12)))?;
         self.send("isready")?;
         self.read_until("readyok")?;
         self.send(&format!("position fen {fen}"))?;

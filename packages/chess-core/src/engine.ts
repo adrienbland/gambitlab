@@ -127,8 +127,9 @@ export async function chooseBotMove(
     }
   }
 
-  const searchDepth = bot.elo < 1000 ? 6 : bot.elo < 1700 ? 9 : bot.elo < 2300 ? 12 : 15;
-  const analysis = await analyze(fen, searchDepth, 6);
+  // Weaker bots look less deep and at more moves, so the human pick has real alternatives
+  const searchDepth = bot.elo < 1000 ? 5 : bot.elo < 1500 ? 7 : bot.elo < 2000 ? 10 : bot.elo < 2400 ? 12 : 15;
+  const analysis = await analyze(fen, searchDepth, bot.elo < 2000 ? 10 : 6);
   const sign = analysis.turn === "white" ? 1 : -1;
 
   let lines = analysis.lines;
