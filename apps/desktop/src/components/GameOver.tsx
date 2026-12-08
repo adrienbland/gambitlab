@@ -7,6 +7,8 @@ export interface GameOverProps {
   details: string[];
   onAnalyze: () => void;
   onNew: () => void;
+  /** Label of the onNew button (default "Nouvelle partie") */
+  newLabel?: string;
   onClose: () => void;
   rematch?: { label: string; disabled?: boolean; notice?: string; run: () => void };
 }
@@ -14,7 +16,7 @@ export interface GameOverProps {
 const TITLE = { win: "Victoire !", loss: "Défaite", draw: "Match nul" } as const;
 
 /** Over the board when a game ends; closing it leaves the final position visible. */
-export function GameOver({ result, reason, details, onAnalyze, onNew, onClose, rematch }: GameOverProps) {
+export function GameOver({ result, reason, details, onAnalyze, onNew, newLabel, onClose, rematch }: GameOverProps) {
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/60 p-3">
       <div
@@ -54,7 +56,7 @@ export function GameOver({ result, reason, details, onAnalyze, onNew, onClose, r
           )}
           <div className="grid grid-cols-2 gap-2">
             <Btn kind="ghost" onClick={onNew}>
-              Nouvelle partie
+              {newLabel ?? "Nouvelle partie"}
             </Btn>
             <Btn kind="ghost" onClick={onClose}>
               Voir l'échiquier

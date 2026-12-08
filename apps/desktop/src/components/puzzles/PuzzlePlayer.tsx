@@ -35,7 +35,10 @@ export function PuzzlePlayer({
   onResult,
   onDone,
   actions,
+  top,
 }: {
+  /** Shown at the top of the side panel (mode switcher, stats) */
+  top?: ReactNode;
   /** Shown under Nyx (rating change, "next puzzle") */
   actions?: ReactNode;
   puzzle: PuzzleData;
@@ -201,6 +204,7 @@ export function PuzzlePlayer({
         />
       </div>
       <div className="space-y-3 w-full lg:w-80 shrink-0">
+        {top}
         {maxTries !== undefined && (phase === "play" || phase === "wrong") && (
           <p className="text-xs text-zinc-400">
             Essais : <strong className="text-white tabular-nums">{Math.max(0, maxTries - misses)}</strong> sur {maxTries}

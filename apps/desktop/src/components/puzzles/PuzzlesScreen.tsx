@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Flame, Heart, Loader2, Timer, Trophy } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, CalendarDays, Flame, Heart, Loader2, Shapes, Timer, TrendingUp, Trophy } from "lucide-react";
 import type { DailyBoardEntry, DailyPuzzles, PuzzleData, PuzzleStats, PuzzleTheme } from "@gambitlab/protocol";
 import {
   fetchDailyBoard,
@@ -16,72 +16,126 @@ import { PuzzlePlayer, type BoardLook } from "./PuzzlePlayer";
 import { NyxSays } from "./Nyx";
 
 type Tab = "daily" | "rated" | "theme" | "storm" | "survival";
-const TABS: Array<[Tab, string]> = [
-  ["daily", "Du jour"],
-  ["rated", "Classés"],
-  ["storm", "Contre la montre"],
-  ["survival", "Survie"],
-  ["theme", "Par thème"],
+const MODES: Array<[Tab, string, typeof Flame]> = [
+  ["daily", "Du jour", CalendarDays],
+  ["rated", "Classés", TrendingUp],
+  ["theme", "Thèmes", Shapes],
+  ["storm", "Chrono", Timer],
+  ["survival", "Survie", Heart],
 ];
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Entraînement › Problèmes: daily set, rated puzzles, timed series and themes. */
+/**
+ * Entraînement › Problèmes. No landing page: the board is there at once (today's set while it
+ * is not finished, else rated puzzles). The mode, the stats and the theme are picked in the
+ * panel beside the board, so the player never leaves the board to change what they train.
+ */
 export function PuzzlesScreen({ serverUrl, look, onBack }: { serverUrl: string; look: BoardLook; onBack: () => void }) {
-  const [tab, setTab] = useState<Tab>("daily");
+  const [tab, setTab] = useState<Tab | null>(null);
   const [stats, setStats] = useState<PuzzleStats | null>(null);
+  const [theme, setTheme] = useState<PuzzleTheme | null>(null);
+  const [themes, setThemes] = useState<PuzzleTheme[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     void fetchPuzzleStats(serverUrl).then(setStats, (e) => setError(errText(e)));
+    void fetchPuzzleThemes(serverUrl).then(setThemes, () => setThemes([]));
+    // Today's set first, while some are left
+    void fetchDailyPuzzles(serverUrl).then(
+      (d) => setTab((t) => t ?? (d.done.some((x) => x === null) ? "daily" : "rated")),
+      () => setTab((t) => t ?? "rated"),
+    );
   }, [serverUrl]);
 
-  return (
-    <main className="max-w-[1500px] w-full mx-auto px-4 lg:px-6 py-5 lg:py-6 space-y-4">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white">
-        <ArrowLeft className="w-4 h-4" /> Entraînement
-      </button>
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <h1 className="font-display text-3xl lg:text-4xl text-white">Problèmes</h1>
+  const rail = (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-white">
+          <ArrowLeft className="w-3.5 h-3.5" /> Entraînement
+        </button>
         {stats && (
-          <div className="flex flex-wrap gap-2 text-sm">
-            <span className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-zinc-400">
               Classement <strong className="text-white tabular-nums">{stats.rating}</strong>
-              {stats.games < 20 && <span className="text-zinc-500"> (provisoire)</span>}
+              {stats.games < 20 && <span className="text-zinc-600">?</span>}
             </span>
             <span
               title="Série : fais tes 5 problèmes du jour chaque jour pour garder ta flamme"
-              className={`px-3 py-1.5 rounded-xl border flex items-center gap-1.5 font-semibold ${
-                stats.dailyStreak > 0 ? "bg-orange-500/15 border-orange-400/40 text-orange-200" : "bg-zinc-900 border-white/10 text-zinc-400"
+              className={`flex items-center gap-1 font-bold tabular-nums px-2 py-0.5 rounded-lg ${
+                stats.dailyStreak > 0 ? "bg-orange-500/15 text-orange-200" : "text-zinc-500"
               }`}
             >
-              <Flame className={`w-5 h-5 ${stats.dailyStreak > 0 ? "text-orange-400 fill-orange-500/70 animate-pulse" : "text-zinc-600"}`} />
-              <span className="tabular-nums text-base">{stats.dailyStreak}</span> jour{stats.dailyStreak > 1 ? "s" : ""} d'affilée
+              <Flame className={`w-4 h-4 ${stats.dailyStreak > 0 ? "text-orange-400 fill-orange-500/70 animate-pulse" : "text-zinc-600"}`} />
+              {stats.dailyStreak}
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10 text-zinc-300">{stats.solved} résolu{stats.solved > 1 ? "s" : ""}</span>
           </div>
         )}
-      </header>
-      <nav className="flex flex-wrap gap-2" aria-label="Types de problèmes">
-        {TABS.map(([id, label]) => (
+      </div>
+      <div role="tablist" aria-label="Type de problèmes" className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-zinc-950 border border-white/10">
+        {MODES.map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
+            role="tab"
+            aria-selected={tab === id}
+            title={label}
             onClick={() => setTab(id)}
-            aria-pressed={tab === id}
-            className={`px-3.5 py-2 rounded-xl text-sm transition ${tab === id ? "bg-amber-500 text-white font-bold" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"}`}
+            className={`flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] leading-tight transition ${
+              tab === id ? "bg-amber-500 text-white font-bold" : "text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            }`}
           >
+            <Icon className="w-4 h-4" />
             {label}
           </button>
         ))}
-      </nav>
-      {error && <p className="text-sm text-red-300">{error}</p>}
-      {tab === "daily" && <DailyTab serverUrl={serverUrl} look={look} onStats={setStats} />}
-      {tab === "rated" && <RatedTab key="rated" serverUrl={serverUrl} look={look} onStats={setStats} />}
-      {tab === "theme" && <ThemeTab serverUrl={serverUrl} look={look} onStats={setStats} />}
+      </div>
+      {tab === "theme" && (
+        <select
+          value={theme?.id ?? ""}
+          onChange={(e) => setTheme(themes?.find((t) => t.id === e.target.value) ?? null)}
+          className="w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-sm text-white"
+          aria-label="Thème"
+        >
+          <option value="">Choisis un thème...</option>
+          {themes?.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label} ({t.count.toLocaleString("fr-FR")})
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+
+  return (
+    <main className="w-full max-w-[1500px] mx-auto px-3 lg:px-6 py-4 lg:py-6">
+      {error && <p className="text-sm text-red-300 mb-3">{error}</p>}
+      {tab === null && <Loading />}
+      {tab === "daily" && <DailyTab serverUrl={serverUrl} look={look} onStats={setStats} rail={rail} />}
+      {tab === "rated" && <RatedTab key="rated" serverUrl={serverUrl} look={look} onStats={setStats} rail={rail} />}
+      {tab === "theme" &&
+        (theme ? (
+          <RatedTab key={theme.id} serverUrl={serverUrl} look={look} onStats={setStats} theme={theme} rail={rail} />
+        ) : (
+          <Waiting rail={rail} text="Choisis un thème dans la liste : fourchette, clouage, mat en 2... Je te sers des problèmes à ton niveau." />
+        ))}
       {(tab === "storm" || tab === "survival") && (
-        <SeriesTab key={tab} mode={tab} serverUrl={serverUrl} look={look} stats={stats} onStats={setStats} />
+        <SeriesTab key={tab} mode={tab} serverUrl={serverUrl} look={look} stats={stats} onStats={setStats} rail={rail} />
       )}
     </main>
+  );
+}
+
+/** Before a board is there: the panel alone, where the board will be */
+function Waiting({ rail, text, children }: { rail: ReactNode; text?: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col lg:flex-row gap-5 items-center lg:items-start justify-center">
+      <div className="w-full max-w-md lg:w-80 space-y-4 lg:order-2">
+        {rail}
+        {text && <NyxSays line={{ mood: "neutral", text }} />}
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -94,7 +148,7 @@ function Loading() {
 }
 
 // ------------------------------------------------------------------------- Daily
-function DailyTab({ serverUrl, look, onStats }: { serverUrl: string; look: BoardLook; onStats: (s: PuzzleStats) => void }) {
+function DailyTab({ serverUrl, look, onStats, rail }: { serverUrl: string; look: BoardLook; onStats: (s: PuzzleStats) => void; rail: ReactNode }) {
   const [daily, setDaily] = useState<DailyPuzzles | null>(null);
   const [index, setIndex] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -111,14 +165,15 @@ function DailyTab({ serverUrl, look, onStats }: { serverUrl: string; look: Board
       (e) => setError(errText(e)),
     );
   }, [serverUrl]);
-  if (error) return <p className="text-sm text-red-300">{error}</p>;
-  if (!daily) return <Loading />;
+  if (error) return <Waiting rail={rail}><p className="text-sm text-red-300">{error}</p></Waiting>;
+  if (!daily) return <Waiting rail={rail}><Loading /></Waiting>;
   const allDone = daily.done.every((x) => x !== null);
   const puzzle = daily.puzzles[index]!;
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+  const dailyTop = (
+    <>
+      {rail}
+      <div className="space-y-1.5">
         <div className="flex gap-1.5" aria-label={`${daily.done.filter((x) => x !== null).length} problèmes faits sur 5`}>
           {daily.done.map((d, i) => (
             <button
@@ -134,16 +189,23 @@ function DailyTab({ serverUrl, look, onStats }: { serverUrl: string; look: Board
             </button>
           ))}
         </div>
-        <p className="text-sm text-zinc-400">Les 5 mêmes pour tout le monde, du plus facile au plus dur. Reviens demain pour la suite.</p>
+        <p className="text-xs text-zinc-500">Les 5 mêmes pour tout le monde, du plus facile au plus dur. 3 essais par problème.</p>
       </div>
+    </>
+  );
+  return (
+    <div>
       {allDone && !finished && daily.done[index] !== null && board ? (
-        <DailySummary daily={daily} board={board} />
+        <Waiting rail={dailyTop}>
+          <DailySummary daily={daily} board={board} />
+        </Waiting>
       ) : (
         <>
           <PuzzlePlayer
             puzzle={puzzle}
             look={look}
             maxTries={3}
+            top={dailyTop}
             onResult={(success, hint) => {
               if (daily.done[index] !== null) return;
               void sendPuzzleResult(serverUrl, puzzle.id, { mode: "daily", success, hint, dailyIndex: index }).then((r) => {
@@ -182,7 +244,7 @@ function DailyTab({ serverUrl, look, onStats }: { serverUrl: string; look: Board
 function DailySummary({ daily, board }: { daily: DailyPuzzles; board: DailyBoardEntry[] }) {
   const solved = daily.done.filter((x) => x === true).length;
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="space-y-4">
       <Card className="space-y-3">
         <NyxSays line={{ mood: solved >= 4 ? "happy" : "neutral", text: `Les cinq du jour, faits : ${solved} sur 5 réussis. Reviens demain, j'en cache d'autres.` }} />
       </Card>
@@ -214,11 +276,13 @@ function RatedTab({
   look,
   onStats,
   theme,
+  rail,
 }: {
   serverUrl: string;
   look: BoardLook;
   onStats: (s: PuzzleStats) => void;
   theme?: PuzzleTheme;
+  rail: ReactNode;
 }) {
   const [puzzle, setPuzzle] = useState<PuzzleData | null>(null);
   const [change, setChange] = useState<number | null>(null);
@@ -231,13 +295,14 @@ function RatedTab({
     void fetchNextPuzzle(serverUrl, theme?.id).then(setPuzzle, (e) => setError(errText(e)));
   }, [serverUrl, theme?.id]);
   useEffect(load, [load]);
-  if (error) return <p className="text-sm text-red-300">{error}</p>;
-  if (!puzzle) return <Loading />;
+  if (error) return <Waiting rail={rail}><p className="text-sm text-red-300">{error}</p></Waiting>;
+  if (!puzzle) return <Waiting rail={rail}><Loading /></Waiting>;
   return (
-    <div className="space-y-4">
+    <div>
       <PuzzlePlayer
         puzzle={puzzle}
         look={look}
+        top={rail}
         onResult={(success, hint) => {
           void sendPuzzleResult(serverUrl, puzzle.id, { mode: theme ? "theme" : "rated", success, hint }).then((r) => {
             onStats(r.stats);
@@ -265,41 +330,6 @@ function RatedTab({
   );
 }
 
-function ThemeTab({ serverUrl, look, onStats }: { serverUrl: string; look: BoardLook; onStats: (s: PuzzleStats) => void }) {
-  const [themes, setThemes] = useState<PuzzleTheme[] | null>(null);
-  const [chosen, setChosen] = useState<PuzzleTheme | null>(null);
-  useEffect(() => {
-    void fetchPuzzleThemes(serverUrl).then(setThemes, () => setThemes([]));
-  }, [serverUrl]);
-  if (chosen) {
-    return (
-      <div className="space-y-3">
-        <button type="button" onClick={() => setChosen(null)} className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white">
-          <ArrowLeft className="w-4 h-4" /> Tous les thèmes
-        </button>
-        <h2 className="font-display text-2xl text-white">{chosen.label}</h2>
-        <RatedTab key={chosen.id} serverUrl={serverUrl} look={look} onStats={onStats} theme={chosen} />
-      </div>
-    );
-  }
-  if (!themes) return <Loading />;
-  return (
-    <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-      {themes.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => setChosen(t)}
-          className="text-left rounded-xl bg-zinc-900 border border-white/10 hover:border-amber-500/50 px-3.5 py-3 transition"
-        >
-          <span className="block text-sm font-semibold text-white">{t.label}</span>
-          <span className="block text-xs text-zinc-500 tabular-nums">{t.count.toLocaleString("fr-FR")} problèmes</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------------- Timed series
 const STORM_MS = 3 * 60_000;
 
@@ -309,7 +339,9 @@ function SeriesTab({
   look,
   stats,
   onStats,
+  rail,
 }: {
+  rail: ReactNode;
   mode: "storm" | "survival";
   serverUrl: string;
   look: BoardLook;
@@ -357,7 +389,7 @@ function SeriesTab({
 
   if (!list || over) {
     return (
-      <Card className="max-w-xl space-y-4">
+      <Waiting rail={rail}>
         {over && <NyxSays line={{ mood: scoreRef.current > best ? "happy" : "neutral", text: scoreRef.current > best ? `Nouveau record : ${scoreRef.current} ! Je l'écris sur la voûte.` : `${scoreRef.current} problèmes. Ton record : ${Math.max(best, scoreRef.current)}.` }} />}
         {!over && (
           <NyxSays
@@ -376,13 +408,13 @@ function SeriesTab({
         <button type="button" disabled={loading} onClick={start} className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold disabled:opacity-50">
           {loading ? "Préparation..." : over ? "Recommencer" : "C'est parti"}
         </button>
-      </Card>
+      </Waiting>
     );
   }
   const puzzle = list[index];
   if (!puzzle) {
     if (!over) end();
-    return <Loading />;
+    return <Waiting rail={rail}><Loading /></Waiting>;
   }
   const left = Math.max(0, endAt - now);
   const next = (ok: boolean) => {
@@ -400,9 +432,10 @@ function SeriesTab({
     setIndex((i) => i + 1);
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4 text-sm">
+  const seriesTop = (
+    <>
+      {rail}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10">
           Score <strong className="text-white tabular-nums">{score}</strong>
         </span>
@@ -419,8 +452,8 @@ function SeriesTab({
         )}
         <span className="text-zinc-500">Niveau {puzzle.rating}</span>
       </div>
-      <PuzzlePlayer key={puzzle.id} puzzle={puzzle} look={look} hints={false} autoNext onResult={() => {}} onDone={(ok) => next(ok)} />
-    </div>
+    </>
   );
+  return <PuzzlePlayer key={puzzle.id} puzzle={puzzle} look={look} hints={false} autoNext top={seriesTop} onResult={() => {}} onDone={(ok) => next(ok)} />;
 }
 

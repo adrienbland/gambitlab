@@ -110,8 +110,10 @@ export async function chooseBotMove(
   const tree = new GameTree(fen);
   if (tree.getStatus().isGameOver) throw new Error("La partie est déjà terminée.");
 
+  // Story rule: no capture at all (the caller says until when)
+  const isCapture = (uci: string) => (new GameTree(fen).playUci(uci)?.san ?? "").includes("x");
   const bookSan = pickStyleBookSan(movesSan, bot.playstyle);
-  if (bookSan) {
+  if (bookSan && !(bot.noCapture && bookSan.includes("x"))) {
     const testNode = tree.playSan(bookSan);
     if (testNode && testNode.uci && testNode.san) {
       const quick = await analyze(testNode.fen, 8, 1);
@@ -129,14 +131,25 @@ export async function chooseBotMove(
   const analysis = await analyze(fen, searchDepth, 6);
   const sign = analysis.turn === "white" ? 1 : -1;
 
-  const candidates = analysis.lines.map((l) => ({
+  let lines = analysis.lines;
+  if (bot.noCapture) {
+    lines = lines.filter((l) => !isCapture(l.bestUci));
+    if (lines.length === 0) {
+      // Every good move captures: any quiet move, else the best one (no legal quiet move)
+      const quiet = [...tree.getLegalDests()].flatMap(([o, ds]) => ds.map((d) => o + d)).find((u) => !isCapture(u));
+      const node = quiet ? new GameTree(fen).playUci(quiet) : null;
+      if (node?.uci && node.san) return { uci: node.uci, san: node.san, evalCpWhite: analysis.lines[0]?.evalCpWhite ?? 0, source: "style_engine", flavorLine: "Patience..." };
+      lines = analysis.lines;
+    }
+  }
+  const candidates = lines.map((l) => ({
     uci: l.bestUci,
     evalCpMover: l.evalCpWhite * sign,
   }));
 
   const styled = selectStyledMove(fen, candidates, bot);
   if (!styled) {
-    const fallback = analysis.lines[0]!;
+    const fallback = lines[0]!;
     return {
       uci: fallback.bestUci,
       san: fallback.bestSan,
@@ -146,7 +159,7 @@ export async function chooseBotMove(
     };
   }
 
-  const matchingLine = analysis.lines.find((l) => l.bestUci === styled.uci) ?? analysis.lines[0];
+  const matchingLine = lines.find((l) => l.bestUci === styled.uci) ?? lines[0];
   return {
     uci: styled.uci,
     san: styled.san,

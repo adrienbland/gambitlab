@@ -97,6 +97,8 @@ export const BotConfigSchema = z.object({
   elo: z.number().int().min(400).max(3200),
   adaptive: z.boolean().default(false),
   playstyle: BotPlaystyleSchema.default("human_balanced"),
+  /** Story boss rule (Grimault): the bot plays no capture */
+  noCapture: z.boolean().optional(),
 });
 export type BotConfig = z.infer<typeof BotConfigSchema>;
 

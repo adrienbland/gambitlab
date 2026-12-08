@@ -2,6 +2,14 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.16] - 2026-12-09
+
+### Nouveau
+- **Histoire** : le chapitre 1, « Le domaine des Vespera ». Cinq mondes illustrés, 40 niveaux (problèmes, séries, parties, variantes) et six boss, chacun avec sa règle spéciale et son animation d'entrée. On joue en Normal, Difficile ou Maître, et les étoiles passent de l'ivoire au bleu puis au rose. Les adversaires s'adaptent à ton niveau.
+- **Cours** : les leçons de Maître Aurèle. « Apprendre à jouer » compte 13 leçons et « Premières tactiques » 5, avec des exercices sur l'échiquier, des quiz et ta progression en pourcentage.
+- **Problèmes** : on arrive directement sur un problème. Le mode, le thème, ton classement et ta flamme sont à côté du plateau.
+- **Entraînement** : un nouvel accueil, avec l'histoire en vedette et ta progression partout.
+
 ## [0.7.15] - 2026-12-08
 
 ### Nouveau
