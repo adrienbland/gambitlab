@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Bot, BookOpen, Check, FileUp, Flame, Globe, Lock, Pencil, Target, Trophy, Users } from "lucide-react";
 import type { PlayerProfile, ProfileInsights, PuzzleStats, ResultCount, StorySummary } from "@gambitlab/protocol";
 import { rarityOf, TitleAura, TitleButton, TitleTag } from "./titles/Titles";
 import { TitleStage } from "./titles/MythicFx";
+import { fxOf, fxVars } from "./titles/fx";
 import { StorySummaryCard, TrainingCard } from "./titles/TrainingCard";
 import type { SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
@@ -96,21 +97,52 @@ export function PlayerPage({
   const total: ResultCount = { games: s.games, wins: s.wins, draws: s.draws, losses: s.losses };
   const cc = profile.chesscom;
   const modes = MODES.filter((m) => insights?.modes[m.id]?.games);
+  // Mythic: the card tilts a little toward the pointer and catches the light, like a holographic card
+  const fx = fxOf(profile.title);
+  const mythic = fx?.mythic ? fx : null;
+  const tiltRef = useRef<HTMLDivElement>(null);
+  const tilt = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const el = tiltRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--ry", `${((x - 0.5) * 3).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${((0.5 - y) * 5).toFixed(2)}deg`);
+    el.style.setProperty("--gx", `${(x * 100).toFixed(1)}%`);
+    el.style.setProperty("--gy", `${(y * 100).toFixed(1)}%`);
+    el.style.setProperty("--go", "1");
+  };
+  const untilt = () => {
+    const el = tiltRef.current;
+    if (!el) return;
+    for (const k of ["--ry", "--rx"]) el.style.setProperty(k, "0deg");
+    el.style.setProperty("--go", "0");
+  };
 
   return (
     <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-6">
-      {/* Who they are */}
+      {/* Who they are. The stage clips its own effects: the card does not, so the aura can spill over its edge */}
+      <div
+        ref={tiltRef}
+        className={mythic ? "mh-tilt" : undefined}
+        style={mythic ? (fxVars(mythic) as CSSProperties) : undefined}
+        onPointerMove={mythic ? tilt : undefined}
+        onPointerLeave={mythic ? untilt : undefined}
+      >
       <Card
-        className={`!p-6 relative overflow-hidden ${rarityOf(profile.title) === "mythique" ? "mfx-shake border-red-500/40" : ""}`}
+        className={`!p-6 relative ${rarityOf(profile.title) === "mythique" ? "mfx-shake border-red-500/40" : ""}`}
       >
         <TitleStage key={profile.title ?? ""} id={profile.title} ax={7} ay={45} />
+        {mythic && <div className="mh-glare" aria-hidden="true" />}
         <div className="relative z-10 flex flex-col sm:flex-row gap-5 sm:items-center">
         <TitleAura id={profile.title}>
           <Avatar avatar={profile.avatar} color={profile.color} photo={profile.photo} size="w-24 h-24 text-3xl" />
         </TitleAura>
         <div className="min-w-0 flex-1 space-y-2">
           <h1 className="font-display text-4xl text-white break-words">
-            {name}
+            {mythic ? <span className="mh-name">{name}</span> : name}
             {tag && <span className="font-sans text-2xl font-normal text-zinc-500">#{tag}</span>}
             {own && <span className="ml-3 align-middle text-sm font-sans font-semibold text-amber-300">C'est toi</span>}
           </h1>
@@ -161,6 +193,7 @@ export function PlayerPage({
         )}
         </div>
       </Card>
+      </div>
 
       {own && editing && editor && <section aria-label="Modifier ma page">{editor}</section>}
 

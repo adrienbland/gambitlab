@@ -356,7 +356,7 @@ export function FriendsPanel({
             ) : !state ? (
               <p className="text-sm text-zinc-400">Chargement...</p>
             ) : (
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-5 pr-1">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-5 -mx-3 px-3">
                 <section className="space-y-2">
                   <p className="text-xs uppercase tracking-wide text-zinc-500">Pour t'ajouter</p>
                   <div className="flex items-center gap-2">

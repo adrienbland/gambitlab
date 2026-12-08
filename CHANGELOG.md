@@ -2,6 +2,14 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.27] - 2026-12-09
+
+### Changé
+- **Titres mythiques, encore plus beaux** : sur la page du joueur, la carte s'incline légèrement vers la souris et prend la lumière comme une carte holographique, la photo lévite au-dessus d'une ombre lumineuse, et le pseudo brille comme du métal poli, avec un reflet qui passe.
+
+### Corrigé
+- L'aura des titres n'est plus coupée par les cadres : sur la page du joueur, dans la liste d'amis et sur les petites photos (barre du haut, listes), où l'effet reste maintenant près de la photo.
+
 ## [0.7.26] - 2026-12-09
 
 ### Nouveau

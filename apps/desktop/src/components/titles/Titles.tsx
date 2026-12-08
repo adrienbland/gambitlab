@@ -34,9 +34,10 @@ export function TitleAura({ id, children, small = false }: { id: string | null |
   const fx = fxOf(id);
   if (!fx) return <>{children}</>;
   return (
-    <span className={`aura aura-${fx.mythic ? "mythique" : "legendaire"}`} style={fxVars(fx) as CSSProperties}>
+    <span className={`aura aura-${fx.mythic ? "mythique" : "legendaire"}${small ? " aura-sm" : " aura-lg"}`} style={fxVars(fx) as CSSProperties}>
       {children}
       {fx.mythic && <MythicHalo small={small} />}
+      {fx.mythic && !small && <span className="mh-ground" aria-hidden="true" />}
       {fx.adorn.length > 0 && <AvatarFx fx={fx} small={small} />}
     </span>
   );
