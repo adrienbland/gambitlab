@@ -2,6 +2,12 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.24] - 2026-12-09
+
+### Nouveau
+- **Bots humains (Maia)** : coche « Bot humain » en choisissant ton bot (de 1 100 à 1 900 Elo). Il joue comme un vrai joueur de ce niveau, avec ses réflexes et ses erreurs : un réseau de neurones entraîné sur des millions de parties humaines (Maia, université de Toronto). Il tourne sur le serveur.
+- **App Android** : première version de l'application pour téléphone Android (en test).
+
 ## [0.7.23] - 2026-12-09
 
 ### Nouveau
