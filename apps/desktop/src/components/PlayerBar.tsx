@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import type { PieceRole } from "@gambitlab/chess-core";
 import { SideDot } from "./ui";
+import { TitleTag } from "./titles/Titles";
 
 const PIECE_GLYPH: Record<PieceRole, string> = {
   queen: "♛\uFE0E",
@@ -13,6 +14,8 @@ const PIECE_GLYPH: Record<PieceRole, string> = {
 export interface PlayerBarProps {
   name: string;
   subtitle?: string;
+  /** Equipped title id of the player */
+  title?: string | null;
   avatar: ReactNode;
   color: "white" | "black";
   onShowProfile?: () => void;
@@ -95,6 +98,7 @@ function IsolatedDigitalClock({
 export const PlayerBar = memo(function PlayerBar({
   name,
   subtitle,
+  title,
   avatar,
   color,
   onShowProfile,
@@ -131,6 +135,7 @@ export const PlayerBar = memo(function PlayerBar({
             <div className="flex items-center gap-2">
               <SideDot side={color} />
               <span className="font-semibold text-sm text-zinc-100 truncate">{name}</span>
+              {title && <TitleTag id={title} className="text-[11px] hidden sm:inline-block" />}
               {subtitle && (
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 shrink-0">
                   {subtitle}

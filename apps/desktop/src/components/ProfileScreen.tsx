@@ -6,6 +6,7 @@ import { SyncCard } from "./SyncCard";
 import { AccountCard } from "./AccountCard";
 import { removePhoto, uploadPhoto, type Account } from "../bridge/account";
 import { Avatar, AVATAR_COLORS, AVATARS, Btn, Card, Field, INPUT, Toggle } from "./ui";
+import { TitleAura, TitleButton, TitlePicker } from "./titles/Titles";
 
 export function ProfileScreen({
   settings,
@@ -37,6 +38,7 @@ export function ProfileScreen({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [picker, setPicker] = useState(false);
   const stats = computeStats(games);
   const winRate = stats.games ? Math.round(((stats.wins + stats.draws / 2) / stats.games) * 100) : 0;
 
@@ -58,11 +60,18 @@ export function ProfileScreen({
 
   return (
     <div className="w-full grid md:grid-cols-2 gap-5 items-start">
+      {picker && account && (
+        <TitlePicker serverUrl={serverUrl} onClose={() => setPicker(false)} onEquipped={(id) => onAccountChange({ ...account, title: id })} />
+      )}
+
       <Card>
         <div className="flex items-center gap-4 mb-3">
-          <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-16 h-16" />
+          <TitleAura id={account?.title}>
+            <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-16 h-16" />
+          </TitleAura>
           <div>
             <h1 className="text-xl font-bold text-white">{settings.name || "Joueur"}</h1>
+            {account && <TitleButton id={account.title} onOpen={() => setPicker(true)} />}
             <p className="text-sm text-zinc-400">
               Ton profil, visible par tes adversaires en multijoueur.
             </p>

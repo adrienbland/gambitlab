@@ -105,6 +105,8 @@ export interface GameLevel extends LevelBase {
   bonus: GameBonus;
   clock?: { minutes: number; increment: number };
   noCaptureUntil?: number;
+  /** Grimault: the game is played in the dark (no move dots, no last move, no eval bar) */
+  dark?: boolean;
   badge?: string;
   badgeMaitre?: string;
   rule?: BossRule;
@@ -613,23 +615,23 @@ const cave: StoryWorld = {
       title: "Grimault", objective: "Battre Grimault, le maître de chai", bonusText: "Gagner avant le coup 45",
       bonus: { type: "winBefore", moves: 45 }, success: "win", offset: 100, speaker: "grimault",
       opponentName: "Grimault", playstyle: "grinder", playerColor: "white",
-      noCaptureUntil: 10, badge: "Patience : il ne prend rien avant son 10e coup", badgeMaitre: "La patience a sauté",
+      dark: true, badge: "La cave est dans le noir : pas de points, pas de dernier coup", badgeMaitre: "Le noir complet : même l'échec ne se voit plus",
       rule: {
-        name: "La patience du chai",
-        text: "Grimault ne prend rien avant son 10e coup. À toi d'en profiter pour attaquer.",
-        maitre: "En Maître, la règle saute : il peut prendre dès le début.",
+        name: "La cave dans le noir",
+        text: "On joue à la lueur de sa lanterne : pas de points de déplacement, pas de surbrillance du dernier coup, pas de barre d'évaluation. Regarde bien le plateau.",
+        maitre: "En Maître, le noir est complet : même l'échec n'est plus signalé.",
       },
       anim: "grimault",
       intro: [
         say("grimault", "Ma cave n'a pas vu de visiteur depuis cinquante ans. Le dernier était ton grand-oncle. Il a perdu."),
         say("grimault", "Qui va doucement va sûrement. Je ne me presse jamais. Toi non plus, j'espère."),
         A("Grimault ne se presse jamais. Ne te presse pas non plus."),
-        N("Sa règle : il ne prend rien avant son 10e coup. Profites-en ! Hi hi.", "surprised"),
+        N("Il a soufflé les bougies ! On ne voit plus que sa lanterne. Regarde bien où il joue.", "surprised"),
       ],
       introDifficile: [say("grimault", "Tu reviens ? J'ai rangé mes tonneaux autrement.")],
       introMaitre: [
         say("grimault", "Mode Maître. Ma lanterne brûle pour de vrai, cette fois.", "worried"),
-        N("En Maître, la patience saute : il peut prendre dès le début !", "worried"),
+        N("En Maître, il éteint tout. Même l'échec ne se voit plus !", "worried"),
       ],
       outroWin: [
         say("grimault", "... Bien joué. Tiens, le premier sceau. Il était à ton grand-oncle.", "surprised"),

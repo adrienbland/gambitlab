@@ -23,6 +23,7 @@ export interface MonitorEvent {
     | "admin_login"
     | "admin_login_failed"
     | "admin_photo_removed"
+    | "admin_title_granted"
     | "engine_failure"
     | "message_report";
   client?: string;

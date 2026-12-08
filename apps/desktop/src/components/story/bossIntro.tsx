@@ -73,17 +73,6 @@ function Board({ children, light = "#EDE6D6", dark = "#3A3A40" }: { children?: R
 
 const d = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 
-function Padlock({ x, y, delay }: { x: number; y: number; delay: number }) {
-  return (
-    <g transform={`translate(${x + 26} ${y + 2})`}>
-      <g className="st-pop" style={{ ...d(delay), transformOrigin: "6px 8px", transformBox: "fill-box" }}>
-        <path d="M2 7 v-3 a4 4 0 0 1 8 0 v3" fill="none" stroke="#C8CCD2" strokeWidth="2" />
-        <rect x="0" y="6" width="12" height="10" rx="2" fill="#E8A040" stroke="#2A1A0E" strokeWidth="1" />
-        <circle cx="6" cy="11" r="1.5" fill="#2A1A0E" />
-      </g>
-    </g>
-  );
-}
 
 function RollingBarrel({ y, delay, s = 1 }: { y: number; delay: number; s?: number }) {
   return (
@@ -99,23 +88,8 @@ function RollingBarrel({ y, delay, s = 1 }: { y: number; delay: number; s?: numb
   );
 }
 
-function Hourglass({ delay }: { delay: number }) {
-  return (
-    <g transform="translate(200 200)">
-      <g className="st-fade-in" style={d(delay)}>
-        <circle r="58" fill="#0E0E10" opacity="0.75" />
-        <g className="st-flip" style={{ ...d(delay + 0.3), transformOrigin: "0px 0px" }}>
-          <path d="M-24 -38 h48 M-24 38 h48" stroke="#C8CCD2" strokeWidth="5" strokeLinecap="round" />
-          <path d="M-18 -34 Q-18 -6 0 0 Q18 -6 18 -34 Z M-18 34 Q-18 6 0 0 Q18 6 18 34 Z" fill="none" stroke="#F2EDE3" strokeWidth="3" />
-          <path d="M-14 -30 Q-12 -10 0 -3 Q12 -10 14 -30 Z" fill="#F7C25A" className="st-drain" style={d(delay + 0.9)} />
-          <path d="M-14 32 L14 32 L0 22 Z" fill="#F7C25A" className="st-fill" style={d(delay + 0.9)} />
-        </g>
-      </g>
-    </g>
-  );
-}
 
-/** Grimault: barrels roll past the board, the lantern is set down, a padlock appears on each of his pieces, an hourglass turns */
+/** Grimault: barrels roll past the board, the lantern is set down, the candles go out and only its glow is left */
 function GrimaultAnim() {
   return (
     <>
@@ -132,12 +106,13 @@ function GrimaultAnim() {
         {BACK.map((_, i) => (
           <PieceGlyph key={`wp${i}`} role="p" white x={i * SQ} y={6 * SQ} />
         ))}
-        {BACK.map((_, i) => (
-          <Padlock key={`l${i}`} x={i * SQ} y={0} delay={1.5 + i * 0.07} />
-        ))}
-        {BACK.map((_, i) => (
-          <Padlock key={`lp${i}`} x={i * SQ} y={SQ} delay={1.9 + i * 0.07} />
-        ))}
+        {/* The candles go out: the board sinks into the dark, only the lantern's glow is left */}
+        <g opacity="0.78">
+          <rect x={0} y={0} width={8 * SQ} height={8 * SQ} fill="#0A0708" className="st-fade-in" style={d(1.5)} />
+        </g>
+        <g opacity="0.22">
+          <circle cx={4 * SQ} cy={5 * SQ} r={2.4 * SQ} fill="#E8A040" className="st-fade-in" style={d(2.3)} />
+        </g>
       </Board>
       <RollingBarrel y={386} delay={0} />
       <RollingBarrel y={392} delay={0.45} s={0.8} />
@@ -151,7 +126,6 @@ function GrimaultAnim() {
         <rect x="4" y="31" width="24" height="5" rx="2" fill="#3A2A1C" />
         </g>
       </g>
-      <Hourglass delay={2.7} />
     </>
   );
 }

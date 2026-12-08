@@ -2,6 +2,21 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.21] - 2026-12-09
+
+### Nouveau
+- **Titres** : 49 titres à gagner, du commun au mythique (battre un boss, finir l'histoire en Maître, tenir une série de problèmes du jour, atteindre un classement, battre un gros bot...). Clique sur la flèche à côté de ton titre, sur ta page, pour voir toute la collection par rareté et comment obtenir chaque titre. Les titres légendaires et mythiques brillent, et entourent ta photo de profil d'une aura, aussi en partie et dans la liste d'amis.
+- **Effets de titre** : chaque titre légendaire et mythique a son propre effet. Brasier et foudre, tempête d'éclairs, couronne d'or et confettis, aurore boréale, améthyste, pluie de pétales, flamme bleue... Autour de la photo partout, et une vraie entrée quand on ouvre la page d'un joueur mythique (éclairs, onde de choc, braises).
+- **Titres d'échecs** : Grand Maître (GM), Maître International (IM) et Maître National (NM), donnés après vérification.
+- **Profils** : ta page et celles de tes amis montrent l'histoire (étoiles, niveaux, boss battus), les leçons terminées et la série de problèmes du jour.
+- **Cours** : les 8 cours annoncés sont là. Bien commencer une partie, Finales de base, L'italienne et la française, Trouver un plan, Combinaisons, Structures de pions, Finales de tours, La prophylaxie : 47 leçons en tout.
+- **Grimault** a une nouvelle règle, « La cave dans le noir » : pas de points de déplacement, pas de dernier coup, pas de barre d'évaluation. En Maître, même l'échec n'est plus signalé.
+
+### Changé
+- **Cours** : les sections se replient avec une flèche, et les leçons d'un cours aussi.
+- **Quiz** : les réponses sont mélangées, et la bonne n'est plus la plus longue.
+- **Compte** : la progression de l'histoire et des cours est gardée avec ton compte et suit tes appareils.
+
 ## [0.7.19] - 2026-12-09
 
 ### Corrigé

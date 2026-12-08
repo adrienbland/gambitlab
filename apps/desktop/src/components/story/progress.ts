@@ -90,6 +90,8 @@ export function loadProgress(): StoryProgress {
 export function saveProgress(p: StoryProgress): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(p));
+    // The account save picks it up a few seconds later (App listens)
+    window.dispatchEvent(new Event("gambitlab:training"));
   } catch {
     /* private mode or full storage: progress stays in memory for this session */
   }
@@ -324,7 +326,8 @@ export interface StoryBotLevel {
   increment: number; // 0 = no clock
   hints: boolean;
   takeback: boolean;
-  noCaptureUntil?: number; // Grimault: the bot makes no capture before its Nth move
+  noCaptureUntil?: number; // the bot makes no capture before its Nth move
+  dark?: boolean; // Grimault: no move dots, last move, eval bar (Maître: no check either)
   badge?: string; // short rule shown during the game
   objective: string; // shown in the game
 }
@@ -377,6 +380,7 @@ export function botLevelFor(level: GameLevel, mode: StoryMode): StoryBotLevel {
     hints: mode !== "maitre",
     takeback: mode === "normal",
     ...(level.noCaptureUntil && !maitre ? { noCaptureUntil: level.noCaptureUntil } : {}),
+    ...(level.dark ? { dark: true } : {}),
     ...((maitre && level.badgeMaitre) || level.badge ? { badge: (maitre && level.badgeMaitre) || level.badge } : {}),
     objective: level.objective,
   };

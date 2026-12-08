@@ -1,5 +1,6 @@
 import { authed } from "./account";
 import { applySynced, loadJson, saveJson } from "./storage";
+import { applyTraining } from "./trainingSync";
 import { localPayload, mergePayloads, type Payload, type SyncResult } from "./sync";
 import type { GameReviewResponse } from "@gambitlab/protocol";
 import { allCachedReviews, cacheReviewByKey, keyOf, REVIEW_VERSION } from "./reviewCache";
@@ -34,6 +35,7 @@ async function run(serverUrl: string, userId: string): Promise<SyncResult> {
     let merged = remote.data ? mergePayloads(local, remote.data) : mergePayloads(local, local);
     if (first && remote.data?.settings) merged = { ...merged, settings: remote.data.settings };
     const applied = applySynced(merged.games, merged.deleted, merged.settings);
+    applyTraining(merged.training);
     const normal = remote.data && mergePayloads(remote.data, remote.data);
     if (normal && JSON.stringify(normal) === JSON.stringify(merged)) return done(userId, applied);
     try {

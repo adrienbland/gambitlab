@@ -56,6 +56,7 @@ import {
   type PlayerProfile,
   type ProfileInsights,
   type PuzzleStats,
+  type StorySummary,
   type SharedGame,
   type RoomStatePayload,
   type ServerHealthStatus,
@@ -73,6 +74,7 @@ import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions"
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
+import { TitleAura, TitlePicker } from "./components/titles/Titles";
 import { MODE_LABEL, StoryScreen, recordBotLevelResult, type StoryBotLevel } from "./components/story";
 import { LessonsScreen } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
@@ -398,13 +400,18 @@ export function App() {
     profile: PlayerProfile;
     insights?: ProfileInsights | null;
     puzzles?: PuzzleStats | null;
+    story?: StorySummary | null;
     games?: SavedGameRecord[];
     gamesNote?: string;
     own?: boolean;
   } | null>(null);
   const myName = settings.name.trim() || "Joueur";
   const myInsights = useMemo(() => profileInsights(games), [games]);
-  const myProfile = useMemo(() => toPublicProfile(settings, games, account?.photo), [settings, games, account?.photo]);
+  const myProfile = useMemo(
+    () => ({ ...toPublicProfile(settings, games, account?.photo), ...(account?.title ? { title: account.title } : {}) }),
+    [settings, games, account?.photo, account?.title],
+  );
+  const [titlesOpen, setTitlesOpen] = useState(false);
   /** Opens a player page; "Retour" comes back to where it was opened from */
   const showPlayer = (page: NonNullable<typeof playerPage>) => {
     setPlayerPage(page);
@@ -641,6 +648,13 @@ export function App() {
     if (account) void runSync().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account?.id]);
+
+  // Story stars and finished lessons go to the account save too
+  useEffect(() => {
+    const bump = () => setDirty((n) => n + 1);
+    window.addEventListener("gambitlab:training", bump);
+    return () => window.removeEventListener("gambitlab:training", bump);
+  }, []);
 
   // Send local changes a few seconds after the last one
   useEffect(() => {
@@ -1999,7 +2013,11 @@ export function App() {
 
   // ------------------------------------------------------------------- Players
   const material = useMemo(() => getMaterialSummary(boardFen, tree.root.fen), [boardFen, tree]);
-  const myAvatar = <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} />;
+  const myAvatar = (
+    <TitleAura id={account?.title} small>
+      <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} />
+    </TitleAura>
+  );
 
   const renderPlayer = (side: Side) => {
     const common = {
@@ -2016,8 +2034,11 @@ export function App() {
           {...common}
           name={name ?? "En attente d'un joueur..."}
           subtitle={room.yourColor === side ? "Toi" : undefined}
+          title={profile?.title}
           avatar={
-            <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} photo={profile?.photo} />
+            <TitleAura id={profile?.title} small>
+              <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} photo={profile?.photo} />
+            </TitleAura>
           }
           onShowProfile={
             name && profile
@@ -2041,6 +2062,7 @@ export function App() {
           {...common}
           name={isBot ? (match.story?.opponentName ?? `Bot ${meta.label}`) : myName}
           subtitle={isBot ? (match.story ? `Histoire · ${MODE_LABEL[match.story.mode]}` : `${match.elo} Elo`) : undefined}
+          title={isBot ? null : account?.title}
           avatar={
             isBot ? (
               <div className="w-9 h-9 rounded-xl bg-zinc-700 text-zinc-100 flex items-center justify-center">
@@ -2279,6 +2301,8 @@ export function App() {
     `${Math.ceil(sans.length / 2)} coup${sans.length > 2 ? "s" : ""}`,
     ...(opening ? [opening.name] : []),
   ];
+  // Grimault's rule: the story game is played in the dark until it ends
+  const storyDark = screen === "bot_match" && !!match?.story?.dark && !matchResult && !endKey;
   const gameOver =
     !endKey || closedEnd === endKey
       ? null
@@ -2716,6 +2740,7 @@ export function App() {
                   profile: p.profile,
                   insights: p.insights ?? null,
                   puzzles: p.puzzles ?? null,
+                  story: p.story ?? null,
                   games: p.games?.map((g) => sharedToRecord(f.id, g)),
                   gamesNote: p.gamesHidden ? `${p.name} préfère garder ses parties pour lui.` : p.games ? undefined : "Ses parties ne sont pas encore enregistrées sur son compte.",
                 });
@@ -3513,12 +3538,17 @@ export function App() {
         />
       )}
 
+      {titlesOpen && account && (
+        <TitlePicker serverUrl={serverUrl} onClose={() => setTitlesOpen(false)} onEquipped={(id) => setAccount({ ...account, title: id })} />
+      )}
       {screen === "profile" && (
         <PlayerPage
           name={myName}
           profile={myProfile}
           insights={myInsights}
           puzzles={myPuzzles}
+          serverUrl={serverUrl}
+          onTitles={account ? () => setTitlesOpen(true) : undefined}
           games={games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30)}
           own
           editing={editProfile}
@@ -3697,7 +3727,7 @@ export function App() {
             )}
             <div className="board-row relative flex items-center gap-2.5">
               {((screen === "analysis" && (!drill || ((drill.status === "right" || drill.status === "revealed") && !stepping))) ||
-                (screen === "bot_match" && settings.showEvalInMatch)) && (
+                (screen === "bot_match" && settings.showEvalInMatch && !storyDark)) && (
                 <EvalBar {...barEval} orientation={orientation} horizontal={phone} />
               )}
               {gameOver && <GameOver {...gameOver} />}
@@ -3726,17 +3756,29 @@ export function App() {
                       }
                     : undefined
                 }
-                isCheck={status.isCheck && !previewing}
+                isCheck={status.isCheck && !previewing && !(storyDark && match?.story?.mode === "maitre")}
                 theme={settings.boardTheme}
                 coordinates={settings.coordinates}
-                showDests={settings.showDests}
-                highlightLastMove={settings.highlightLastMove}
+                showDests={settings.showDests && !storyDark}
+                highlightLastMove={settings.highlightLastMove && !storyDark}
                 animationMs={settings.animationMs}
                 autoQueen={settings.autoQueen}
                 premoves={settings.premoves && (screen === "bot_match" || screen === "multiplayer_match")}
                 autoShapes={shapes}
                 onMove={onBoardMove}
               />
+              {storyDark && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 rounded-md"
+                  style={{
+                    background:
+                      match?.story?.mode === "maitre"
+                        ? "radial-gradient(circle at 50% 55%, rgba(232,160,64,.10) 0%, rgba(10,7,8,.35) 35%, rgba(10,7,8,.8) 80%)"
+                        : "radial-gradient(circle at 50% 55%, rgba(232,160,64,.12) 0%, rgba(10,7,8,.32) 38%, rgba(10,7,8,.78) 85%)",
+                  }}
+                />
+              )}
             </div>
             <div className="board-col">{renderPlayer(orientation)}</div>
             {screen === "analysis" && !drill && (
