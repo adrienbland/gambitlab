@@ -53,6 +53,7 @@ import { registerSiteRoutes } from "./site.js";
 import { registerPuzzleRoutes } from "./puzzles.js";
 import { registerTitleRoutes } from "./titles.js";
 import { registerRatingRoutes } from "./ratings.js";
+import { createMaia } from "./maia.js";
 import { registerLichessRoutes } from "./lichess.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
@@ -84,6 +85,7 @@ const scanEngines = Array.from(
 StockfishPool.onFailure = (f) =>
   monitor.record({ kind: "engine_failure", detail: `${f.error} · profondeur ${f.depth} · ${f.fen}`.slice(0, 300) });
 const analyze: AnalyzeFn = (fen, depth, multipv) => stockfish.analyze(fen, depth, multipv);
+const maia = createMaia(path.join(REPO_ROOT, "apps/server/engines"));
 
 interface RoomClient {
   socket: WebSocket;
@@ -605,6 +607,7 @@ app.get("/api/health", async (): Promise<ServerHealthStatus> => {
     version: SERVER_VERSION,
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
+    maiaAvailable: maia.available(),
     ollamaAvailable,
     ollamaModel: OLLAMA_MODEL,
     uptimeSeconds: Math.floor(process.uptime()),
@@ -693,7 +696,16 @@ app.post("/api/engine/bot-move", { config: { rateLimit: { max: 120, timeWindow: 
     });
   }
 
-  return chooseBotMove(analyze, { fen, movesSan, bot });
+  // Human-like bot: Maia's move, Stockfish only for the evaluation shown
+  if (bot.engine === "maia1" && maia.available() && !bot.noCapture) {
+    const uci = await maia.move(fen, bot.elo);
+    const node = uci ? tree.playUci(uci) : null;
+    if (uci && node) {
+      const quick = await analyze(node.fen, 8, 1).catch(() => null);
+      return { uci, san: node.san ?? "", evalCpWhite: quick?.lines[0]?.evalCpWhite ?? 0, source: "style_engine", flavorLine: "" };
+    }
+  }
+  return chooseBotMove(analyze, { fen, movesSan, bot: bot.engine === "maia1" ? { ...bot, engine: "maia2" } : bot });
 });
 
 app.post(

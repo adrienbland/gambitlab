@@ -69,7 +69,9 @@ export async function fetchBotMove(
   movesSan: string[],
   bot: BotConfig,
 ): Promise<BotMoveResponse> {
-  return localFirst(() => chooseBotMove(localAnalyze, { fen, movesSan, bot }), async () => {
+  // Maia runs on the server only
+  const run = bot.engine === "maia1" ? (_l: unknown, remote: () => Promise<BotMoveResponse>) => remote() : localFirst;
+  return run(() => chooseBotMove(localAnalyze, { fen, movesSan, bot }), async () => {
     const base = serverUrl.replace(/\/$/, "");
     const ask = () =>
       apiFetch(`${base}/api/engine/bot-move`, {

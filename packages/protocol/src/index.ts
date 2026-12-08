@@ -94,7 +94,8 @@ export const BOT_PLAYSTYLE_CATALOG: Record<BotPlaystyle, PlaystyleMetadata> = {
 };
 
 export const BotConfigSchema = z.object({
-  engine: z.enum(["maia2", "stockfish17"]),
+  /** "maia1": human-like bot (Maia, 1100 to 1900), played by the server */
+  engine: z.enum(["maia2", "stockfish17", "maia1"]),
   elo: z.number().int().min(400).max(3200),
   adaptive: z.boolean().default(false),
   playstyle: BotPlaystyleSchema.default("human_balanced"),
@@ -695,6 +696,8 @@ export interface ServerHealthStatus {
   version: string;
   activeRooms: number;
   stockfishAvailable: boolean;
+  /** Human-like Maia bots installed on the server (since 0.7.23) */
+  maiaAvailable?: boolean;
   ollamaAvailable: boolean;
   ollamaModel: string;
   uptimeSeconds: number;

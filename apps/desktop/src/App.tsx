@@ -1305,7 +1305,7 @@ export function App() {
     };
     void Promise.all([
       match.demo ? demoMove() : fetchBotMove(serverUrl, t.current.fen, sansOf(t.getPathToCurrent()), {
-        engine: "maia2",
+        engine: settings.botHuman && health?.maiaAvailable && !match.story && match.elo >= 1050 && match.elo <= 1950 && matchTree.current.root.fen === INITIAL_FEN ? "maia1" : "maia2",
         elo: match.elo,
         adaptive: false,
         playstyle: match.playstyle,
@@ -3338,6 +3338,8 @@ export function App() {
                 elo={settings.botElo}
                 level={getTrainingLevel().set ? getTrainingLevel().r : 1200}
                 onPick={(p) => update(p)}
+                human={health?.maiaAvailable ? !!settings.botHuman : null}
+                onHuman={(botHuman) => update({ botHuman })}
               />
               <MatchOptions
                 value={{

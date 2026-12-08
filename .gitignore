@@ -37,3 +37,7 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Maia bots: lc0 and its weights (downloaded/compiled, see docs/RESSOURCES.md)
+apps/server/engines/*
+!apps/server/engines/.gitkeep

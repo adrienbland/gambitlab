@@ -22,7 +22,7 @@ mkdir -p "$DIR/apps/server/data" "$DIR/apps/desktop/src-tauri"
 rm -rf "$DIR/apps/server/dist" "$DIR/apps/server/site" "$DIR/apps/server/content"
 cp -r apps/server/dist apps/server/site apps/server/content apps/server/package.json "$DIR/apps/server/"
 cp CHANGELOG.md package.json "$DIR/"
-for link in node_modules packages apps/server/node_modules apps/desktop/src-tauri/binaries; do
+for link in node_modules packages apps/server/node_modules apps/server/engines apps/desktop/src-tauri/binaries; do
   ln -sfn "$ROOT/$link" "$DIR/$link"
 done
 (cd apps/desktop && VITE_BASE=/app/ npx vite build --outDir "$DIR/apps/server/webapp" --emptyOutDir >/dev/null 2>&1)
