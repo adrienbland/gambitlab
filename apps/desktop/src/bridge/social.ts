@@ -2,6 +2,8 @@ import { authed } from "./account";
 
 /** Same shapes as the server (apps/server/src/social.ts). */
 export interface SocialPerson {
+  /** The #number after the pseudo */
+  tag?: string | null;
   /** Equipped title id, or null */
   title?: string | null;
   id: string;
@@ -27,6 +29,8 @@ export interface SocialInvite {
 }
 export interface SocialState {
   friendCode: string;
+  /** "Adrien#CEO": what friends type to add me */
+  handle?: string;
   friends: SocialFriend[];
   incoming: SocialPerson[];
   outgoing: SocialPerson[];

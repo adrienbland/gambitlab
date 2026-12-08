@@ -2,6 +2,17 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.26] - 2026-12-09
+
+### Nouveau
+- **Pseudo#numéro** : chaque joueur a un numéro après son pseudo (Garix#4821). Pour ajouter un ami, tape son pseudo et son numéro dans le panneau Amis : plus besoin de code. L'ancien code ami marche encore. Le tien s'affiche en haut du panneau Amis, avec un bouton pour le copier.
+- **Règles des pseudos** : 3 à 20 caractères, lettres, chiffres, espace et _ - . ' seulement, sans mot réservé ni insulte. On peut changer de pseudo une fois tous les 30 jours (quitter « Joueur » est gratuit), et on garde son numéro quand c'est possible.
+- **Comptes déjà créés** : chacun reçoit un numéro. Si ton pseudo ne respecte pas les règles, l'app te demande d'en choisir un nouveau (changement gratuit).
+- **Nouveau titre !** : quand tu gagnes un titre, une fenêtre te l'annonce, avec son effet, et te propose de le porter tout de suite.
+
+### Changé
+- Le pseudo se change avec le bouton « Changer » de ton profil (vérifié pendant que tu tapes), et non plus en direct.
+
 ## [0.7.25] - 2026-12-09
 
 ### Corrigé

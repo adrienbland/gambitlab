@@ -49,6 +49,7 @@ function Tile({ label, value, hint }: { label: string; value: string | number; h
  */
 export function PlayerPage({
   name,
+  tag,
   profile,
   insights,
   puzzles,
@@ -67,6 +68,8 @@ export function PlayerPage({
   finalFen,
 }: {
   name: string;
+  /** The #number after the pseudo */
+  tag?: string;
   profile: PlayerProfile;
   insights?: ProfileInsights | null;
   /** Puzzle figures, when the player has played some */
@@ -108,6 +111,7 @@ export function PlayerPage({
         <div className="min-w-0 flex-1 space-y-2">
           <h1 className="font-display text-4xl text-white break-words">
             {name}
+            {tag && <span className="font-sans text-2xl font-normal text-zinc-500">#{tag}</span>}
             {own && <span className="ml-3 align-middle text-sm font-sans font-semibold text-amber-300">C'est toi</span>}
           </h1>
           {own && onTitles ? <TitleButton id={profile.title} onOpen={onTitles} /> : profile.title && <TitleTag id={profile.title} className="text-base" />}

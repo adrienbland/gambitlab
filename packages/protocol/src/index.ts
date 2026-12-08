@@ -488,6 +488,8 @@ export interface SharedGame {
 /** A friend's full profile page (GET /api/friends/:id/profile) */
 export interface FriendProfileResponse {
   name: string;
+  /** The #number after the pseudo (since 0.7.26) */
+  tag?: string;
   profile: PlayerProfile;
   insights?: ProfileInsights;
   games?: SharedGame[];
@@ -791,3 +793,4 @@ export interface DailyBoardEntry {
 }
 
 export * from "./titles.js";
+export * from "./pseudo.js";

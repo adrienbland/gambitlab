@@ -81,6 +81,8 @@ import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
 import { TitleAura, TitlePicker } from "./components/titles/Titles";
+import { NewTitlePopup } from "./components/titles/NewTitle";
+import { MustRename } from "./components/PseudoEditor";
 import { ContextMenuHost, menuProps } from "./components/ContextMenu";
 import { ReferencePanel } from "./components/ReferencePanel";
 import { MODE_LABEL, StoryScreen, accuracyBonusOf, recordBotLevelResult, settleAccuracyBonus, type StoryBotLevel } from "./components/story";
@@ -349,6 +351,8 @@ export function App() {
   }, []);
   const serverUrl = channel().test ? channel().url : (settings.serverUrl ?? resolveDefaultServerUrl());
   const serverUrlRef = useRef(serverUrl);
+  /** Bumped after each account sync, to look for newly earned titles */
+  const [titleCheck, setTitleCheck] = useState(0);
   /** Rated matchmaking: waiting for an opponent */
   const [seek, setSeek] = useState<SeekState | null>(null);
   const matchedRef = useRef<(code: string) => void>(() => {});
@@ -367,6 +371,11 @@ export function App() {
   const [byokApiKey, setByokApiKey] = useState("");
   /** Optional account (sign-in through GitHub...) */
   const [account, setAccount] = useState<Account | null>(() => loadAccount()?.account ?? null);
+  useEffect(() => {
+    if (!account) return;
+    const t = setInterval(() => document.visibilityState === "visible" && setTitleCheck((n) => n + 1), 120_000);
+    return () => clearInterval(t);
+  }, [account?.id]);
 
   // Bots and creating rooms need an account: ask, then carry on with what was asked
   const accountRef = useRef<Account | null>(account);
@@ -431,6 +440,7 @@ export function App() {
   /** The player page on screen: a friend's (from the server), an opponent's or the player's own */
   const [playerPage, setPlayerPage] = useState<{
     name: string;
+    tag?: string;
     profile: PlayerProfile;
     insights?: ProfileInsights | null;
     puzzles?: PuzzleStats | null;
@@ -439,7 +449,7 @@ export function App() {
     gamesNote?: string;
     own?: boolean;
   } | null>(null);
-  const myName = settings.name.trim() || "Joueur";
+  const myName = account?.name || settings.name.trim() || "Joueur";
   const myInsights = useMemo(() => profileInsights(games), [games]);
   const myProfile = useMemo(
     () => ({ ...toPublicProfile(settings, games, account?.photo), ...(account?.title ? { title: account.title } : {}) }),
@@ -641,6 +651,8 @@ export function App() {
       const r = await accountSyncNow(serverUrl, acc.id);
       setGames(r.games);
       setSettings(r.settings);
+      // The save is on the server: new titles may be earned
+      setTitleCheck((n) => n + 1);
       // Analyses in the background; new ones refresh the levels shown in Mes parties
       void syncReviews(serverUrl)
         .then((n) => n > 0 && setGames((g) => [...g]))
@@ -2824,11 +2836,16 @@ export function App() {
     const t = setTimeout(() => {
       void authed(serverUrl, "/api/me", {
         method: "PATCH",
-        body: JSON.stringify({ name: settings.name, avatar: settings.avatar, color: settings.avatarColor }),
+        body: JSON.stringify({ avatar: settings.avatar, color: settings.avatarColor }),
       }).catch(() => {});
     }, 1500);
     return () => clearTimeout(t);
-  }, [account?.id, serverUrl, settings.name, settings.avatar, settings.avatarColor]);
+  }, [account?.id, serverUrl, settings.avatar, settings.avatarColor]);
+  // Signed in, the pseudo is the account's (changed only through the pseudo editor)
+  useEffect(() => {
+    if (account && account.name && settings.name !== account.name) update({ name: account.name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.name, settings.name]);
   /** Friend to invite as soon as the room exists */
   const inviting = useRef<SocialFriend | null>(null);
   const [inviteNotice, setInviteNotice] = useState<string | null>(null);
@@ -2906,6 +2923,7 @@ export function App() {
                 }
                 showPlayer({
                   name: p.name,
+                  tag: p.tag,
                   profile: p.profile,
                   insights: p.insights ?? null,
                   puzzles: p.puzzles ?? null,
@@ -3745,12 +3763,30 @@ export function App() {
       )}
 
       <ContextMenuHost />
+      {account?.mustRename && (
+        <MustRename
+          serverUrl={serverUrl}
+          account={account}
+          onChanged={(next) => {
+            setAccount({ ...account, ...next });
+            update({ name: next.name });
+          }}
+        />
+      )}
+      <NewTitlePopup
+        serverUrl={serverUrl}
+        accountId={account?.id ?? null}
+        check={titleCheck}
+        avatar={<Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-20 h-20 text-2xl" />}
+        onEquipped={(id) => account && setAccount({ ...account, title: id })}
+      />
       {titlesOpen && account && (
         <TitlePicker serverUrl={serverUrl} onClose={() => setTitlesOpen(false)} onEquipped={(id) => setAccount({ ...account, title: id })} />
       )}
       {screen === "profile" && (
         <PlayerPage
           name={myName}
+          tag={account?.tag}
           profile={myProfile}
           insights={myInsights}
           puzzles={myPuzzles}
