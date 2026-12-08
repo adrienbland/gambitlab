@@ -123,16 +123,25 @@ function eloUpdate(p: StoryProgress, opponent: number, score: number) {
 
 /* --------------------------------------- Level rating E ------------------------------------ */
 
-const MODE_OFFSET: Record<StoryMode, number> = { normal: -200, difficile: 0, maitre: 200 };
+const MODE_OFFSET: Record<StoryMode, number> = { normal: 0, difficile: 200, maitre: 400 };
 
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 };
 
-/** E = R + mode + world + rank + boss, in [300, 2800] */
+/**
+ * E = R + mode + the level's place in the chapter, in [300, 2 800].
+ * Normal, relative to R: world 1 starts at -300, each world +75, each level +10, so a world's levels
+ * stay below its boss; a mini-boss is +60 over its spot, a boss +150 over its world's start, the
+ * final boss +200. Difficile is +200 and Maître +400 over Normal.
+ */
+const WORLD_BASE = [-300, -225, -150, -75, 0];
 export function computeLevelElo(level: StoryLevel, mode: StoryMode, r: number): number {
-  const e = r + MODE_OFFSET[mode] + (level.world - 1) * 50 + (level.n - 1) * 15 + level.offset;
+  const base = WORLD_BASE[Math.min(WORLD_BASE.length, Math.max(1, level.world)) - 1]!;
+  const boss = "boss" in level ? level.boss : undefined;
+  const place = boss === "final" ? 200 : boss === "boss" ? 150 : (level.n - 1) * 10 + (boss === "mini" ? 60 : 0);
+  const e = r + MODE_OFFSET[mode] + base + place;
   return Math.max(300, Math.min(2800, Math.round(e)));
 }
 
