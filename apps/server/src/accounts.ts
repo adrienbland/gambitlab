@@ -162,6 +162,8 @@ export interface AccountUser {
   color: string;
   /** Own picture, served by us ("/api/photos/<id>?v=<n>"), or null */
   photo: string | null;
+  /** Equipped title id, or null */
+  title: string | null;
   createdAt: number;
   identities: { provider: string; login: string }[];
 }
@@ -196,6 +198,8 @@ export function registerAccountRoutes(
   if (!columns.includes("avatar")) db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT 'knight'");
   if (!columns.includes("color")) db.exec("ALTER TABLE users ADD COLUMN color TEXT NOT NULL DEFAULT 'amber'");
   if (!columns.includes("photo_v")) db.exec("ALTER TABLE users ADD COLUMN photo_v INTEGER NOT NULL DEFAULT 0");
+  // Equipped title id (titles.ts)
+  if (!columns.includes("title")) db.exec("ALTER TABLE users ADD COLUMN title TEXT");
   const photoDir = path.join(path.dirname(dbFile), "photos");
   fs.mkdirSync(photoDir, { recursive: true });
   const photoFiles = (id: string) => ["webp", "jpg"].map((ext) => path.join(photoDir, `${id}.${ext}`));
@@ -210,7 +214,7 @@ export function registerAccountRoutes(
     session: db.prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?"),
     touchSession: db.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?"),
     touchUser: db.prepare("UPDATE users SET last_seen = ? WHERE id = ?"),
-    user: db.prepare("SELECT id, name, avatar, color, photo_v, created_at FROM users WHERE id = ?"),
+    user: db.prepare("SELECT id, name, avatar, color, photo_v, title, created_at FROM users WHERE id = ?"),
     setPhoto: db.prepare("UPDATE users SET photo_v = ? WHERE id = ?"),
     withPhotos: db.prepare("SELECT id, name, photo_v FROM users WHERE photo_v > 0 ORDER BY name"),
     identities: db.prepare("SELECT provider, login FROM identities WHERE user_id = ?"),
@@ -238,7 +242,7 @@ export function registerAccountRoutes(
   };
 
   const userOf = (id: string): AccountUser | null => {
-    const u = q.user.get(id) as { id: string; name: string; avatar: string; color: string; photo_v: number; created_at: number } | undefined;
+    const u = q.user.get(id) as { id: string; name: string; avatar: string; color: string; photo_v: number; title: string | null; created_at: number } | undefined;
     if (!u) return null;
     return {
       id: u.id,
@@ -246,6 +250,7 @@ export function registerAccountRoutes(
       avatar: u.avatar,
       color: u.color,
       photo: photoPath(u.id, u.photo_v),
+      title: u.title ?? null,
       createdAt: u.created_at,
       identities: q.identities.all(id) as AccountUser["identities"],
     };

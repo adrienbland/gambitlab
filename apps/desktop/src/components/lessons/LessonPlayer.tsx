@@ -229,6 +229,17 @@ export function LessonPlayer({
 
   // --------------------------------------------------------------------------- Quiz steps
 
+  // Answers in a new order each time, so the right one is never always in the same place
+  const order = useMemo(() => {
+    const n = step.type === "quiz" ? step.answers.length : 0;
+    const o = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [o[i], o[j]] = [o[j]!, o[i]!];
+    }
+    return o;
+  }, [step]);
+
   const answer = (i: number) => {
     if (step.type !== "quiz" || chosen !== null) return;
     setChosen(i);
@@ -344,7 +355,8 @@ export function LessonPlayer({
 
         {!finished && step.type === "quiz" && (
           <div className="space-y-2">
-            {step.answers.map((a, i) => {
+            {order.map((i, pos) => {
+              const a = step.answers[i]!;
               const picked = chosen === i;
               const reveal = chosen !== null;
               const tone = !reveal
@@ -363,7 +375,7 @@ export function LessonPlayer({
                   className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-sm transition ${tone}`}
                 >
                   <span className="w-6 h-6 rounded-lg bg-black/30 flex items-center justify-center text-xs font-bold shrink-0">
-                    {reveal && a.correct ? <Check className="w-4 h-4" /> : reveal && picked ? <X className="w-4 h-4" /> : "ABCD"[i]}
+                    {reveal && a.correct ? <Check className="w-4 h-4" /> : reveal && picked ? <X className="w-4 h-4" /> : "ABCD"[pos]}
                   </span>
                   <span className="flex-1">{a.text}</span>
                 </button>

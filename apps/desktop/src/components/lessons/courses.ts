@@ -1,3 +1,4 @@
+import { MORE_COURSES } from "./coursesMore";
 import type { Course, Lesson } from "./types";
 
 /**
@@ -255,8 +256,8 @@ const king: Lesson = {
       say: "Peut-on prendre le roi adverse ?",
       answers: [
         { text: "Non : on le menace, mais on ne le prend jamais", correct: true },
-        { text: "Oui, comme les autres pièces" },
-        { text: "Seulement avec la dame" },
+        { text: "Oui, avec n'importe quelle pièce qui l'attaque" },
+        { text: "Seulement avec la dame ou une tour adverse" },
       ],
       explain: "On met le roi en échec, puis échec et mat. La partie s'arrête avant qu'il soit pris.",
     },
@@ -640,7 +641,7 @@ const stalemate: Lesson = {
     {
       type: "quiz",
       say: "Les blancs ont une dame en plus. Qui gagne ?",
-      answers: [{ text: "Personne : c'est nul", correct: true }, { text: "Les blancs" }, { text: "Les noirs" }],
+      answers: [{ text: "Personne : c'est nul", correct: true }, { text: "Les blancs, ils ont plus de pièces" }, { text: "Les noirs, leur roi est coincé" }],
       explain: "Le pat donne une partie nulle, même avec une dame en plus. Une victoire qui s'évapore.",
     },
     {
@@ -751,8 +752,8 @@ const fork: Lesson = {
       say: "Pourquoi une fourchette gagne-t-elle souvent une pièce ?",
       answers: [
         { text: "L'adversaire ne joue qu'un coup : il ne sauve qu'une pièce", correct: true },
-        { text: "Parce que le cavalier vaut plus" },
-        { text: "Parce que c'est toujours échec" },
+        { text: "Parce que le cavalier vaut plus que les pièces attaquées" },
+        { text: "Parce qu'une fourchette donne toujours échec au roi" },
       ],
       explain: "Un coup pour l'adversaire, deux menaces pour toi. Une des deux passe.",
     },
@@ -802,8 +803,8 @@ const pin: Lesson = {
     {
       type: "quiz",
       say: "Une pièce clouée contre son roi peut-elle bouger ?",
-      answers: [{ text: "Non, son roi serait en échec", correct: true }, { text: "Oui, si elle prend" }, { text: "Oui, d'une case" }],
-      explain: "Jamais : aucun coup ne doit laisser son roi en échec. Le clouage contre le roi est absolu.",
+      answers: [{ text: "Pas en quittant la ligne : son roi serait en échec", correct: true }, { text: "Oui, partout : c'est le roi qui se défendra" }, { text: "Oui, mais seulement d'une case à la fois" }],
+      explain: "Elle peut glisser sur la ligne, ou prendre la pièce qui la cloue. Mais quitter la ligne laisserait son roi en échec : interdit.",
     },
   ],
 };
@@ -846,8 +847,8 @@ const discovered: Lesson = {
       say: "Qu'est-ce qu'une attaque à la découverte ?",
       answers: [
         { text: "Bouger une pièce pour libérer l'attaque d'une autre", correct: true },
-        { text: "Attaquer une pièce cachée" },
-        { text: "Un échec avec le cavalier" },
+        { text: "Attaquer une pièce cachée derrière une autre" },
+        { text: "Un échec donné par un cavalier qui saute" },
       ],
       explain: "La pièce qui bouge crée sa propre menace, et celle de derrière attaque aussi. Deux coups en un.",
     },
@@ -903,17 +904,6 @@ const backRank: Lesson = {
 
 // ---------------------------------------------------------------------------- Catalogue
 
-/** A course announced in the catalogue, without lessons yet. */
-const soon = (id: string, title: string, description: string, level: Course["level"], category: Course["category"]): Course => ({
-  id,
-  title,
-  description,
-  level,
-  category,
-  lessons: [],
-  soon: true,
-});
-
 export const COURSES: Course[] = [
   {
     id: "learn-to-play",
@@ -931,14 +921,7 @@ export const COURSES: Course[] = [
     category: "tactics",
     lessons: [hanging, fork, pin, discovered, backRank],
   },
-  soon("opening-principles", "Bien commencer une partie", "Le centre, le développement, le roque : les trois idées de toute ouverture.", "beginner", "openings"),
-  soon("basic-endgames", "Finales de base", "Mater avec la dame, avec la tour, et pousser un pion jusqu'au bout.", "beginner", "endgames"),
-  soon("italian", "L'italienne et la française", "Les deux ouvertures préférées de Maître Aurèle, coup par coup.", "intermediate", "openings"),
-  soon("middlegame-plans", "Trouver un plan", "Que faire quand il n'y a rien à prendre ?", "intermediate", "middlegame"),
-  soon("combinations", "Combinaisons", "Sacrifices, déviations et attraction : les tactiques en plusieurs coups.", "advanced", "tactics"),
-  soon("pawn-structures", "Structures de pions", "Pions isolés, doublés, passés : lire une position à ses pions.", "advanced", "strategy"),
-  soon("rook-endgames", "Finales de tours", "Lucena, Philidor et les autres. Les finales les plus fréquentes.", "expert", "endgames"),
-  soon("prophylaxis", "La prophylaxie", "Empêcher les plans adverses avant qu'ils naissent.", "expert", "strategy"),
+  ...MORE_COURSES,
 ];
 
 export function findLesson(lessonId: string): { course: Course; lesson: Lesson; index: number } | null {

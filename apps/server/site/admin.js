@@ -167,7 +167,8 @@ async function askRelease(action, version, text) {
 async function refresh() {
   await refreshReleases();
   const query = new URLSearchParams({ kind: $("kind").value, client, problems: $("problems").checked ? "1" : "" });
-  const [o, players, events, blocks, messages, photos] = await Promise.all([api("overview"), api("players"), api(`events?${query}`), api("blocks"), api("messages"), api("photos")]);
+  const [o, players, events, blocks, messages, photos, titles] = await Promise.all([api("overview"), api("players"), api(`events?${query}`), api("blocks"), api("messages"), api("photos"), api("titles")]);
+  renderTitles(titles);
   const blocked = new Set(blocks.map((b) => b.client));
   $("login").hidden = true;
   $("app").hidden = false;
@@ -332,3 +333,41 @@ $("clear").addEventListener("click", () => {
   void refresh();
 });
 void start();
+
+// ------------------------------------------------------------------ Titles given by hand
+const RARITY = { mythique: "Mythique", legendaire: "Légendaire", epique: "Épique", rare: "Rare", commun: "Commun" };
+let titleLabels = {};
+function renderTitles({ titles, grants }) {
+  titleLabels = Object.fromEntries(titles.map((t) => [t.id, `${t.label} (${RARITY[t.rarity]})`]));
+  const select = $("titleId");
+  if (!select.options.length) {
+    // Titles meant to be given first, then every other one (to reward someone by hand)
+    for (const t of [...titles.filter((t) => t.grant), ...titles.filter((t) => !t.grant)]) {
+      const o = document.createElement("option");
+      o.value = t.id;
+      o.textContent = `${t.grant ? "★ " : ""}${titleLabels[t.id]}`;
+      select.append(o);
+    }
+  }
+  fill(
+    "titleGrants",
+    grants.map((g) =>
+      action(row([g.name, titleLabels[g.titleId] ?? g.titleId, when(g.at)]), "Retirer", async () => {
+        if (window.confirm(`Retirer le titre « ${titleLabels[g.titleId] ?? g.titleId} » à ${g.name} ?`)) await post("titles/revoke", { userId: g.userId, titleId: g.titleId });
+      }),
+    ),
+    4,
+    "Aucun titre donné pour l'instant.",
+  );
+}
+$("titleForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await post("titles/grant", { who: $("titleWho").value, titleId: $("titleId").value });
+    $("titleInfo").textContent = "Titre donné.";
+    $("titleWho").value = "";
+    void refresh();
+  } catch (err) {
+    $("titleInfo").textContent = err.message;
+  }
+});

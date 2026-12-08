@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronRight, Lock, Play, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Lock, Play, Sparkles } from "lucide-react";
 import type { BoardLook } from "../puzzles/PuzzlePlayer";
 import { AureleSays } from "./Aurele";
 import { aureleLine } from "./aureleArt";
@@ -22,6 +22,11 @@ export function LessonsScreen({ look, onBack }: { look: BoardLook; onBack: () =>
   const [category, setCategory] = useState<LessonCategory | null>(null);
   const [welcome] = useState(() => aureleLine("welcome"));
 
+  // The course being worked on: started and not finished, else the first not finished
+  const currentCourse = useMemo(() => {
+    const live = COURSES.filter((c) => !c.soon && coursePercent(c, progress) < 100);
+    return (live.find((c) => c.lessons.some((l) => progress.done[l.id])) ?? live[0])?.id ?? null;
+  }, [progress]);
   const shown = useMemo(
     () => COURSES.filter((c) => (!level || c.level === level) && (!category || c.category === category)),
     [level, category],
@@ -111,17 +116,84 @@ export function LessonsScreen({ look, onBack }: { look: BoardLook; onBack: () =>
           Aucun cours pour ce choix. Pas encore : la cave se remplit petit à petit.
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {shown.map((course) => (
-            <CourseCard key={course.id} course={course} progress={progress} onOpen={(index) => setOpen({ courseId: course.id, index })} />
-          ))}
+        <div className="space-y-3">
+          {LEVELS.filter((l) => shown.some((c) => c.level === l.id)).map((l) => {
+            const courses = shown.filter((c) => c.level === l.id);
+            return (
+              <LevelSection
+                key={l.id}
+                label={l.label}
+                courses={courses}
+                progress={progress}
+                // Opened: the level being worked on, or every level when a filter is on
+                startOpen={level !== null || category !== null || courses.some((c) => c.id === currentCourse)}
+                current={currentCourse}
+                onOpen={(courseId, index) => setOpen({ courseId, index })}
+              />
+            );
+          })}
         </div>
       )}
     </main>
   );
 }
 
-function CourseCard({ course, progress, onOpen }: { course: Course; progress: LessonProgress; onOpen: (index: number) => void }) {
+/** A level of the catalogue, folded behind an arrow */
+function LevelSection({
+  label,
+  courses,
+  progress,
+  startOpen,
+  current,
+  onOpen,
+}: {
+  label: string;
+  courses: Course[];
+  progress: LessonProgress;
+  startOpen: boolean;
+  current: string | null;
+  onOpen: (courseId: string, index: number) => void;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  const lessons = courses.flatMap((c) => c.lessons);
+  const done = lessons.filter((l) => progress.done[l.id]).length;
+  return (
+    <section className="rounded-2xl border border-white/10 bg-zinc-900/40">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-white/[0.03] rounded-2xl"
+      >
+        <ChevronDown className={`w-5 h-5 text-zinc-400 transition-transform ${open ? "" : "-rotate-90"}`} />
+        <h2 className="flex-1 font-display text-lg font-black uppercase text-white">{label}</h2>
+        <span className="text-xs text-zinc-400 tabular-nums">
+          {courses.length} cours · {done} / {lessons.length} leçons
+        </span>
+      </button>
+      {open && (
+        <div className="grid gap-3 px-3 pb-3 md:grid-cols-2 items-start">
+          {courses.map((course) => (
+            <CourseCard key={course.id} course={course} progress={progress} startOpen={course.id === current} onOpen={(index) => onOpen(course.id, index)} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CourseCard({
+  course,
+  progress,
+  onOpen,
+  startOpen = false,
+}: {
+  course: Course;
+  progress: LessonProgress;
+  onOpen: (index: number) => void;
+  startOpen?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(startOpen);
   const pct = coursePercent(course, progress);
   const resume = nextLessonIndex(course, progress);
   const started = course.lessons.some((l) => progress.done[l.id]);
@@ -142,20 +214,26 @@ function CourseCard({ course, progress, onOpen }: { course: Course; progress: Le
   }
 
   return (
-    <article className="rounded-2xl bg-zinc-900/80 border border-white/10 p-5 flex flex-col gap-4">
-      <div className="flex items-start gap-4">
-        <div className="flex-1 min-w-0 space-y-2">
+    <article className="rounded-2xl bg-zinc-900/80 border border-white/10 p-4 flex flex-col gap-3">
+      <div className="flex items-start gap-3">
+        <Ring value={pct} size={48} />
+        <div className="flex-1 min-w-0 space-y-1">
           <Tags course={course} />
-          <h2 className="font-display text-xl font-black uppercase leading-tight text-white">{course.title}</h2>
+          <h3 className="font-display text-lg font-black uppercase leading-tight text-white">{course.title}</h3>
           <p className="text-sm text-zinc-400">{course.description}</p>
         </div>
-        <Ring value={pct} size={60} />
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Cacher les leçons" : "Voir les leçons"}
+          onClick={() => setExpanded(!expanded)}
+          className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 shrink-0"
+        >
+          <ChevronDown className={`w-5 h-5 transition-transform ${expanded ? "rotate-180" : ""}`} />
+        </button>
       </div>
 
-      <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden" aria-hidden="true">
-        <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${pct}%` }} />
-      </div>
-
+      {expanded && (
       <ol className="divide-y divide-white/5 rounded-xl border border-white/5 bg-zinc-950/40 overflow-hidden">
         {course.lessons.map((lesson, i) => {
           const done = progress.done[lesson.id];
@@ -185,11 +263,12 @@ function CourseCard({ course, progress, onOpen }: { course: Course; progress: Le
           );
         })}
       </ol>
+      )}
 
       <button
         type="button"
         onClick={() => onOpen(resume)}
-        className="mt-auto flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition"
+        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition"
       >
         <Play className="w-4 h-4" />
         {pct === 100 ? "Revoir le cours" : started ? `Reprendre : ${course.lessons[resume]?.title}` : "Commencer"}

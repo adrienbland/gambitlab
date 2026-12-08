@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { TitleAura, TitleTag } from "./titles/Titles";
 import { ArrowLeft, Ban, Check, ChevronRight, Copy, Flag, MessageCircle, Send, Swords, UserMinus, UserPlus, X } from "lucide-react";
 import { copyTextUniversal } from "../bridge/clipboard";
 import {
@@ -39,10 +40,14 @@ function Person({
     <div className="flex items-center gap-3 py-2">
       {onProfile ? (
         <button type="button" title={`Voir le profil de ${p.name}`} onClick={onProfile} className="rounded-xl hover:ring-2 hover:ring-white/30">
-          <Avatar avatar={p.avatar} color={p.color} photo={p.photo} size="w-9 h-9" />
+          <TitleAura id={p.title}>
+            <Avatar avatar={p.avatar} color={p.color} photo={p.photo} size="w-9 h-9" />
+          </TitleAura>
         </button>
       ) : (
-        <Avatar avatar={p.avatar} color={p.color} photo={p.photo} size="w-9 h-9" />
+        <TitleAura id={p.title}>
+          <Avatar avatar={p.avatar} color={p.color} photo={p.photo} size="w-9 h-9" />
+        </TitleAura>
       )}
       <div className="min-w-0 flex-1">
         {onProfile ? (
@@ -52,6 +57,7 @@ function Person({
         ) : (
           <p className="text-sm font-semibold text-white truncate">{p.name}</p>
         )}
+        {p.title && <TitleTag id={p.title} className="text-[11px] block" />}
         {sub && <p className="text-xs text-zinc-400 truncate">{sub}</p>}
       </div>
       <div className="flex items-center gap-1 shrink-0">{children}</div>
@@ -135,12 +141,15 @@ function Chat({
           <ArrowLeft className="w-4 h-4" />
         </button>
         <button type="button" title={`Voir le profil de ${friend.name}`} onClick={onProfile} className="rounded-xl hover:ring-2 hover:ring-white/30">
-          <Avatar avatar={friend.avatar} color={friend.color} photo={friend.photo} size="w-8 h-8" />
+          <TitleAura id={friend.title}>
+            <Avatar avatar={friend.avatar} color={friend.color} photo={friend.photo} size="w-8 h-8" />
+          </TitleAura>
         </button>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={onProfile} className="block max-w-full text-left text-sm font-semibold text-white truncate hover:underline underline-offset-4">
             {friend.name}
           </button>
+          {friend.title && <TitleTag id={friend.title} className="text-[11px] block" />}
           <p className="text-xs text-zinc-400">{STATUS[friend.status].label || seenAgo(friend.lastSeen)}</p>
         </div>
         <button type="button" title="L'inviter à une partie" className={iconBtn} onClick={onInvite}>

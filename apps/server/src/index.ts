@@ -46,6 +46,7 @@ import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
 import { registerPuzzleRoutes } from "./puzzles.js";
+import { registerTitleRoutes } from "./titles.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
 import { registerChessComAvatars } from "./chesscom-avatars.js";
@@ -120,12 +121,15 @@ const rooms = new Map<string, LiveRoom>();
 /** A room profile keeps a picture only if it is the signed-in player's own */
 const ownProfile = (profile: PlayerProfile | undefined, token: unknown): PlayerProfile | null => {
   if (!profile) return null;
-  if (!profile.photo) return profile;
   const id = accounts.userIdOfToken(token);
-  const mine = id ? accounts.userOf(id)?.photo : null;
-  if (mine === profile.photo) return profile;
-  const { photo: _photo, ...rest } = profile;
-  return rest;
+  const user = id ? accounts.userOf(id) : null;
+  // The title shown in a room is always the one the account wears (never one sent by the app)
+  const { photo, title: _title, ...rest } = profile;
+  return {
+    ...rest,
+    ...(photo && user?.photo === photo ? { photo } : {}),
+    ...(user?.title ? { title: user.title } : {}),
+  };
 };
 const ROOMS_FILE = path.join(REPO_ROOT, "apps/server/data/rooms.json");
 const MAX_ROOMS = 500;
@@ -342,7 +346,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.19";
+const SERVER_VERSION = "0.7.20";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -409,6 +413,7 @@ registerSocialRoutes(app, {
   },
   onReport: (detail) => monitor.record({ kind: "message_report", detail }),
 });
+const titles = registerTitleRoutes(app, { accounts });
 registerAdminRoutes(app, {
   accountFile: path.join(DATA_DIR, "admin.json"),
   siteDir: SITE_DIR,
@@ -428,6 +433,7 @@ registerAdminRoutes(app, {
   blocks,
   messages,
   photos: accounts.photos,
+  titles,
   releases: SITE_ENV === "test" ? null : new Releases(path.join(DATA_DIR, "control")),
   onBlocked: (block) => {
     for (const c of connections) {

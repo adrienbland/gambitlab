@@ -1,4 +1,5 @@
 import { apiFetch } from "./identity";
+import { applyTraining, localTraining, mergeTraining, type TrainingPayload } from "./trainingSync";
 import {
   applySynced,
   loadDeleted,
@@ -31,6 +32,8 @@ export interface Payload {
   games: SavedGameRecord[];
   deleted: Record<string, number>;
   settings: SyncedSettings | null;
+  /** Story stars, training level and finished lessons (added in 0.7.20) */
+  training?: TrainingPayload;
 }
 
 export const syncAvailable = (): boolean => Boolean(globalThis.crypto?.subtle);
@@ -113,6 +116,7 @@ export function mergePayloads(a: Payload, b: Payload): Payload {
     if (g && stampOf(g) <= t) games.delete(id);
     else if (g) delete deleted[id];
   }
+  const training = mergeTraining(a.training, b.training);
   const settings =
     (a.settings?.updatedAt ?? -1) >= (b.settings?.updatedAt ?? -1) ? a.settings : b.settings;
   return {
@@ -122,6 +126,7 @@ export function mergePayloads(a: Payload, b: Payload): Payload {
       .slice(0, MAX_GAMES),
     deleted: Object.fromEntries(Object.entries(deleted).sort(([x], [y]) => (x < y ? -1 : 1))),
     settings,
+    ...(training ? { training } : {}),
   };
 }
 
@@ -130,6 +135,7 @@ export const localPayload = (): Payload => ({
   games: loadSavedGames(),
   deleted: loadDeleted(),
   settings: syncedSettings(loadSettings()),
+  ...(localTraining() ? { training: localTraining()! } : {}),
 });
 
 let running: Promise<SyncResult> | null = null;
@@ -163,6 +169,7 @@ async function run(serverUrl: string): Promise<SyncResult> {
     }
     const merged = remote ? mergePayloads(localPayload(), remote) : localPayload();
     const applied = applySynced(merged.games, merged.deleted, merged.settings);
+    applyTraining(merged.training);
     // Compare with a normalised remote, so nothing is uploaded when nothing changed
     const normal = remote && mergePayloads(remote, remote);
     if (normal && JSON.stringify(normal) === JSON.stringify(mergePayloads(merged, merged))) {

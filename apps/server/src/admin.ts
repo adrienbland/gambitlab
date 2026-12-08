@@ -6,6 +6,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Block, BlockList } from "./blocks.js";
 import type { Messages } from "./messages.js";
 import type { Monitor } from "./monitor.js";
+import type { TitlesApi } from "./titles.js";
+import { TITLES } from "@gambitlab/protocol";
 import { ACTIONS, type ReleaseAction, type Releases } from "./releases.js";
 
 const SESSION_MS = 8 * 3600_000;
@@ -50,6 +52,7 @@ export interface AdminDeps {
   releases: Releases | null;
   /** Players' profile pictures, to remove one that breaks the rules */
   photos: { list: () => { id: string; name: string; photo: string }[]; remove: (id: string) => void };
+  titles: TitlesApi;
   /** Cuts the open connections of a player who was just blocked */
   onBlocked: (block: Block) => void;
 }
@@ -230,6 +233,24 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   app.get("/admin/api/messages", { preHandler: requireAdmin }, async () => deps.messages.all().reverse());
   app.get("/admin/api/photos", { preHandler: requireAdmin }, async () => deps.photos.list());
+  // Titles given by hand (mythic ones and the ones marked "given by Adrien")
+  app.get("/admin/api/titles", { preHandler: requireAdmin }, async () => ({
+    titles: TITLES.map((t) => ({ id: t.id, label: t.label, rarity: t.rarity, grant: t.rule.kind === "grant" })),
+    grants: deps.titles.grants(),
+  }));
+  app.post<{ Body: { who?: unknown; titleId?: unknown } }>("/admin/api/titles/grant", { preHandler: requireAdmin, bodyLimit: 2048 }, async (request, reply) => {
+    const { who, titleId } = request.body ?? {};
+    if (typeof who !== "string" || typeof titleId !== "string") return reply.status(400).send({ error: "Joueur et titre demandés." });
+    const r = deps.titles.grant(who, titleId);
+    if (!r.ok) return reply.status(400).send({ error: r.error });
+    monitor.record({ kind: "admin_title_granted", detail: `${r.name} : ${titleId}` });
+    return { ok: true };
+  });
+  app.post<{ Body: { userId?: unknown; titleId?: unknown } }>("/admin/api/titles/revoke", { preHandler: requireAdmin, bodyLimit: 2048 }, async (request) => {
+    const { userId, titleId } = request.body ?? {};
+    if (typeof userId === "string" && typeof titleId === "string") deps.titles.revoke(userId, titleId);
+    return { ok: true };
+  });
   app.post<{ Body: { id?: unknown } }>("/admin/api/photos/remove", { preHandler: requireAdmin, bodyLimit: 2048 }, async (request) => {
     if (typeof request.body?.id === "string") {
       deps.photos.remove(request.body.id);

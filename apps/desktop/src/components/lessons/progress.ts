@@ -27,6 +27,7 @@ export function markLessonDone(progress: LessonProgress, lessonId: string, perfe
   };
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event("gambitlab:training"));
   } catch {
     // Not saved, still shown for this session
   }

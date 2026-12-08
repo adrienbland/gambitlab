@@ -2,6 +2,8 @@ import { authed } from "./account";
 
 /** Same shapes as the server (apps/server/src/social.ts). */
 export interface SocialPerson {
+  /** Equipped title id, or null */
+  title?: string | null;
   id: string;
   name: string;
   avatar: string;

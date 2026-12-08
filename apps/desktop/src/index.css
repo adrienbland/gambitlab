@@ -345,3 +345,155 @@ body {
 .cg-wrap cg-board square.selected {
   background-color: rgba(16, 185, 129, 0.35) !important;
 }
+
+/* ------------------------------------------------------------------------------- Titles */
+/* Colours by rarity; the rarest ones move. Animations stop for people who ask for less motion. */
+@property --aura-a {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.title-tag {
+  position: relative;
+  display: inline-block;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.title-commun { color: #cfc8ba; }
+.title-rare { color: #6db6ec; text-shadow: 0 0 10px rgba(79, 163, 224, 0.45); }
+.title-epique,
+.title-legendaire,
+.title-mythique {
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.title-epique {
+  background-image: linear-gradient(90deg, #c08bff, #8e6bff, #e7c4ff, #c08bff);
+  background-size: 300% 100%;
+  animation: tt-flow 7s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(160, 110, 255, 0.4));
+}
+.title-legendaire {
+  background-image: linear-gradient(100deg, #b8860b 0%, #f5c542 30%, #fff6d0 45%, #f5c542 60%, #b8860b 100%);
+  background-size: 250% 100%;
+  animation: tt-shine 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(245, 197, 66, 0.5));
+  padding-left: 1.05em;
+}
+.title-legendaire::before {
+  content: "✦";
+  position: absolute;
+  left: 0;
+  color: #f5c542;
+  -webkit-text-fill-color: #f5c542;
+  animation: tt-twinkle 1.8s ease-in-out infinite;
+}
+.title-mythique {
+  background-image: linear-gradient(90deg, #d7263d, #ff6b4a, #fff1e6, #ff6b4a, #d7263d, #7a0f1e, #d7263d);
+  background-size: 400% 100%;
+  animation: tt-flow 4s linear infinite, tt-glow 2.4s ease-in-out infinite;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 0 1.1em;
+}
+.title-mythique::before,
+.title-mythique::after {
+  content: "✶";
+  position: absolute;
+  top: 0;
+  color: #ff6b4a;
+  -webkit-text-fill-color: #ff6b4a;
+  animation: tt-spin 3s linear infinite;
+}
+.title-mythique::before { left: 0; }
+.title-mythique::after { right: 0; animation-direction: reverse; }
+.title-locked {
+  filter: grayscale(0.8) brightness(1.5) !important;
+}
+@keyframes tt-flow { to { background-position: 300% 0; } }
+@keyframes tt-shine {
+  0% { background-position: 100% 0; }
+  60%, 100% { background-position: -100% 0; }
+}
+@keyframes tt-twinkle { 50% { opacity: 0.35; transform: scale(0.7) rotate(45deg); } }
+@keyframes tt-spin { to { transform: rotate(360deg); } }
+@keyframes tt-glow {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(215, 38, 61, 0.55)); }
+  50% { filter: drop-shadow(0 0 12px rgba(255, 107, 74, 0.9)); }
+}
+
+/* The collection: a soft light behind the rarest cards */
+.title-card-legendaire { box-shadow: inset 0 0 24px rgba(245, 197, 66, 0.08); }
+.title-card-mythique { box-shadow: inset 0 0 28px rgba(215, 38, 61, 0.14); }
+
+/* Aura around the avatar: a turning ring, embers rising for the mythic ones */
+.aura {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 0.85rem;
+  isolation: isolate;
+}
+.aura::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  padding: 2.5px;
+  background: conic-gradient(from var(--aura-a), var(--aura-1), var(--aura-2), var(--aura-3), var(--aura-2), var(--aura-1));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: aura-turn 3.5s linear infinite;
+  z-index: 1;
+  pointer-events: none;
+}
+.aura::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  box-shadow: 0 0 14px 2px var(--aura-glow);
+  animation: aura-breathe 2.6s ease-in-out infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+.aura-legendaire { --aura-1: #b8860b; --aura-2: #f5c542; --aura-3: #fff6d0; --aura-glow: rgba(245, 197, 66, 0.45); }
+.aura-mythique { --aura-1: #7a0f1e; --aura-2: #d7263d; --aura-3: #ffb08a; --aura-glow: rgba(215, 38, 61, 0.7); }
+.aura-mythique::before { animation-duration: 2.2s; }
+.aura-embers {
+  position: absolute;
+  inset: -40% -15% 30%;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(circle, #ffb08a 0 1.5px, transparent 2px) 12% 100% / 30% 40% no-repeat,
+    radial-gradient(circle, #ff6b4a 0 1.2px, transparent 2px) 55% 100% / 30% 40% no-repeat,
+    radial-gradient(circle, #ffd2b8 0 1px, transparent 1.6px) 88% 100% / 30% 40% no-repeat,
+    radial-gradient(circle, #d7263d 0 1.4px, transparent 2px) 35% 100% / 30% 40% no-repeat;
+  animation: aura-embers 2.8s ease-in infinite;
+}
+@keyframes aura-turn { to { --aura-a: 360deg; } }
+@keyframes aura-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes aura-embers {
+  0% { transform: translateY(40%); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-35%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-tag,
+  .title-tag::before,
+  .title-tag::after,
+  .aura::before,
+  .aura::after,
+  .aura-embers {
+    animation: none !important;
+  }
+}

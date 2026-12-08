@@ -4,6 +4,7 @@ import type { AccountsApi } from "./accounts.js";
 import { profileInsights, type ProfileGameLike } from "@gambitlab/chess-core";
 import type { FriendProfileResponse, PuzzleStats, SharedGame } from "@gambitlab/protocol";
 import { parisDate, previousDay } from "./puzzles.js";
+import { storySummary, type Save } from "./titles.js";
 
 /**
  * Friends, presence, messages and game invites, for signed-in players only.
@@ -25,6 +26,8 @@ export interface SocialPerson {
   color: string;
   /** Own picture ("/api/photos/..."), or null */
   photo: string | null;
+  /** Equipped title id, or null */
+  title: string | null;
 }
 export interface SocialFriend extends SocialPerson {
   status: "online" | "playing" | "offline";
@@ -109,7 +112,7 @@ export function registerSocialRoutes(
     addCode: db.prepare("INSERT INTO friend_codes (user_id, code) VALUES (?, ?)"),
     byCode: db.prepare("SELECT user_id FROM friend_codes WHERE code = ?"),
     person: db.prepare(
-      "SELECT id, name, avatar, color, CASE WHEN photo_v > 0 THEN '/api/photos/' || id || '?v=' || photo_v END AS photo FROM users WHERE id = ?",
+      "SELECT id, name, avatar, color, CASE WHEN photo_v > 0 THEN '/api/photos/' || id || '?v=' || photo_v END AS photo, title FROM users WHERE id = ?",
     ),
     friendship: db.prepare("SELECT status, requested_by FROM friendships WHERE a = ? AND b = ?"),
     friendships: db.prepare("SELECT a, b, status, requested_by FROM friendships WHERE a = ? OR b = ?"),
@@ -288,7 +291,7 @@ export function registerSocialRoutes(
     if (id !== me && (!areFriends(me, id) || blocked(me, id))) return reply.status(403).send({ error: "Profil réservé à tes amis." });
     const person = personOf(id);
     if (!person) return reply.status(404).send({ error: "Joueur introuvable." });
-    let save: { settings?: Record<string, unknown> | null; games?: Array<Record<string, unknown>> } = {};
+    let save: Save = {};
     try {
       const row = db.prepare("SELECT data FROM user_data WHERE user_id = ?").get(id) as { data: string } | undefined;
       if (row) save = JSON.parse(row.data) as typeof save;
@@ -307,6 +310,7 @@ export function registerSocialRoutes(
         avatar: person.avatar,
         color: person.color,
         ...(person.photo ? { photo: person.photo } : {}),
+        ...(person.title ? { title: person.title } : {}),
         bio: text(st.bio, 160),
         favoriteOpening: text(st.favoriteOpening, 60),
         stats: { games: done.length, wins: count("win"), draws: count("draw"), losses: count("loss") },
@@ -315,6 +319,7 @@ export function registerSocialRoutes(
       insights: profileInsights(all as unknown as ProfileGameLike[]),
       ...(st.shareGames === false ? { gamesHidden: true } : { games: sharedGames(all) }),
       ...(puzzleStatsOf(id) ? { puzzles: puzzleStatsOf(id)! } : {}),
+      ...(storySummary(save) ? { story: storySummary(save)! } : {}),
     } satisfies FriendProfileResponse);
   });
 

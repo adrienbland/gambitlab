@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Bot, BookOpen, Check, FileUp, Flame, Globe, Lock, Pencil, Target, Trophy, Users } from "lucide-react";
-import type { PlayerProfile, ProfileInsights, PuzzleStats, ResultCount } from "@gambitlab/protocol";
+import type { PlayerProfile, ProfileInsights, PuzzleStats, ResultCount, StorySummary } from "@gambitlab/protocol";
+import { TitleAura, TitleButton, TitleTag } from "./titles/Titles";
+import { StorySummaryCard, TrainingCard } from "./titles/TrainingCard";
 import type { SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
 import { GameCard } from "./GamesScreen";
@@ -49,6 +51,9 @@ export function PlayerPage({
   profile,
   insights,
   puzzles,
+  story,
+  onTitles,
+  serverUrl,
   games,
   gamesNote,
   own = false,
@@ -65,6 +70,11 @@ export function PlayerPage({
   insights?: ProfileInsights | null;
   /** Puzzle figures, when the player has played some */
   puzzles?: PuzzleStats | null;
+  /** A friend's story and lessons progress (own page: read on this device) */
+  story?: StorySummary | null;
+  /** Own page: opens the title collection */
+  onTitles?: () => void;
+  serverUrl?: string;
   /** Last games; none: gamesNote says why */
   games?: SavedGameRecord[];
   gamesNote?: string;
@@ -87,12 +97,15 @@ export function PlayerPage({
     <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-6">
       {/* Who they are */}
       <Card className="!p-6 flex flex-col sm:flex-row gap-5 sm:items-center">
-        <Avatar avatar={profile.avatar} color={profile.color} photo={profile.photo} size="w-24 h-24 text-3xl" />
+        <TitleAura id={profile.title}>
+          <Avatar avatar={profile.avatar} color={profile.color} photo={profile.photo} size="w-24 h-24 text-3xl" />
+        </TitleAura>
         <div className="min-w-0 flex-1 space-y-2">
           <h1 className="font-display text-4xl text-white break-words">
             {name}
             {own && <span className="ml-3 align-middle text-sm font-sans font-semibold text-amber-300">C'est toi</span>}
           </h1>
+          {own && onTitles ? <TitleButton id={profile.title} onOpen={onTitles} /> : profile.title && <TitleTag id={profile.title} className="text-base" />}
           {profile.bio && <p className="text-zinc-300">{profile.bio}</p>}
           <div className="flex flex-wrap gap-2 text-xs">
             {profile.favoriteOpening && (
@@ -170,6 +183,8 @@ export function PlayerPage({
           </Card>
         )}
       </section>
+
+      {own ? <TrainingCard serverUrl={serverUrl} signedIn={!!puzzles || !!onTitles} /> : story && <StorySummaryCard summary={story} puzzles={puzzles} />}
 
       {puzzles && (
         <section className="space-y-3">

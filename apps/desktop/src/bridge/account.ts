@@ -8,6 +8,8 @@ export interface Account {
   name: string;
   /** Own picture, served by the server ("/api/photos/..."), or null */
   photo?: string | null;
+  /** Equipped title id (see components/titles) */
+  title?: string | null;
   createdAt: number;
   identities: { provider: string; login: string }[];
 }

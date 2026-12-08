@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { StorySummary } from "./titles.js";
 
 // In the app (browser, Tauri), the security policy forbids eval: tell zod not to probe for it,
 // otherwise its test shows a CSP warning in the console. The server keeps the fast path.
@@ -423,6 +424,8 @@ export const PlayerProfileSchema = z.object({
   favoriteOpening: z.string().max(60).default(""),
   /** Own picture, only as served by GambitLab (never an outside address: no tracking pixels) */
   photo: z.string().regex(/^\/api\/photos\/[A-Za-z0-9_-]{1,64}\?v=\d{1,9}$/).optional(),
+  /** Equipped title id (kept only when it is the signed-in player's own) */
+  title: z.string().max(40).optional(),
   stats: z.object({
     games: z.number().int().min(0),
     wins: z.number().int().min(0),
@@ -491,6 +494,8 @@ export interface FriendProfileResponse {
   gamesHidden?: boolean;
   /** Puzzle figures, once the friend has played some */
   puzzles?: PuzzleStats;
+  /** Story and lessons progress, once synced with the account */
+  story?: StorySummary;
 }
 
 export const ClientWsEventSchema = z.discriminatedUnion("type", [
@@ -716,3 +721,5 @@ export interface DailyBoardEntry {
   streak: number;
   me?: boolean;
 }
+
+export * from "./titles.js";
