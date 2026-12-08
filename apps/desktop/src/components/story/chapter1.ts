@@ -40,9 +40,13 @@ export type Playstyle = "human_balanced" | "aggressive" | "defensive" | "tricky"
 /** Bonus (third star) of a puzzle level */
 export type PuzzleBonus = { type: "firstTry" } | { type: "time"; seconds: number } | { type: "noError" };
 
-/** Bonus (third star) of a game level. Accuracy-based bonuses of the vault are replaced by move counts for now. */
+/**
+ * Bonus (third star) of a game level. "accuracy" is measured by Stockfish after the game; when the
+ * analysis cannot run (no engine, no server), winning before `moves` gives the star instead.
+ */
 export type GameBonus =
   | { type: "winBefore"; moves: number }
+  | { type: "accuracy"; min: number; moves: number }
   | { type: "promote" }
   | { type: "keepQueen" }
   | { type: "win" }
@@ -605,8 +609,8 @@ const cave: StoryWorld = {
     },
     {
       id: "c1.m1.n7", world: 1, n: 7, kind: "game", kindLabel: "Partie",
-      title: "L'œil de Grimault", objective: "Battre le bot sans perdre ta dame", bonusText: "Gagner avant le coup 50",
-      bonus: { type: "winBefore", moves: 50 }, success: "winKeepQueen", offset: 0, speaker: "grimault",
+      title: "L'œil de Grimault", objective: "Battre le bot sans perdre ta dame", bonusText: "Précision d'au moins 70 %",
+      bonus: { type: "accuracy", min: 70, moves: 50 }, success: "winKeepQueen", offset: 0, speaker: "grimault",
       opponentName: "L'apprenti de Grimault", playstyle: "defensive", playerColor: "black",
       badge: "Garde ta dame",
       intro: [
@@ -860,8 +864,8 @@ const village: StoryWorld = {
     },
     {
       id: "c1.m3.n7", world: 3, n: 7, kind: "game", kindLabel: "Partie",
-      title: "Une partie amicale", objective: "Battre le bot sans tomber dans un piège d'ouverture", bonusText: "Gagner avant le coup 45",
-      bonus: { type: "winBefore", moves: 45 }, success: "win", offset: 0, speaker: "odilon",
+      title: "Une partie amicale", objective: "Battre le bot sans tomber dans un piège d'ouverture", bonusText: "Précision d'au moins 75 %",
+      bonus: { type: "accuracy", min: 75, moves: 45 }, success: "win", offset: 0, speaker: "odilon",
       opponentName: "Le notaire d'Odilon", playstyle: "tricky", playerColor: "black",
       intro: [say("odilon", "Une petite partie amicale ? Je vous laisse même un pion.", "happy")],
       outroWin: [say("odilon", "Tiens donc. Vous ne mordez pas à l'hameçon.", "surprised")],
@@ -956,8 +960,8 @@ const chapelle: StoryWorld = {
     },
     {
       id: "c1.m4.n5", world: 4, n: 5, kind: "game", kindLabel: "Revanche", boss: "mini",
-      title: "La revanche de Lucien", objective: "Battre Lucien Vespera, loyalement", bonusText: "Gagner avant le coup 50",
-      bonus: { type: "winBefore", moves: 50 }, success: "win", offset: 100, speaker: "lucien",
+      title: "La revanche de Lucien", objective: "Battre Lucien Vespera, loyalement", bonusText: "Précision d'au moins 75 %",
+      bonus: { type: "accuracy", min: 75, moves: 50 }, success: "win", offset: 100, speaker: "lucien",
       opponentName: "Lucien Vespera", playstyle: "aggressive", playerColor: "black",
       intro: [L("Cette fois, je ne vous ferai aucun cadeau.", "worried")],
       introDifficile: [L("Vous revoilà. J'ai révisé mes gambits.")],
@@ -1051,8 +1055,8 @@ const chateau: StoryWorld = {
     },
     {
       id: "c1.m5.n2", world: 5, n: 2, kind: "game", kindLabel: "Partie",
-      title: "La valse", objective: "Battre l'invité masqué", bonusText: "Gagner avant le coup 45",
-      bonus: { type: "winBefore", moves: 45 }, success: "win", offset: 0,
+      title: "La valse", objective: "Battre l'invité masqué", bonusText: "Précision d'au moins 75 %",
+      bonus: { type: "accuracy", min: 75, moves: 45 }, success: "win", offset: 0,
       speaker: "villager", speakerName: "Un invité masqué", look: "masque",
       opponentName: "L'invité masqué", playstyle: "positional", playerColor: "white",
       intro: [V("Un invité masqué", "masque", "Une valse ? Non. Une partie.")],
@@ -1089,8 +1093,8 @@ const chateau: StoryWorld = {
     },
     {
       id: "c1.m5.n6", world: 5, n: 6, kind: "game", kindLabel: "Mini-boss", boss: "mini",
-      title: "Le miroir sans reflet", objective: "Battre Lucien devant la Comtesse, en Chess960", bonusText: "Gagner avant le coup 45",
-      bonus: { type: "winBefore", moves: 45 }, success: "win", offset: 100, speaker: "lucien",
+      title: "Le miroir sans reflet", objective: "Battre Lucien devant la Comtesse, en Chess960", bonusText: "Précision d'au moins 80 %",
+      bonus: { type: "accuracy", min: 80, moves: 45 }, success: "win", offset: 100, speaker: "lucien",
       opponentName: "Lucien Vespera", playstyle: "human_balanced", playerColor: "white",
       fen: CHESS960_START, badge: "Miroir : pas de théorie", badgeMaitre: "Lucien gagne 10 s à chaque coup", botIncrementMaitre: 10,
       rule: {
@@ -1115,8 +1119,8 @@ const chateau: StoryWorld = {
     },
     {
       id: "c1.m5.n8", world: 5, n: 8, kind: "game", kindLabel: "Boss final", boss: "final",
-      title: "La Comtesse", objective: "Battre la Comtesse Isolde Vespera, en deux manches", bonusText: "Gagner la manche 2 sans perdre ta dame",
-      bonus: { type: "keepQueen" }, success: "win", offset: 150, speaker: "comtesse",
+      title: "La Comtesse", objective: "Battre la Comtesse Isolde Vespera, en deux manches", bonusText: "Manche 2 avec une précision d'au moins 80 %",
+      bonus: { type: "accuracy", min: 80, moves: 60 }, success: "win", offset: 150, speaker: "comtesse",
       opponentName: "Comtesse Isolde Vespera", playstyle: "human_balanced", playerColor: "white",
       badge: "Manche 2 : partie loyale", badgeMaitre: "Elle commence avec une minute de plus", botExtraSecondsMaitre: 60,
       rule: {

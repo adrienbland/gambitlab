@@ -2,6 +2,19 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.23] - 2026-12-09
+
+### Nouveau
+- **Parties classées en ligne** : dans Jouer, choisis une cadence (de 1+0 à 15+10) et GambitLab te trouve un adversaire de ton niveau. Un classement par catégorie (Bullet, Blitz, Rapide) monte ou descend après chaque partie, avec le système Glicko-2. Le **classement** des joueurs s'ouvre d'un clic (5 parties classées pour y entrer).
+- **Variantes entre amis** : Roi de la colline (amène ton roi au centre), Trois échecs (trois échecs donnés et c'est gagné) et Horde (36 pions contre une armée). À choisir dans « Avec un ami ».
+- **Exercices ciblés** : GambitLab regarde tes erreurs (parties analysées et diagnostic Chess.com) et te dit d'où elles viennent : mats ratés, fourchettes ratées, pièces laissées en prise... Un clic lance les problèmes du bon thème. Dans le résumé d'une partie et dans Problèmes › Mes erreurs.
+- **Mini-parties dans les cours** : à la fin de « Mater avec la dame », « Mater avec la tour » et « Le roi devant le pion », tu joues pour de vrai contre le bot avec un objectif (mater ou faire une dame en un nombre de coups).
+- **Histoire, étoile bonus à la précision** : sur six parties du chapitre (dont Lucien et la Comtesse), la 3e étoile demande une précision mesurée par Stockfish à la fin de la partie (70 à 80 %). La fenêtre de fin de partie affiche ta précision.
+
+### Changé
+- **Titres mythiques** : bien plus d'effet. Rayons de lumière qui tournent derrière la photo, une étincelle qui fait le tour du cadre, des ondes de choc, des scintillements, un reflet qui balaie la carte du profil, et un tampon « Mythique » à l'arrivée sur la page.
+- L'aura de ton titre entoure aussi ta photo en haut de l'app.
+
 ## [0.7.22] - 2026-12-09
 
 ### Nouveau

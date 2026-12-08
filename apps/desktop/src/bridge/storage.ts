@@ -74,6 +74,8 @@ export interface AppSettings {
   mpMinutes: number; // 0 = no clock
   mpIncrement: number;
   mpColor: "white" | "black" | "random";
+  /** Variant of the friend rooms */
+  mpVariant?: "standard" | "kingofthehill" | "3check" | "horde";
   mpFen: string;
   botDelayMs: number;
   showEvalInMatch: boolean;

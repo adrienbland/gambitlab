@@ -12,6 +12,8 @@ import {
   chooseBotMove,
   describeMove,
   GameTree,
+  INITIAL_FEN,
+  VARIANTS,
   runFullGameReview,
   type AnalyzeFn,
 } from "@gambitlab/chess-core";
@@ -36,6 +38,9 @@ import {
   type ServerHealthStatus,
   type ServerWsEvent,
   isOlderVersion,
+  RATING_LABEL,
+  ratingCategory,
+  type RatingCategory,
   UPDATE_REQUIRED_TEXT,
 } from "@gambitlab/protocol";
 import { registerAccountRoutes } from "./accounts.js";
@@ -47,6 +52,7 @@ import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
 import { registerPuzzleRoutes } from "./puzzles.js";
 import { registerTitleRoutes } from "./titles.js";
+import { registerRatingRoutes } from "./ratings.js";
 import { registerLichessRoutes } from "./lichess.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
@@ -89,6 +95,7 @@ interface LiveRoom {
   gameId: string;
   startFen?: string;
   modeName?: string;
+  variant?: "kingofthehill" | "3check" | "horde";
   tree: GameTree;
   movesUci: string[];
   movesSan: string[];
@@ -116,6 +123,15 @@ interface LiveRoom {
   chat: Array<{ id: number; sessionId: string; name: string; text: string; at: number }>;
   /** Last line per session, against flooding */
   chatLastAt: Map<string, number>;
+  /** Rated game found by matchmaking: who plays which side, ratings before and the change once over */
+  rated?: {
+    category: RatingCategory;
+    white: string;
+    black: string;
+    ratings: { white: number; black: number };
+    change?: { white: number; black: number };
+    doneGameId?: string;
+  };
 }
 
 const rooms = new Map<string, LiveRoom>();
@@ -154,7 +170,7 @@ function restoreRooms(): void {
     for (const r of JSON.parse(fs.readFileSync(ROOMS_FILE, "utf8")) as Array<
       Omit<LiveRoom, "tree" | "clients">
     >) {
-      const tree = new GameTree(r.startFen);
+      const tree = new GameTree(r.startFen, r.variant);
       for (const uci of r.movesUci) tree.playUci(uci);
       // Downtime is not charged to the player on the move
       rooms.set(roomKey(r.code), {
@@ -227,6 +243,20 @@ function updateRoomClocks(room: LiveRoom): void {
 
 function broadcastRoom(room: LiveRoom): void {
   updateRoomClocks(room);
+  // A rated game that just ended: both ratings move once
+  if (room.rated && room.status === "finished" && room.winner && room.rated.doneGameId !== room.gameId) {
+    room.rated.doneGameId = room.gameId;
+    // A game abandoned before each side played is not rated
+    if (room.movesUci.length >= 2 || room.reason === "timeout") {
+      try {
+        const after = ratings.record(room.rated.white, room.rated.black, room.rated.category, room.winner);
+        room.rated.change = { white: after.white - room.rated.ratings.white, black: after.black - room.rated.ratings.black };
+        room.rated.ratings = after;
+      } catch (err) {
+        app.log.error(err);
+      }
+    }
+  }
   if (room.status === "finished" && room.journaledGameId !== room.gameId) {
     room.journaledGameId = room.gameId;
     monitor.record({
@@ -252,6 +282,7 @@ function broadcastRoom(room: LiveRoom): void {
       roomCode: room.code,
       gameId: room.gameId,
       startFen: room.startFen,
+      ...(room.variant ? { variant: room.variant } : {}),
       modeName: room.modeName,
       fen: room.tree.current.fen,
       movesUci: room.movesUci,
@@ -269,6 +300,9 @@ function broadcastRoom(room: LiveRoom): void {
       },
       rematchVotes: room.rematchVotes,
       chat: room.chat.map((c) => ({ id: c.id, name: c.name, text: c.text, at: c.at, ...(c.sessionId === sessionId ? { mine: true } : {}) })),
+      ...(room.rated
+        ? { rated: { category: room.rated.category, ratings: room.rated.ratings, ...(room.rated.change ? { change: room.rated.change } : {}) } }
+        : {}),
       status: room.status,
       winner: room.winner,
       reason: room.reason,
@@ -347,7 +381,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.22";
+const SERVER_VERSION = "0.7.23";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -415,6 +449,87 @@ registerSocialRoutes(app, {
   onReport: (detail) => monitor.record({ kind: "message_report", detail }),
 });
 const titles = registerTitleRoutes(app, { accounts });
+const ratings = registerRatingRoutes(app, { accounts });
+
+// ------------------------------------------------------------------ Rated matchmaking
+interface Seeker {
+  socket: WebSocket;
+  sessionId: string;
+  userId: string;
+  name: string;
+  profile: PlayerProfile | null;
+  who: { client?: string; name?: string; version?: string };
+  initial: number;
+  inc: number;
+  category: RatingCategory;
+  r: number;
+  since: number;
+}
+const seekers = new Map<string, Seeker>();
+/** How far apart two ratings may be: wider the longer both have waited */
+const seekWindow = (s: Seeker, now: number) => Math.min(800, 100 + ((now - s.since) / 1000) * 20);
+
+function matchSeekers(): void {
+  const now = Date.now();
+  for (const [id, s] of seekers) if (s.socket.readyState !== 1) seekers.delete(id);
+  const list = [...seekers.values()].sort((a, b) => a.since - b.since);
+  const taken = new Set<string>();
+  for (const a of list) {
+    if (taken.has(a.sessionId)) continue;
+    let best: Seeker | null = null;
+    for (const b of list) {
+      if (b === a || taken.has(b.sessionId) || b.userId === a.userId) continue;
+      if (b.initial !== a.initial || b.inc !== a.inc) continue;
+      const gap = Math.abs(a.r - b.r);
+      if (gap > seekWindow(a, now) || gap > seekWindow(b, now)) continue;
+      if (!best || gap < Math.abs(a.r - best.r)) best = b;
+    }
+    if (!best || rooms.size >= MAX_ROOMS) continue;
+    taken.add(a.sessionId).add(best.sessionId);
+    seekers.delete(a.sessionId);
+    seekers.delete(best.sessionId);
+    const [w, b] = Math.random() < 0.5 ? [a, best] : [best, a];
+    let code = generateRoomCode();
+    while (rooms.has(code)) code = generateRoomCode();
+    const ms = a.initial * 1000;
+    const room: LiveRoom = {
+      code,
+      gameId: `${code}-${now}`,
+      modeName: `Partie classée · ${RATING_LABEL[a.category]}`,
+      tree: new GameTree(),
+      movesUci: [],
+      movesSan: [],
+      whiteSessionId: w.sessionId,
+      blackSessionId: b.sessionId,
+      players: { white: w.name, black: b.name },
+      profiles: { white: w.profile, black: b.profile },
+      initialSeconds: a.initial,
+      incrementSeconds: a.inc,
+      whiteMs: ms,
+      blackMs: ms,
+      lastTickAt: null,
+      rematchVotes: { white: false, black: false },
+      clients: new Map(),
+      status: "waiting",
+      winner: null,
+      reason: null,
+      emptySince: now,
+      chat: [],
+      chatLastAt: new Map(),
+      creator: w.who,
+      rated: { category: a.category, white: w.userId, black: b.userId, ratings: { white: Math.round(w.r), black: Math.round(b.r) } },
+    };
+    rooms.set(code, room);
+    monitor.record({ kind: "room_create", ...w.who, detail: `${code} classée ${a.category}` });
+    for (const s of [w, b]) s.socket.send(JSON.stringify({ type: "matched", roomCode: code }));
+  }
+  // The others hear how long the queue is
+  for (const s of seekers.values()) {
+    const waiting = [...seekers.values()].filter((x) => x.initial === s.initial && x.inc === s.inc).length;
+    s.socket.send(JSON.stringify({ type: "seeking", category: s.category, rating: Math.round(s.r), waiting }));
+  }
+}
+setInterval(matchSeekers, 1500);
 registerLichessRoutes(app);
 registerAdminRoutes(app, {
   accountFile: path.join(DATA_DIR, "admin.json"),
@@ -695,7 +810,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
         return;
       }
 
-      if (evt.type === "create_room" || evt.type === "join_room") {
+      if (evt.type === "create_room" || evt.type === "join_room" || evt.type === "seek") {
         who = { client: evt.clientId, name: evt.playerName, version: evt.appVersion };
         connection.client = evt.clientId;
         monitor.touch(evt.clientId, { ...who, ip: connection.ip });
@@ -722,7 +837,8 @@ app.get("/ws", { websocket: true }, (socket, request) => {
         }
         let startTree: GameTree;
         try {
-          startTree = new GameTree(evt.startFen || undefined);
+          const variant = evt.variant && evt.variant !== "standard" ? evt.variant : undefined;
+          startTree = new GameTree(evt.startFen || (variant ? VARIANTS[variant].fen : undefined), variant);
           if (startTree.getStatus().isGameOver) throw new Error("game over");
         } catch {
           send({ type: "error", message: "Position de départ invalide." });
@@ -742,8 +858,9 @@ app.get("/ws", { websocket: true }, (socket, request) => {
         const room: LiveRoom = {
           code,
           gameId: `${code}-${Date.now()}`,
-          startFen: evt.startFen || undefined,
-          modeName: evt.modeName?.replace(/[\p{Cc}\p{Cf}]/gu, "") || undefined,
+          startFen: startTree.root.fen === INITIAL_FEN ? undefined : startTree.root.fen,
+          ...(startTree.variant !== "standard" ? { variant: startTree.variant } : {}),
+          modeName: evt.modeName?.replace(/[\p{Cc}\p{Cf}]/gu, "") || (startTree.variant !== "standard" ? VARIANTS[startTree.variant].label : undefined),
           tree: startTree,
           movesUci: [],
           movesSan: [],
@@ -775,6 +892,36 @@ app.get("/ws", { websocket: true }, (socket, request) => {
         rooms.set(code, room);
         monitor.record({ kind: "room_create", ...who, detail: code });
         broadcastRoom(room);
+        return;
+      }
+
+      if (evt.type === "seek") {
+        const userId = accounts.userIdOfToken(evt.authToken);
+        if (!userId) {
+          send({ type: "error", message: "Les parties classées demandent un compte GambitLab." });
+          return;
+        }
+        const category = ratingCategory(evt.initialSeconds, evt.incrementSeconds);
+        // One seek per account: a new one replaces the old
+        for (const [id, s] of seekers) if (s.userId === userId) seekers.delete(id);
+        seekers.set(evt.sessionId, {
+          socket,
+          sessionId: evt.sessionId,
+          userId,
+          name: accounts.userOf(userId)?.name ?? evt.playerName,
+          profile: ownProfile(evt.profile, evt.authToken),
+          who,
+          initial: evt.initialSeconds,
+          inc: evt.incrementSeconds,
+          category,
+          r: ratings.get(userId, category).r,
+          since: Date.now(),
+        });
+        send({ type: "seeking", category, rating: Math.round(ratings.get(userId, category).r), waiting: seekers.size });
+        return;
+      }
+      if (evt.type === "cancel_seek") {
+        if (seekers.get(evt.sessionId)?.socket === socket) seekers.delete(evt.sessionId);
         return;
       }
 
@@ -857,7 +1004,12 @@ app.get("/ws", { websocket: true }, (socket, request) => {
         room.movesSan.push(node.san);
 
         const afterStatus = room.tree.getStatus();
-        if (afterStatus.isCheckmate) {
+        if (afterStatus.variantWinner) {
+          room.status = "finished";
+          room.winner = afterStatus.variantWinner;
+          room.reason = "variant";
+          room.lastTickAt = null;
+        } else if (afterStatus.isCheckmate) {
           room.status = "finished";
           room.winner = statusBefore.turn;
           room.reason = "checkmate";
@@ -943,8 +1095,18 @@ app.get("/ws", { websocket: true }, (socket, request) => {
           room.players.black = prevWhiteName;
           room.profiles = { white: room.profiles.black, black: room.profiles.white };
           room.gameId = `${code}-${Date.now()}`;
+          if (room.rated) {
+            const r = room.rated;
+            const [w, b] = [r.black, r.white];
+            room.rated = {
+              category: r.category,
+              white: w,
+              black: b,
+              ratings: { white: Math.round(ratings.get(w, r.category).r), black: Math.round(ratings.get(b, r.category).r) },
+            };
+          }
 
-          room.tree = new GameTree(room.startFen);
+          room.tree = new GameTree(room.startFen, room.variant);
           room.movesUci = [];
           room.movesSan = [];
           room.whiteMs = room.initialSeconds * 1000;
@@ -964,6 +1126,7 @@ app.get("/ws", { websocket: true }, (socket, request) => {
 
   socket.on("close", () => {
     connections.delete(connection);
+    for (const [id, s] of seekers) if (s.socket === socket) seekers.delete(id);
     if (who.client || who.name) monitor.record({ kind: "disconnect", ...who });
     for (const room of rooms.values()) {
       if (room.clients.delete(socket) && room.clients.size === 0) room.emptySince = Date.now();

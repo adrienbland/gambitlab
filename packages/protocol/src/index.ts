@@ -516,6 +516,8 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     authToken: z.string().max(200).optional(),
     incrementSeconds: z.number().int().min(0).max(60).default(2),
     preferredColor: z.enum(["white", "black", "random"]).default("random"),
+    /** Variant with special rules (King of the Hill, Three-check, Horde) */
+    variant: z.enum(["standard", "kingofthehill", "3check", "horde"]).optional(),
   }),
   z.object({
     type: z.literal("join_room"),
@@ -551,6 +553,19 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     sessionId: z.string().min(4).max(64),
     roomCode: z.string(),
   }),
+  /** Rated online game: wait for an opponent of about the same level (account needed) */
+  z.object({
+    type: z.literal("seek"),
+    sessionId: z.string().min(4).max(64),
+    playerName: z.string().min(1).max(32),
+    clientId: z.string().regex(/^[a-z0-9]{16,40}$/),
+    appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
+    profile: PlayerProfileSchema.optional(),
+    authToken: z.string().max(200),
+    initialSeconds: z.number().int().min(60).max(3600),
+    incrementSeconds: z.number().int().min(0).max(30),
+  }),
+  z.object({ type: z.literal("cancel_seek"), sessionId: z.string().min(4).max(64) }),
 ]);
 export type ClientWsEvent = z.infer<typeof ClientWsEventSchema>;
 
@@ -561,7 +576,9 @@ export type GameOverReason =
   | "resign"
   | "insufficient"
   | "repetition"
-  | "fifty_moves";
+  | "fifty_moves"
+  /** A variant's own goal (king on the hill, third check, horde wiped out) */
+  | "variant";
 
 /** What a room offers, shown before joining it. */
 export interface RoomPreview {
@@ -582,6 +599,8 @@ export interface RoomStatePayload {
   /** Only when the game does not start from the usual position */
   startFen?: string;
   modeName?: string;
+  /** Variant with special rules; absent for ordinary chess */
+  variant?: "kingofthehill" | "3check" | "horde";
   /** Unique per game: changes on rematch */
   gameId: string;
   fen: string;
@@ -607,6 +626,48 @@ export interface RoomStatePayload {
   reason: GameOverReason | null;
   /** The room's chat, kept across rematches (most recent last) */
   chat?: RoomChatLine[];
+  /** Rated online game (matchmaking): the category, and once over each side's new rating */
+  rated?: {
+    category: RatingCategory;
+    ratings: { white: number; black: number };
+    change?: { white: number; black: number };
+  };
+}
+
+/** Online rating categories, from the time control (initial + 40 × increment) */
+export type RatingCategory = "bullet" | "blitz" | "rapid";
+export const RATING_LABEL: Record<RatingCategory, string> = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapide" };
+export function ratingCategory(initialSeconds: number, incrementSeconds: number): RatingCategory {
+  const t = initialSeconds + 40 * incrementSeconds;
+  return t < 180 ? "bullet" : t < 480 ? "blitz" : "rapid";
+}
+
+export interface PlayerRating {
+  category: RatingCategory;
+  rating: number;
+  /** Glicko deviation: high while few games are played */
+  rd: number;
+  games: number;
+  /** Fewer than 10 games, or still very uncertain */
+  provisional: boolean;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  title?: string;
+  avatar?: string;
+  color?: string;
+  photo?: string;
+  rating: number;
+  games: number;
+}
+
+export interface LeaderboardResponse {
+  category: RatingCategory;
+  entries: LeaderboardEntry[];
+  /** The asking player's place, when signed in and ranked */
+  me?: LeaderboardEntry;
 }
 
 export interface RoomChatLine {
@@ -622,7 +683,11 @@ export interface RoomChatLine {
 export type ServerWsEvent =
   | { type: "pong"; ts: number; serverTime: number }
   | RoomStatePayload
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  /** In the rated queue: still looking */
+  | { type: "seeking"; category: RatingCategory; rating: number; waiting: number }
+  /** An opponent was found: join this room */
+  | { type: "matched"; roomCode: string };
 
 export interface ServerHealthStatus {
   status: "ok";

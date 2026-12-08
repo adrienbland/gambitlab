@@ -45,6 +45,8 @@ import {
   positionFacts,
   botRemark,
   profileInsights,
+  VARIANTS,
+  type Variant,
 } from "@gambitlab/chess-core";
 import { askCoach } from "@gambitlab/ai-coach";
 import {
@@ -63,6 +65,8 @@ import {
   type ServerHealthStatus,
   type ServerWsEvent,
   isOlderVersion,
+  ratingCategory,
+  RATING_LABEL,
   type RoomPreview,
 } from "@gambitlab/protocol";
 import { Board2D, type BoardArrowShape } from "./components/Board2D";
@@ -78,7 +82,7 @@ import { PlayerPage } from "./components/PlayerPage";
 import { TitleAura, TitlePicker } from "./components/titles/Titles";
 import { ContextMenuHost, menuProps } from "./components/ContextMenu";
 import { ReferencePanel } from "./components/ReferencePanel";
-import { MODE_LABEL, StoryScreen, recordBotLevelResult, type StoryBotLevel } from "./components/story";
+import { MODE_LABEL, StoryScreen, accuracyBonusOf, recordBotLevelResult, settleAccuracyBonus, type StoryBotLevel } from "./components/story";
 import { trackPiece } from "./components/story/progress";
 import { getTrainingLevel } from "./components/story";
 import { Portrait } from "./components/story/portraits";
@@ -89,6 +93,7 @@ import { LessonsScreen } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
 import { TutorialGuides } from "./components/tutorial/TutorialGuides";
 import { PuzzlesScreen } from "./components/puzzles/PuzzlesScreen";
+import { RatedCard, type SeekState } from "./components/RatedCard";
 import { fetchPuzzleStats } from "./bridge/puzzles";
 import { AvatarMenu } from "./components/AvatarMenu";
 import { ProfileScreen } from "./components/ProfileScreen";
@@ -176,7 +181,11 @@ const END_REASON: Record<string, string> = {
   insufficient: "matériel insuffisant",
   repetition: "nulle par répétition",
   fifty_moves: "nulle, règle des 50 coups",
+  variant: "but de la variante atteint",
 };
+const VARIANT_END: Record<string, string> = { kingofthehill: "roi au centre", "3check": "troisième échec", horde: "horde éliminée" };
+const endReason = (reason: string | null | undefined, variant?: string) =>
+  reason === "variant" && variant ? VARIANT_END[variant] ?? END_REASON.variant : END_REASON[reason ?? ""];
 
 interface BotClocks {
   whiteMs: number | null;
@@ -338,6 +347,21 @@ export function App() {
     setDirty((n) => n + 1);
   }, []);
   const serverUrl = channel().test ? channel().url : (settings.serverUrl ?? resolveDefaultServerUrl());
+  const serverUrlRef = useRef(serverUrl);
+  /** Rated matchmaking: waiting for an opponent */
+  const [seek, setSeek] = useState<SeekState | null>(null);
+  const matchedRef = useRef<(code: string) => void>(() => {});
+  /** Targeted exercises: the theme the puzzles open on */
+  const [puzzleTheme, setPuzzleTheme] = useState<string | null>(null);
+  serverUrlRef.current = serverUrl;
+  /** Story games with an accuracy bonus: what Stockfish measured once the game was won */
+  const [storyAccuracy, setStoryAccuracy] = useState<{
+    id: string;
+    min: number;
+    value: number | null;
+    pending: boolean;
+    fallback?: boolean;
+  } | null>(null);
   setServerUrl(serverUrl);
   const [byokApiKey, setByokApiKey] = useState("");
   /** Optional account (sign-in through GitHub...) */
@@ -688,7 +712,19 @@ export function App() {
         } catch {
           return;
         }
-        if (evt.type === "error") setWsError(evt.message);
+        if (evt.type === "error") {
+          setWsError(evt.message);
+          setSeek(null);
+        }
+        if (evt.type === "seeking") {
+          setSeek((s) => ({ category: evt.category, rating: evt.rating, waiting: evt.waiting, since: s?.since ?? Date.now() }));
+          return;
+        }
+        if (evt.type === "matched") {
+          setSeek(null);
+          matchedRef.current(evt.roomCode);
+          return;
+        }
         if (evt.type !== "room_state") return;
         const state = evt;
         reconnects.current = 0;
@@ -711,7 +747,7 @@ export function App() {
 
         // Saved after every move, so even an interrupted game is kept
         if (state.movesSan.length > 0) {
-          const tree = new GameTree(state.startFen);
+          const tree = new GameTree(state.startFen, state.variant);
           for (const uci of state.movesUci) tree.playUci(uci);
           const finished = state.status === "finished";
           const result: PlayerResult | undefined = !finished
@@ -730,7 +766,7 @@ export function App() {
             mode: "multiplayer",
             whiteName: state.players.white ?? "Blancs",
             blackName: state.players.black ?? "Noirs",
-            resultLabel: finished ? (END_REASON[state.reason ?? ""] ?? "Terminée") : "Non terminée",
+            resultLabel: finished ? (endReason(state.reason, state.variant) ?? "Terminée") : "Non terminée",
             playerResult: result,
             playerColor: state.yourColor,
             inProgress: !finished,
@@ -801,7 +837,9 @@ export function App() {
       initialSeconds: settings.mpMinutes * 60,
       incrementSeconds: settings.mpIncrement,
       preferredColor: settings.mpColor,
-      startFen: resolveStartFen(settings.mpFen) || undefined,
+      ...(settings.mpVariant && settings.mpVariant !== "standard"
+        ? { variant: settings.mpVariant }
+        : { startFen: resolveStartFen(settings.mpFen) || undefined }),
       modeName,
       authToken: loadAccount()?.token,
     });
@@ -828,6 +866,37 @@ export function App() {
     const code = raw.trim().toUpperCase();
     if (code) void openRoom({ type: "join_room", roomCode: code });
   };
+  matchedRef.current = (code) => {
+    playMoveSound(false, true, false, false);
+    joinRoom(code);
+  };
+  const startSeek = async (minutes: number, increment: number) => {
+    setWsError(null);
+    try {
+      const ws = await ensureWs();
+      setSeek({ category: ratingCategory(minutes * 60, increment), rating: 1500, waiting: 1, since: Date.now() });
+      ws.send(
+        JSON.stringify({
+          type: "seek",
+          sessionId,
+          clientId: clientId(),
+          appVersion: APP_VERSION,
+          playerName: myName,
+          profile: myProfile,
+          authToken: loadAccount()?.token,
+          initialSeconds: minutes * 60,
+          incrementSeconds: increment,
+        }),
+      );
+    } catch (err) {
+      setSeek(null);
+      setWsError(err instanceof Error ? err.message : "Connexion impossible.");
+    }
+  };
+  const cancelSeek = () => {
+    sendWs({ type: "cancel_seek" });
+    setSeek(null);
+  };
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("room");
@@ -853,7 +922,7 @@ export function App() {
   // ----------------------------------------------------------- Active position
   const mpTree = useMemo(() => {
     if (!room) return null;
-    const tree = new GameTree(room.startFen);
+    const tree = new GameTree(room.startFen, room.variant);
     for (const uci of room.movesUci) tree.playUci(uci);
     return tree;
   }, [room]);
@@ -1072,6 +1141,25 @@ export function App() {
           usedHint: storyHints.current > 0,
           tookPoison: m.story.poison ? trackPiece(m.story.poison, nodes.flatMap((n) => (n.uci ? [n.uci] : []))) === null : false,
         });
+        // Accuracy bonus: Stockfish measures the won game, then the third star is settled
+        const need = accuracyBonusOf(m.story.levelId);
+        const story = m.story;
+        const fullMoves = Number(endFen.split(" ")[5] ?? 1);
+        if (need && result === "win") {
+          setStoryAccuracy({ id: m.id, min: need.min, value: null, pending: true });
+          const pgn = t.toPgn();
+          void fetchFullGameReview(serverUrlRef.current, pgn)
+            .then((res) => {
+              cacheReview(pgn, res);
+              const acc = (m.humanColor === "white" ? res.whiteSummary : res.blackSummary).accuracy;
+              settleAccuracyBonus(story, acc, fullMoves);
+              setStoryAccuracy({ id: m.id, min: need.min, value: acc, pending: false });
+            })
+            .catch(() => {
+              const ok = settleAccuracyBonus(story, null, fullMoves);
+              setStoryAccuracy({ id: m.id, min: need.min, value: null, pending: false, fallback: ok });
+            });
+        } else setStoryAccuracy(null);
       }
     },
     [saveMatch],
@@ -2053,7 +2141,13 @@ export function App() {
         <PlayerBar
           {...common}
           name={name ?? "En attente d'un joueur..."}
-          subtitle={room.yourColor === side ? "Toi" : undefined}
+          subtitle={
+            room.rated
+              ? `${room.yourColor === side ? "Toi · " : ""}${room.rated.ratings[side]}${room.rated.change ? ` (${room.rated.change[side] >= 0 ? "+" : ""}${room.rated.change[side]})` : ""}`
+              : room.yourColor === side
+                ? "Toi"
+                : undefined
+          }
           title={profile?.title}
           avatar={
             <TitleAura id={profile?.title} small>
@@ -2307,6 +2401,7 @@ export function App() {
     screen === "bot_match" || (screen === "multiplayer_match" && !roomFailed) || (screen === "analysis" && !analysisHome);
 
   const goTo = (s: ScreenMode, root = false) => {
+    if (s === "puzzles") setPuzzleTheme(null);
     if (s === "analysis" && !review) resetCoach();
     // The Analyser tab always opens on its choices; the game in progress is one of them
     if (s === "analysis") setAnalysisHome(!drill);
@@ -2357,6 +2452,16 @@ export function App() {
             result: matchResult,
             reason: matchEnd!,
             details: endDetails,
+            badge:
+              storyAccuracy && storyAccuracy.id === match.id
+                ? storyAccuracy.pending
+                  ? `Étoile bonus : précision en cours de calcul (il faut ${storyAccuracy.min} %)…`
+                  : storyAccuracy.value !== null
+                    ? `Ta précision : ${Math.round(storyAccuracy.value)} % ${storyAccuracy.value >= storyAccuracy.min ? "· étoile bonus gagnée !" : `· il fallait ${storyAccuracy.min} %`}`
+                    : storyAccuracy.fallback
+                      ? "Précision impossible à mesurer : étoile bonus donnée pour une victoire rapide"
+                      : "Précision impossible à mesurer pour le moment"
+                : undefined,
             onAnalyze: () =>
               void openReview(matchTree.current.toPgn(), games.find((g) => g.id === match.id)),
             onNew: () => navigate(match.story ? "story" : "home"),
@@ -2379,8 +2484,17 @@ export function App() {
               reason:
                 room.reason === "resign" && room.winner && room.winner !== "draw"
                   ? `${room.players[opposite(room.winner)] ?? sideLabel(opposite(room.winner))} a abandonné`
-                  : `${room.winner && room.winner !== "draw" ? `Victoire des ${sideLabel(room.winner)}, ` : ""}${END_REASON[room.reason ?? ""] ?? "fin"}`,
+                  : `${room.winner && room.winner !== "draw" ? `Victoire des ${sideLabel(room.winner)}, ` : ""}${endReason(room.reason, room.variant) ?? "fin"}`,
               details: endDetails,
+              badge:
+                room.rated && room.yourColor !== "spectator"
+                  ? room.rated.change
+                    ? (() => {
+                        const d = room.rated.change[room.yourColor];
+                        return `Classement ${RATING_LABEL[room.rated.category]} : ${room.rated.ratings[room.yourColor]} (${d >= 0 ? "+" : ""}${d})`;
+                      })()
+                    : "Partie classée trop courte : classement inchangé"
+                  : undefined,
               onAnalyze: () => {
                 const g = games.find((x) => x.id === `mp_${room.gameId}`);
                 void openReview(g?.pgn ?? room.movesSan.join(" "), g);
@@ -3082,7 +3196,9 @@ export function App() {
             onClick={() => setAvatarMenu((v) => !v)}
             className="relative"
           >
-            <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-8 h-8" />
+            <TitleAura id={account?.title} small>
+              <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-8 h-8" />
+            </TitleAura>
             {account && (
               <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-zinc-950" />
             )}
@@ -3314,10 +3430,34 @@ export function App() {
                   })
                 }
               />
+              <div className="space-y-1.5">
+                <p className="text-sm text-zinc-300">Variante</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="radiogroup" aria-label="Variante">
+                  {(Object.keys(VARIANTS) as Variant[]).map((v) => {
+                    const on = (settings.mpVariant ?? "standard") === v;
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        title={VARIANTS[v].rules}
+                        onClick={() => update({ mpVariant: v })}
+                        className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${on ? "border-amber-500 bg-amber-500/15 text-white" : "border-white/10 text-zinc-300 hover:border-white/25"}`}
+                      >
+                        {VARIANTS[v].label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {settings.mpVariant && settings.mpVariant !== "standard" && (
+                  <p className="text-xs text-amber-200/80">{VARIANTS[settings.mpVariant].rules} La position de départ choisie plus haut est ignorée.</p>
+                )}
+              </div>
               <Btn
                 kind="primary"
                 className="w-full !py-3.5 !text-base"
-                disabled={!isValidFen(settings.mpFen)}
+                disabled={(!settings.mpVariant || settings.mpVariant === "standard") && !isValidFen(settings.mpFen)}
                 onClick={() => createRoom()}
               >
                 Créer une salle
@@ -3365,6 +3505,16 @@ export function App() {
               )}
             </Card>
           </div>
+
+          <RatedCard
+            serverUrl={serverUrl}
+            signedIn={!!account}
+            seek={seek}
+            onSeek={(m, i) => void startSeek(m, i)}
+            onCancel={cancelSeek}
+            onNeedAccount={() => needAccount("Les parties classées demandent un compte, pour garder ton classement.", () => {})}
+          />
+          {wsError && seek === null && <p className="text-sm text-red-300">{wsError}</p>}
 
           <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
           <ModeIdeas
@@ -3483,6 +3633,14 @@ export function App() {
             navigate("analysis");
           }}
           onDrill={drillFromReview}
+          onTrain={
+            foreignSummary || !account
+              ? undefined
+              : (theme) => {
+                  setPuzzleTheme(theme);
+                  navigate("puzzles");
+                }
+          }
           avatars={
             summaryRecord
               ? {
@@ -3526,7 +3684,7 @@ export function App() {
         </main>
       )}
 
-      {screen === "lessons" && <LessonsScreen onBack={goBack} look={{
+      {screen === "lessons" && <LessonsScreen onBack={goBack} serverUrl={serverUrl} look={{
             theme: settings.boardTheme,
             coordinates: settings.coordinates,
             showDests: settings.showDests,
@@ -3550,6 +3708,8 @@ export function App() {
       )}
       {screen === "puzzles" && account && (
         <PuzzlesScreen
+          key={puzzleTheme ?? "all"}
+          startTheme={puzzleTheme}
           serverUrl={serverUrl}
           onBack={goBack}
           look={{
@@ -4086,7 +4246,7 @@ export function App() {
                           {room.winner === "draw" || !room.winner
                             ? "Match nul"
                             : `Victoire des ${sideLabel(room.winner)}`}{" "}
-                          ({END_REASON[room.reason ?? ""] ?? "fin"})
+                          ({endReason(room.reason, room.variant) ?? "fin"})
                         </p>
                         {rematch && (
                           <Btn

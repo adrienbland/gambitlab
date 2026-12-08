@@ -27,6 +27,8 @@ export interface ModeResult {
   bestMoves?: number;
   /** Puzzle levels: best time in seconds */
   bestTime?: number;
+  /** Game levels with an accuracy bonus: best measured accuracy */
+  bestAccuracy?: number;
 }
 
 export type LevelProgress = Partial<Record<StoryMode, ModeResult | null>>;
@@ -348,6 +350,8 @@ export interface StoryGameOutcome {
   usedHint: boolean;
   /** Odilon in Maître: the poisoned piece was taken */
   tookPoison?: boolean;
+  /** The player's accuracy, when Stockfish could measure it */
+  accuracy?: number;
 }
 
 /** Where a piece that started on `start` stands after these moves, or null once it was taken */
@@ -458,6 +462,7 @@ export function gameStars(level: GameLevel, mode: StoryMode, o: StoryGameOutcome
   const b = level.bonus;
   if (full) {
     if (b.type === "winBefore") bonus = o.won && o.fullMoves < b.moves;
+    else if (b.type === "accuracy") bonus = o.won && (o.accuracy !== undefined ? o.accuracy >= b.min : false);
     else if (b.type === "promote") bonus = o.won && o.promoted;
     else if (b.type === "keepQueen") bonus = o.won && !o.lostQueen;
     else if (b.type === "win") bonus = o.won;
@@ -501,6 +506,38 @@ export function recordBotLevelResult(level: StoryBotLevel, outcome: StoryGameOut
     moves: outcome.fullMoves,
   });
   return { stars, newStars: last.newStars };
+}
+
+/** The accuracy bonus a level asks for, if any */
+export function accuracyBonusOf(levelId: string): { min: number; moves: number } | null {
+  const def = findLevel(levelId);
+  return def && def.kind === "game" && def.bonus.type === "accuracy" ? { min: def.bonus.min, moves: def.bonus.moves } : null;
+}
+
+/**
+ * Called once Stockfish has measured the won game (or failed to). Gives the third star when the
+ * accuracy is high enough, or, without a measure, when the game was won before the fallback move.
+ * Returns true when the star was earned.
+ */
+export function settleAccuracyBonus(level: StoryBotLevel, accuracy: number | null, fullMoves: number): boolean {
+  const need = accuracyBonusOf(level.levelId);
+  if (!need) return false;
+  const earned = accuracy !== null ? accuracy >= need.min : fullMoves < need.moves;
+  if (!earned) return false;
+  update((p) => {
+    const r = p.story[level.levelId]?.[level.mode];
+    if (!r || !r.stars[0]) return;
+    if (accuracy !== null) r.bestAccuracy = Math.max(r.bestAccuracy ?? 0, Math.round(accuracy));
+    if (r.stars[2]) return;
+    r.stars = [r.stars[0], r.stars[1], true];
+    // Celebrated with the rest of the result when the story screen opens
+    if (p.last && p.last.levelId === level.levelId && p.last.mode === level.mode) {
+      p.last.stars = [p.last.stars[0], p.last.stars[1], true];
+      p.last.newStars += 1;
+      p.last.seen = false;
+    }
+  });
+  return true;
 }
 
 /** Forget everything (settings, tests) */

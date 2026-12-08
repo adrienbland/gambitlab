@@ -4,6 +4,8 @@ import { INITIAL_FEN, makeFen, parseFen } from "chessops/fen";
 import { parsePgn } from "chessops/pgn";
 import { makeSan, parseSan } from "chessops/san";
 import { makeUci, parseSquare, parseUci } from "chessops/util";
+import { setupPosition } from "chessops/variant";
+import type { Position } from "chessops/chess";
 import type { MoveClassification } from "@gambitlab/protocol";
 
 export { INITIAL_FEN };
@@ -13,6 +15,7 @@ export * from "./review-helpers.js";
 export * from "./engine.js";
 export * from "./premove.js";
 export * from "./facts.js";
+export * from "./motifs.js";
 
 export type PieceRole = "queen" | "rook" | "bishop" | "knight" | "pawn";
 
@@ -112,6 +115,8 @@ export interface GameStatus {
   /** 50 moves each without a capture or a pawn move */
   isFiftyMoves: boolean;
   isGameOver: boolean;
+  /** A variant's own ending (king on the hill, third check, horde wiped out) */
+  variantWinner?: "white" | "black" | "draw";
 }
 
 /** Position part of a FEN, without the move counters. */
@@ -139,12 +144,36 @@ export function classifyWinPercentDrop(winBefore: number, winAfter: number, cpLo
   return "blunder";
 }
 
-function positionFromFen(fen: string): Chess {
+/** Variants with special rules (Lichess names) */
+export type Variant = "standard" | "kingofthehill" | "3check" | "horde";
+export const VARIANTS: Record<Variant, { label: string; rules: string; fen: string }> = {
+  standard: { label: "Classique", rules: "Les échecs, tout simplement.", fen: INITIAL_FEN },
+  kingofthehill: {
+    label: "Roi de la colline",
+    rules: "Amène ton roi au centre (d4, e4, d5 ou e5) pour gagner, ou fais mat.",
+    fen: INITIAL_FEN,
+  },
+  "3check": {
+    label: "Trois échecs",
+    rules: "Donne trois échecs à l'adversaire pour gagner, ou fais mat.",
+    fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1",
+  },
+  horde: {
+    label: "Horde",
+    rules: "36 pions blancs contre une armée normale. Les Noirs gagnent en prenant tous les pions ; les Blancs, par mat.",
+    fen: "rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1",
+  },
+};
+const VARIANT_PGN: Record<Variant, string> = { standard: "Standard", kingofthehill: "King of the Hill", "3check": "Three-check", horde: "Horde" };
+export const isVariant = (v: unknown): v is Variant => typeof v === "string" && v in VARIANTS;
+const RULES = { standard: "chess", kingofthehill: "kingofthehill", "3check": "3check", horde: "horde" } as const;
+
+function positionFromFen(fen: string, variant: Variant = "standard"): Position {
   const setup = parseFen(fen);
   if (setup.isErr) {
     throw new Error(`FEN invalide : ${fen}`);
   }
-  const pos = Chess.fromSetup(setup.value);
+  const pos = variant === "standard" ? Chess.fromSetup(setup.value) : setupPosition(RULES[variant], setup.value);
   if (pos.isErr) {
     throw new Error(`Position illégale : ${fen}`);
   }
@@ -157,8 +186,11 @@ export class GameTree {
   private currentId: string;
   private nextSeq = 1;
 
-  constructor(initialFen: string = INITIAL_FEN) {
-    positionFromFen(initialFen);
+  readonly variant: Variant;
+
+  constructor(initialFen: string = INITIAL_FEN, variant: Variant = "standard") {
+    this.variant = variant;
+    positionFromFen(initialFen, variant);
     const root: GameNode = {
       id: "root",
       parentId: null,
@@ -220,12 +252,12 @@ export class GameTree {
   }
 
   getLegalDests(): Map<string, string[]> {
-    const pos = positionFromFen(this.current.fen);
+    const pos = positionFromFen(this.current.fen, this.variant);
     return chessgroundDests(pos) as unknown as Map<string, string[]>;
   }
 
   getStatus(): GameStatus {
-    const pos = positionFromFen(this.current.fen);
+    const pos = positionFromFen(this.current.fen, this.variant);
     const key = positionKey(this.current.fen);
     let seen = 0;
     for (let n: GameNode | undefined = this.current; n; n = n.parentId ? this.nodes.get(n.parentId) : undefined) {
@@ -238,6 +270,7 @@ export class GameTree {
       isCheck: pos.isCheck(),
       isCheckmate: pos.isCheckmate(),
       isStalemate: pos.isStalemate(),
+      ...(pos.isVariantEnd() ? { variantWinner: pos.variantOutcome()?.winner ?? "draw" } : {}),
       isInsufficientMaterial: pos.isInsufficientMaterial(),
       isThreefoldRepetition: repetition,
       isFiftyMoves: fifty,
@@ -260,7 +293,7 @@ export class GameTree {
     const move = parseUci(uci);
     if (!move) return null;
 
-    const pos = positionFromFen(this.current.fen);
+    const pos = positionFromFen(this.current.fen, this.variant);
     if (!pos.isLegal(move)) return null;
 
     const normalizedUci = makeUci(move);
@@ -299,7 +332,7 @@ export class GameTree {
   }
 
   playSan(sanInput: string): GameNode | null {
-    const pos = positionFromFen(this.current.fen);
+    const pos = positionFromFen(this.current.fen, this.variant);
     const cleaned = sanInput
       .trim()
       .replace(/[+#?!]+$/g, (m) => (m.includes("+") || m.includes("#") ? m : ""));
@@ -375,7 +408,8 @@ export class GameTree {
 
     if (this.root.children.length === 0) return "*";
     const header =
-      this.root.fen === INITIAL_FEN ? "" : `[SetUp "1"]\n[FEN "${this.root.fen}"]\n\n`;
+      (this.variant !== "standard" ? `[Variant "${VARIANT_PGN[this.variant]}"]\n` : "") +
+      (this.root.fen === INITIAL_FEN ? (this.variant !== "standard" ? "\n" : "") : `[SetUp "1"]\n[FEN "${this.root.fen}"]\n\n`);
     return `${header}${renderSequence(this.root, true)} *`.trim();
   }
 }

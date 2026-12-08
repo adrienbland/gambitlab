@@ -15,7 +15,7 @@ const categoryLabel = (id: LessonCategory) => CATEGORIES.find((c) => c.id === id
  * Entraînement › Cours. The catalogue (filters by level and category, a card per course with its
  * lessons) and, once a lesson is opened, the lesson itself with Maître Aurèle.
  */
-export function LessonsScreen({ look, onBack }: { look: BoardLook; onBack: () => void }) {
+export function LessonsScreen({ look, onBack, serverUrl }: { look: BoardLook; onBack: () => void; serverUrl?: string }) {
   const [progress, setProgress] = useState<LessonProgress>(() => loadProgress());
   const [open, setOpen] = useState<{ courseId: string; index: number } | null>(null);
   const [level, setLevel] = useState<LessonLevel | null>(null);
@@ -42,6 +42,7 @@ export function LessonsScreen({ look, onBack }: { look: BoardLook; onBack: () =>
           <LessonPlayer
             key={lesson.id}
             lesson={lesson}
+            serverUrl={serverUrl}
             courseTitle={`${course.title} · ${open.index + 1}/${course.lessons.length}`}
             look={look}
             onExit={() => setOpen(null)}

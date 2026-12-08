@@ -11,12 +11,14 @@ export interface GameOverProps {
   newLabel?: string;
   onClose: () => void;
   rematch?: { label: string; disabled?: boolean; notice?: string; run: () => void };
+  /** One extra line (story: the accuracy bonus) */
+  badge?: string;
 }
 
 const TITLE = { win: "Victoire !", loss: "Défaite", draw: "Match nul" } as const;
 
 /** Over the board when a game ends; closing it leaves the final position visible. */
-export function GameOver({ result, reason, details, onAnalyze, onNew, newLabel, onClose, rematch }: GameOverProps) {
+export function GameOver({ result, reason, details, onAnalyze, onNew, newLabel, onClose, rematch, badge }: GameOverProps) {
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/60 p-3">
       <div
@@ -44,6 +46,7 @@ export function GameOver({ result, reason, details, onAnalyze, onNew, newLabel, 
           <p className="text-sm text-zinc-300">{reason}</p>
           {details.length > 0 && <p className="text-xs text-zinc-500 mt-1">{details.join(" · ")}</p>}
         </div>
+        {badge && <p className="text-sm text-amber-300 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2">{badge}</p>}
         {rematch?.notice && <p className="text-sm text-emerald-300">{rematch.notice}</p>}
         <div className="grid gap-2">
           <Btn kind="primary" onClick={onAnalyze}>

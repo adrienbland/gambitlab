@@ -109,8 +109,36 @@ const ADORN: Record<Adorn, (p: { small: boolean }) => JSX.Element> = {
   petals: Petals,
 };
 
+/**
+ * Every mythic avatar, whatever its title: god rays turning behind it, a spark running round the
+ * frame, a shockwave every few seconds and four twinkles at the corners.
+ */
+export function MythicHalo({ small }: { small: boolean }) {
+  return (
+    <>
+      <span className="mh-rays" aria-hidden="true" />
+      <span className="mh-comet" aria-hidden="true">
+        <i />
+      </span>
+      <span className="mh-pulse" aria-hidden="true" />
+      {!small && <span className="mh-pulse mh-pulse-2" aria-hidden="true" />}
+      {!small &&
+        [
+          [-12, -10, 0],
+          [104, -6, 0.9],
+          [-8, 102, 1.7],
+          [102, 98, 2.5],
+        ].map(([x, y, d], i) => (
+          <svg key={i} viewBox="-10 -10 20 20" className="mh-twinkle" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }}>
+            <path d="M0 -10 L2 -2 L10 0 L2 2 L0 10 L-2 2 L-10 0 L-2 -2 Z" />
+          </svg>
+        ))}
+    </>
+  );
+}
+
 /** Around an avatar. `small`: lists and game bars (fewer flames) */
-export function AvatarFx({ fx, small = false }: { fx: TitleFx; small?: boolean }) {
+export function AvatarFx({ fx, small = false }: { fx: TitleFx & { mythic?: boolean }; small?: boolean }) {
   return (
     <span className="mfx-flames" aria-hidden="true">
       {fx.adorn.map((a) => {
@@ -171,7 +199,23 @@ export function TitleStage({ id, ax = 7, ay = 45 }: { id: string | null | undefi
   const style = { ...fxVars(fx), "--ax": `${ax}%`, "--ay": `${ay}%` } as CSSProperties;
   return (
     <div className={fx.mythic ? "mfx-stage" : "gfx-stage"} aria-hidden="true" style={style}>
-      {fx.mythic && <div className="mfx-hearth" />}
+      {fx.mythic && (
+        <>
+          <div className="mfx-hearth" />
+          <div className="mh-border" />
+          <div className="mh-sheen" />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span
+              key={i}
+              className="mh-bokeh"
+              style={{ left: `${10 + i * 15}%`, top: `${20 + ((i * 37) % 60)}%`, animationDelay: `${i * 1.1}s`, width: 40 + (i % 3) * 30 }}
+            />
+          ))}
+          <div className="mh-stamp">
+            <span>✦ Mythique ✦</span>
+          </div>
+        </>
+      )}
       <ParticleField kind={fx.particles} count={fx.mythic ? 30 : 12} />
       {fx.entrance === "sweep" && <div className="gfx-sweep" />}
       {fx.entrance === "aurora" && (
