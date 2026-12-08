@@ -59,7 +59,7 @@ export function playedLevel(plies: ReviewedPly[], me: Side): { low: number; high
   // handful of easy moves never reads as a master's game (a 800 bot was shown at 2450)
   const n = losses.length;
   const raw = eloOfLoss(acpl);
-  const mid = Math.round((1200 + ((raw - 1200) * n) / (n + 15)) / 50) * 50;
+  const mid = Math.round((1200 + ((raw - 1200) * n) / (n + 4)) / 50) * 50;
   const spread = n < 10 ? 300 : n < 20 ? 200 : 150;
   return { low: Math.max(400, mid - spread), high: mid + spread, mid };
 }

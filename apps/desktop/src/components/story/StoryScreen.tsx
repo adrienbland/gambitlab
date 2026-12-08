@@ -102,7 +102,8 @@ const START_LEVELS: Array<[number, string, string]> = [
   [400, "Je débute", "Je découvre les règles"],
   [800, "Je connais les règles", "Je sais comment bougent les pièces"],
   [1200, "Je joue souvent", "En ligne ou entre amis"],
-  [1600, "Je joue en club", "Tournois, classement"],
+  [1600, "Je joue en club", "Classement autour de 1 500"],
+  [2000, "Je joue en compétition", "Classement 1 800 et plus"],
 ];
 
 /** First open: the question that sets the training level R */
