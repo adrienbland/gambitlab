@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "gambitlab-desktop"
-version = "0.7.15"
+version = "0.7.17"
 dependencies = [
  "semver",
  "serde",

@@ -73,6 +73,8 @@ import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions"
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
+import { StoryScreen, recordBotLevelResult, type StoryBotLevel } from "./components/story";
+import { LessonsScreen } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
 import { TutorialGuides } from "./components/tutorial/TutorialGuides";
 import { PuzzlesScreen } from "./components/puzzles/PuzzlesScreen";
@@ -143,6 +145,8 @@ type ScreenMode =
   | "player"
   | "training"
   | "puzzles"
+  | "lessons"
+  | "story"
   | "help"
   | "settings";
 
@@ -182,6 +186,8 @@ interface BotMatch {
   hints: boolean;
   takeback: boolean;
   coach: boolean;
+  /** A level of the story mode (Entraînement › Histoire) */
+  story?: StoryBotLevel;
 }
 
 /** Final position of a saved game, parsed once per version of the game. */
@@ -225,6 +231,8 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   player: "Profil du joueur",
   training: "Entraînement",
   puzzles: "Problèmes",
+  lessons: "Cours",
+  story: "Histoire",
   help: "Aide",
   settings: "Paramètres",
 };
@@ -989,7 +997,7 @@ export function App() {
     (m: BotMatch, end?: { label: string; result: PlayerResult }) => {
       const t = matchTree.current;
       if (m.demo || t.root.children.length === 0) return;
-      const bot = `Bot ${BOT_PLAYSTYLE_CATALOG[m.playstyle].label} (${m.elo})`;
+      const bot = m.story ? `${m.story.opponentName} (${m.elo})` : `Bot ${BOT_PLAYSTYLE_CATALOG[m.playstyle].label} (${m.elo})`;
       upsertGame({
         id: m.id,
         timestamp: m.startedAt,
@@ -1024,6 +1032,23 @@ export function App() {
       setMatchResult(result);
       turnStartedAt.current = null;
       saveMatch(m, { label, result });
+      if (m.story) {
+        const t = matchTree.current;
+        const nodes = t.getMainlineNodes();
+        const startFen = t.root.fen;
+        const endFen = t.current.fen;
+        const q = m.humanColor === "white" ? "Q" : "q";
+        const board = (f: string) => f.split(" ")[0]!;
+        const mine = nodes.filter((n) => n.fen.split(" ")[1] !== (m.humanColor === "white" ? "w" : "b"));
+        recordBotLevelResult(m.story, {
+          won: result === "win",
+          draw: result === "draw",
+          fullMoves: Number(endFen.split(" ")[5] ?? 1),
+          lostQueen: board(startFen).includes(q) && !board(endFen).includes(q),
+          promoted: mine.some((n) => (n.san ?? "").includes("=")),
+          usedHint: storyHints.current > 0,
+        });
+      }
     },
     [saveMatch],
   );
@@ -1066,13 +1091,16 @@ export function App() {
     [bumpTree, endMatch, playMoveSound, saveMatch],
   );
 
+  /** Hints asked during a story game (stars, Difficile cap) */
+  const storyHints = useRef(0);
   const startMatch = (
     color: Side | "random",
-    opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean } = {},
+    opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean; story?: StoryBotLevel } = {},
   ) => {
     const saved = opts.resume;
+    const story = opts.story;
     const humanColor: Side =
-      saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
+      story?.playerColor ?? saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
     const now = Date.now();
     const m: BotMatch = {
       ...(opts.demo ? { demo: true } : {}),
@@ -1087,10 +1115,22 @@ export function App() {
       hints: opts.demo || settings.botHints,
       takeback: opts.demo || settings.botTakeback,
       coach: opts.demo || settings.botCoach,
+      ...(story
+        ? {
+            story,
+            elo: Math.max(400, Math.min(3200, Math.round(story.elo))),
+            playstyle: story.playstyle,
+            minutes: story.minutes,
+            increment: story.increment,
+            hints: story.hints,
+            takeback: story.takeback,
+          }
+        : {}),
     };
+    storyHints.current = 0;
     hasMatch.current = true;
     // Chess960 draws a new position for each game
-    matchTree.current = new GameTree(opts.demo ? INITIAL_FEN : (opts.fen ?? (resolveStartFen(settings.botFen) || INITIAL_FEN)));
+    matchTree.current = new GameTree(opts.demo ? INITIAL_FEN : story ? (story.fen ?? INITIAL_FEN) : (opts.fen ?? (resolveStartFen(settings.botFen) || INITIAL_FEN)));
     if (saved) matchTree.current.loadPgnMoves(saved.pgn);
     const ms = m.minutes * 60_000 || null;
     const resumedClocks = saved?.clocks && matchTree.current.root.children.length > 0;
@@ -1147,6 +1187,11 @@ export function App() {
         elo: match.elo,
         adaptive: false,
         playstyle: match.playstyle,
+        // Grimault's rule: no capture before his Nth move
+        ...(match.story?.noCaptureUntil &&
+        t.getPathToCurrent().filter((n) => n.uci && n.fen.split(" ")[1] !== botColor[0]).length < match.story.noCaptureUntil - 1
+          ? { noCapture: true }
+          : {}),
       }),
       new Promise((r) => setTimeout(r, settings.botDelayMs)),
     ])
@@ -1743,6 +1788,7 @@ export function App() {
       return;
     }
     setHintStage(stage);
+    if (match?.story) storyHints.current += 1;
     setHintText(
       stage === 1
         ? `Regarde ta pièce entourée, en ${top.bestUci.slice(0, 2)}.`
@@ -1993,7 +2039,7 @@ export function App() {
       return (
         <PlayerBar
           {...common}
-          name={isBot ? `Bot ${meta.label}` : myName}
+          name={isBot ? (match.story?.opponentName ?? `Bot ${meta.label}`) : myName}
           subtitle={isBot ? `${match.elo} Elo` : undefined}
           avatar={
             isBot ? (
@@ -2243,9 +2289,12 @@ export function App() {
             details: endDetails,
             onAnalyze: () =>
               void openReview(matchTree.current.toPgn(), games.find((g) => g.id === match.id)),
-            onNew: () => navigate("home"),
+            onNew: () => navigate(match.story ? "story" : "home"),
+            ...(match.story ? { newLabel: "Retour à l'histoire" } : {}),
             onClose: () => setClosedEnd(endKey),
-            rematch: { label: "Revanche", run: () => startMatch(opposite(match.humanColor)) },
+            rematch: match.story
+              ? { label: "Rejouer le niveau", run: () => startMatch("white", { story: match.story }) }
+              : { label: "Revanche", run: () => startMatch(opposite(match.humanColor)) },
           }
         : room
           ? {
@@ -2897,7 +2946,7 @@ export function App() {
             const active =
               screen === id ||
               (id === "home" && (screen === "bot_match" || screen === "multiplayer_match")) ||
-              (id === "training" && (screen === "chesscom_scanner" || screen === "puzzles"));
+              (id === "training" && (screen === "chesscom_scanner" || screen === "puzzles" || screen === "lessons" || screen === "story"));
             return (
               <button
                 key={id}
@@ -3397,6 +3446,9 @@ export function App() {
 
       {screen === "training" && (
         <TrainingScreen
+          signedIn={!!account}
+          onStory={() => goTo("story")}
+          onLessons={() => goTo("lessons")}
           onDiagnostic={() => goTo("chesscom_scanner")}
           onPuzzles={() => (account ? goTo("puzzles") : needAccount("Les problèmes demandent un compte, pour garder ton classement et tes séries.", () => goTo("puzzles")))}
         />
@@ -3414,6 +3466,28 @@ export function App() {
         </main>
       )}
 
+      {screen === "lessons" && <LessonsScreen onBack={goBack} look={{
+            theme: settings.boardTheme,
+            coordinates: settings.coordinates,
+            showDests: settings.showDests,
+            highlightLastMove: settings.highlightLastMove,
+            animationMs: settings.animationMs,
+            autoQueen: settings.autoQueen,
+          }} />}
+      {screen === "story" && (
+        <StoryScreen
+          onBack={() => goTo("training", true)}
+          onPlayBot={(level) => startMatch("white", { story: level })}
+          look={{
+            theme: settings.boardTheme,
+            coordinates: settings.coordinates,
+            showDests: settings.showDests,
+            highlightLastMove: settings.highlightLastMove,
+            animationMs: settings.animationMs,
+            autoQueen: settings.autoQueen,
+          }}
+        />
+      )}
       {screen === "puzzles" && account && (
         <PuzzlesScreen
           serverUrl={serverUrl}
@@ -3769,9 +3843,17 @@ export function App() {
                   ) : (
                   <Card className="!p-4 space-y-3">
                     {botError && <p className="text-sm text-red-300">{botError}</p>}
+                    {match.story && (
+                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm space-y-0.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Histoire · {match.story.title}</p>
+                        <p className="text-zinc-100">{match.story.objective}</p>
+                        {match.story.badge && <p className="text-xs text-zinc-400">{match.story.badge}</p>}
+                        {match.story.mode === "difficile" && match.hints && <p className="text-xs text-zinc-500">Difficile : un seul indice.</p>}
+                      </div>
+                    )}
                     <div className={match.hints && match.takeback ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
                       {match.hints && <span data-tour="hint" className="contents"><Btn
-                        disabled={status.turn !== match.humanColor}
+                        disabled={status.turn !== match.humanColor || (match.story?.mode === "difficile" && storyHints.current >= 1 && hintStage === 0)}
                         onClick={() => void showHint(hintStage === 0 ? 1 : 2)}
                       >
                         <Lightbulb className="w-4 h-4 text-amber-400" />
