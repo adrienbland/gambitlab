@@ -65,14 +65,22 @@ class Board {
     }
     this.pieces.delete(from);
     this.pieces.set(to, img);
+    // A knight jumps over the pieces instead of sliding through them
+    if (img.dataset.piece.toLowerCase() === "n") hop(img);
     img.style.transform = place(to);
     if (img.dataset.piece.toLowerCase() === "k" && Math.abs(at(from)[0] - at(to)[0]) === 2) {
       const short = at(to)[0] === 6;
       const rookFrom = (short ? "h" : "a") + to[1];
+      const rookTo = (short ? "f" : "d") + to[1];
       const rook = this.pieces.get(rookFrom);
       this.pieces.delete(rookFrom);
-      this.pieces.set((short ? "f" : "d") + to[1], rook);
-      rook.style.transform = place((short ? "f" : "d") + to[1]);
+      this.pieces.set(rookTo, rook);
+      // Castling: the king goes first, then the rook jumps over it (sliding, they crossed and the
+      // king seemed to take the rook)
+      setTimeout(() => {
+        hop(rook);
+        rook.style.transform = place(rookTo);
+      }, 260);
     }
     this.mark(from, to);
   }
@@ -92,6 +100,14 @@ class Board {
     );
     this.root.append(svg);
   }
+}
+
+/** Lifts a piece for the length of its move, so it passes over the others */
+function hop(img) {
+  img.classList.remove("hop");
+  void img.offsetWidth;
+  img.classList.add("hop");
+  setTimeout(() => img.classList.remove("hop"), 600);
 }
 
 document.documentElement.classList.add("js");

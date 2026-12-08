@@ -47,6 +47,7 @@ import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
 import { registerPuzzleRoutes } from "./puzzles.js";
 import { registerTitleRoutes } from "./titles.js";
+import { registerLichessRoutes } from "./lichess.js";
 import { Releases } from "./releases.js";
 import { registerSyncRoutes } from "./sync.js";
 import { registerChessComAvatars } from "./chesscom-avatars.js";
@@ -346,7 +347,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.21";
+const SERVER_VERSION = "0.7.22";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -414,6 +415,7 @@ registerSocialRoutes(app, {
   onReport: (detail) => monitor.record({ kind: "message_report", detail }),
 });
 const titles = registerTitleRoutes(app, { accounts });
+registerLichessRoutes(app);
 registerAdminRoutes(app, {
   accountFile: path.join(DATA_DIR, "admin.json"),
   siteDir: SITE_DIR,

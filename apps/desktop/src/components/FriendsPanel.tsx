@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TitleAura, TitleTag } from "./titles/Titles";
+import { menuProps, type MenuItem } from "./ContextMenu";
+import { UserRound } from "lucide-react";
 import { ArrowLeft, Ban, Check, ChevronRight, Copy, Flag, MessageCircle, Send, Swords, UserMinus, UserPlus, X } from "lucide-react";
 import { copyTextUniversal } from "../bridge/clipboard";
 import {
@@ -30,14 +32,17 @@ function Person({
   children,
   sub,
   onProfile,
+  menu,
 }: {
   p: SocialPerson;
   children?: React.ReactNode;
   sub?: React.ReactNode;
   onProfile?: () => void;
+  /** Right click / long press menu */
+  menu?: () => MenuItem[];
 }) {
   return (
-    <div className="flex items-center gap-3 py-2">
+    <div className="flex items-center gap-3 py-2" {...(menu ? menuProps(menu) : {})}>
       {onProfile ? (
         <button type="button" title={`Voir le profil de ${p.name}`} onClick={onProfile} className="rounded-xl hover:ring-2 hover:ring-white/30">
           <TitleAura id={p.title} small>
@@ -406,6 +411,23 @@ export function FriendsPanel({
                       key={f.id}
                       p={f}
                       onProfile={onProfile ? () => onProfile(f) : undefined}
+                      menu={() => [
+                        { label: "Écrire", icon: MessageCircle, onClick: () => setChatWith(f.id) },
+                        { label: "Inviter à jouer", icon: Swords, onClick: () => onInvite(f) },
+                        { label: "Voir son profil", icon: UserRound, onClick: () => onProfile?.(f), hidden: !onProfile },
+                        {
+                          label: "Retirer de mes amis",
+                          icon: UserMinus,
+                          danger: true,
+                          onClick: () => window.confirm(`Retirer ${f.name} de tes amis ?`) && void act(() => removeFriend(serverUrl, f.id)),
+                        },
+                        {
+                          label: "Bloquer",
+                          icon: Ban,
+                          danger: true,
+                          onClick: () => window.confirm(`Bloquer ${f.name} ? Il ne pourra plus t'écrire ni t'inviter.`) && void act(() => blockPlayer(serverUrl, f.id)),
+                        },
+                      ]}
                       sub={
                         f.invite ? (
                           <span className="text-amber-300">T'invite à jouer{f.invite.modeName ? ` (${f.invite.modeName})` : ""}</span>

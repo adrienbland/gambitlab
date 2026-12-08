@@ -33,7 +33,8 @@ La FEN est la position **avant** le coup de l'adversaire ; le premier coup de `M
 
 | Ressource | Accès | Licence | Prévu pour |
 |---|---|---|---|
-| Tables de finales Syzygy (7 pièces et moins) | API publique `https://tablebase.lichess.ovh` | données libres | Cours de finales, jugement exact des coups en fin de partie |
+| Tables de finales Syzygy (7 pièces et moins) | API publique `https://tablebase.lichess.ovh`, via notre serveur (`apps/server/src/lichess.ts`, cache mémoire) | données libres | **Branché (0.7.22)** : verdict exact et meilleurs coups dans l'analyse |
+| Explorateur des parties de maîtres | API publique `https://explorer.lichess.ovh/masters`, via notre serveur | données libres | **Branché (0.7.22)** : coups joués par les maîtres dans l'analyse |
 
 ## À ne pas reprendre
 

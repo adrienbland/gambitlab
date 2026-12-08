@@ -9,7 +9,7 @@ import type { Mood, SpeakerId, VillagerLook } from "./chapter1";
 const INK = "#0E0E10";
 
 /** Two eyes at (x±dx, y) drawn for a mood. `iris` colours the neutral dots. */
-function Eyes({ x = 100, y, dx = 17, mood, iris = INK, r = 4.2, angryBrow }: { x?: number; y: number; dx?: number; mood: Mood; iris?: string; r?: number; angryBrow?: string }) {
+export function Eyes({ x = 100, y, dx = 17, mood, iris = INK, r = 4.2, angryBrow }: { x?: number; y: number; dx?: number; mood: Mood; iris?: string; r?: number; angryBrow?: string }) {
   const L = x - dx;
   const R = x + dx;
   if (mood === "happy")
@@ -42,14 +42,14 @@ function Eyes({ x = 100, y, dx = 17, mood, iris = INK, r = 4.2, angryBrow }: { x
   );
 }
 
-function Mouth({ x = 100, y, mood, color = INK, w = 12 }: { x?: number; y: number; mood: Mood; color?: string; w?: number }) {
+export function Mouth({ x = 100, y, mood, color = INK, w = 12 }: { x?: number; y: number; mood: Mood; color?: string; w?: number }) {
   if (mood === "surprised") return <ellipse cx={x} cy={y + 2} rx={w * 0.42} ry={w * 0.55} fill={color} />;
   if (mood === "happy") return <path d={`M${x - w} ${y - 2} Q${x} ${y + w * 1.1} ${x + w} ${y - 2} Z`} fill={color} />;
   if (mood === "worried") return <path d={`M${x - w * 0.8} ${y + 4} Q${x} ${y - 4} ${x + w * 0.8} ${y + 4}`} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" />;
   return <path d={`M${x - w * 0.7} ${y} Q${x} ${y + 5} ${x + w * 0.7} ${y}`} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" />;
 }
 
-function Medallion({ bg, ring = "#3A3A40", children, glow }: { bg: string; ring?: string; children: ReactNode; glow?: string }) {
+export function Medallion({ bg, ring = "#3A3A40", children, glow }: { bg: string; ring?: string; children: ReactNode; glow?: string }) {
   const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 200 200" width="100%" height="100%" aria-hidden="true">

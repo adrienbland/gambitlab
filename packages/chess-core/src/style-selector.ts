@@ -23,42 +23,22 @@ const PIECE_VALUE: Record<string, number> = {
   king: 0,
 };
 
+/** What each resident of the domain says after its move (vault: "Avatars des bots") */
 const FLAVOR_LINES: Record<BotPlaystyle, string[]> = {
-  human_balanced: [
-    "Continuons naturellement le développement.",
-    "Un coup logique dans cette structure.",
-    "Voyons comment tu réponds à ça.",
-  ],
-  aggressive: [
-    "L'initiative avant tout — direction ton roi !",
-    "Pas d'échange passif, je garde mes pièces pour l'attaque !",
-    "Ouvrons les lignes vers le roque !",
-  ],
-  defensive: [
-    "Sécurité du roi et structure solide avant tout.",
-    "Neutralisons d'abord tes pièces actives.",
-    "La patience punit toujours les attaques prématurées.",
-  ],
-  tricky: [
-    "Voyons si tu connais cette subtilité tactique...",
-    "Un petit piège caché dans cette variante !",
-    "Gardons un maximum de tension tactique.",
-  ],
-  positional: [
-    "Contrôlons les cases clés et le centre.",
-    "Chaque pièce gagne en harmonie.",
-    "Un avantage durable vaut mieux qu'un feu de paille.",
-  ],
-  grinder: [
-    "Échangeons les pièces lourdes vers une finale technique !",
-    "Chaque simplification rapproche le gain.",
-    "La technique pure en finale fera la différence.",
-  ],
-  chaotic: [
-    "Maximum de pièces sous tension — zéro simplification !",
-    "Pourquoi échanger quand on peut tout compliquer ?",
-    "Le chaos total sur l'échiquier !",
-  ],
+  // Margaux, the sommelier: polite, encouraging
+  human_balanced: ["Joli coup. À moi.", "Un coup bien servi, j'espère.", "Je goûte la position... pas mal.", "Ton tour. Prends ton temps."],
+  // Brutus, the estate's mastiff: impatient
+  aggressive: ["Grrr. J'attaque !", "Ton roi sent bon. J'arrive.", "Ouaf ! Pas d'échange, je fonce.", "Grr... la colonne est ouverte."],
+  // Dame Pétronille, the housekeeper: careful
+  defensive: ["Ici, on ferme les portes à clé.", "Tout est bien rangé chez moi.", "On n'entre pas sans frapper.", "Patience, jeune homme. Patience."],
+  // Fripon, the black cat: sly
+  tricky: ["Oh, une pièce offerte... prends-la donc.", "Miaou. Tu es sûr de ton coup ?", "Je ronronne. Méfie-toi.", "Un petit cadeau pour toi."],
+  // Cyprien, the librarian: calm
+  positional: ["Chaque pièce à sa place, comme mes livres.", "Un bon plan s'écrit lentement.", "Je range ce cavalier au bon rayon.", "Page suivante."],
+  // Mère Agathe, the cook: slow, stubborn
+  grinder: ["Une bonne finale, ça mijote.", "On échange, on réduit, comme une sauce.", "Encore un peu sur le feu.", "Pas de précipitation en cuisine."],
+  // Zéphyr, the little ghost: prankster
+  chaotic: ["Bouh ! Tu ne l'avais pas vu venir, hein ?", "Hi hi, tout se complique !", "Je passe à travers les murs, moi.", "Oups ! Ou pas oups ?"],
 };
 
 function countMaterial(pos: Chess, color: "white" | "black"): number {

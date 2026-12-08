@@ -2,6 +2,20 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.22] - 2026-12-09
+
+### Nouveau
+- **Bots avec un visage** : les sept pensionnaires du domaine (Margaux la sommelière, Brutus le molosse, Dame Pétronille, Fripon le chat noir, Cyprien le bibliothécaire, Mère Agathe, Zéphyr le petit fantôme). Leur tenue change avec l'Elo (apprenti, confirmé, maître), leur visage suit la partie, et ils parlent chacun à leur façon.
+- **Bots conseillés** : un plus faible, un à ton niveau, un plus fort et le bot du jour, à choisir en un clic.
+- **Problèmes « Mes erreurs »** : chaque erreur et chaque gaffe de tes parties analysées devient un problème à refaire.
+- **Analyse** : les tables de finales donnent le verdict exact avec 7 pièces ou moins, et les coups joués par les maîtres s'affichent dans l'ouverture (bases de Lichess).
+- **Clic droit** (ou appui long sur téléphone) : sur une partie (résumé, reprendre, copier le PGN, supprimer), un ami (écrire, inviter, profil, retirer, bloquer) et un coup (y aller, copier la position, jouer d'ici contre le bot).
+- **Histoire, mode Maître** : le cavalier empoisonné d'Odilon (le prendre coûte la 3e étoile), Lucien gagne 10 s par coup, la Comtesse commence avec une minute de plus.
+- En histoire, ton adversaire a son portrait dans la barre de jeu.
+
+### Corrigé
+- **Site** : sur l'échiquier animé, au grand roque, la tour saute par-dessus le roi au lieu de glisser à travers lui (on aurait dit que le roi la prenait). Les cavaliers sautent aussi.
+
 ## [0.7.21] - 2026-12-09
 
 ### Nouveau

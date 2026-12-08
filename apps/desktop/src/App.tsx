@@ -8,6 +8,7 @@ import {
   Bot,
   Check,
   Copy,
+  Navigation,
   FileUp,
   Flag,
   FlaskConical,
@@ -75,7 +76,15 @@ import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
 import { TitleAura, TitlePicker } from "./components/titles/Titles";
+import { ContextMenuHost, menuProps } from "./components/ContextMenu";
+import { ReferencePanel } from "./components/ReferencePanel";
 import { MODE_LABEL, StoryScreen, recordBotLevelResult, type StoryBotLevel } from "./components/story";
+import { trackPiece } from "./components/story/progress";
+import { getTrainingLevel } from "./components/story";
+import { Portrait } from "./components/story/portraits";
+import { BotPortrait } from "./components/bots/BotPortrait";
+import { BotPicker } from "./components/bots/BotPicker";
+import { botLabel, personaOf } from "./components/bots/personas";
 import { LessonsScreen } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
 import { TutorialGuides } from "./components/tutorial/TutorialGuides";
@@ -1011,7 +1020,7 @@ export function App() {
     (m: BotMatch, end?: { label: string; result: PlayerResult }) => {
       const t = matchTree.current;
       if (m.demo || t.root.children.length === 0) return;
-      const bot = m.story ? `${m.story.opponentName} (${m.elo})` : `Bot ${BOT_PLAYSTYLE_CATALOG[m.playstyle].label} (${m.elo})`;
+      const bot = m.story ? `${m.story.opponentName} (${m.elo})` : `${personaOf(m.playstyle).name} (${m.elo})`;
       upsertGame({
         id: m.id,
         timestamp: m.startedAt,
@@ -1061,6 +1070,7 @@ export function App() {
           lostQueen: board(startFen).includes(q) && !board(endFen).includes(q),
           promoted: mine.some((n) => (n.san ?? "").includes("=")),
           usedHint: storyHints.current > 0,
+          tookPoison: m.story.poison ? trackPiece(m.story.poison, nodes.flatMap((n) => (n.uci ? [n.uci] : []))) === null : false,
         });
       }
     },
@@ -1078,7 +1088,9 @@ export function App() {
         const prev = clocksRef.current;
         const left = prev[key];
         if (left !== null) {
-          setBotClocks({ ...prev, [key]: Math.max(0, left - elapsed + m.increment * 1000), syncedAt: Date.now() });
+          // Lucien in Maître: the bot gains more on each of its moves
+          const extra = mover !== m.humanColor ? (m.story?.botIncrement ?? 0) : 0;
+          setBotClocks({ ...prev, [key]: Math.max(0, left - elapsed + (m.increment + extra) * 1000), syncedAt: Date.now() });
         }
       }
       const st = matchTree.current.getStatus();
@@ -1153,7 +1165,15 @@ export function App() {
     setBotClocks(
       resumedClocks
         ? { whiteMs: saved.clocks!.whiteMs, blackMs: saved.clocks!.blackMs, syncedAt: now }
-        : { whiteMs: ms, blackMs: ms, syncedAt: now },
+        : (() => {
+            // The Countess in Maître: she starts with more time
+            const botExtra = ms && m.story?.botExtraSeconds ? m.story.botExtraSeconds * 1000 : 0;
+            return {
+              whiteMs: ms === null ? null : ms + (humanColor === "white" ? 0 : botExtra),
+              blackMs: ms === null ? null : ms + (humanColor === "black" ? 0 : botExtra),
+              syncedAt: now,
+            };
+          })(),
     );
     setMatch(m);
     setOrientation(humanColor);
@@ -2056,18 +2076,19 @@ export function App() {
     }
     if (screen === "bot_match" && match) {
       const isBot = side !== match.humanColor;
-      const meta = BOT_PLAYSTYLE_CATALOG[match.playstyle];
       return (
         <PlayerBar
           {...common}
-          name={isBot ? (match.story?.opponentName ?? `Bot ${meta.label}`) : myName}
+          name={isBot ? (match.story?.opponentName ?? `${personaOf(match.playstyle).name}`) : myName}
           subtitle={isBot ? (match.story ? `Histoire · ${MODE_LABEL[match.story.mode]}` : `${match.elo} Elo`) : undefined}
           title={isBot ? null : account?.title}
           avatar={
             isBot ? (
-              <div className="w-9 h-9 rounded-xl bg-zinc-700 text-zinc-100 flex items-center justify-center">
-                <Bot className="w-5 h-5" />
-              </div>
+              match.story?.speaker ? (
+                <Portrait who={match.story.speaker} look={match.story.look} mood={botMood} className="w-9 h-9" />
+              ) : (
+                <BotPortrait playstyle={match.playstyle} elo={match.elo} mood={botMood} />
+              )
             ) : (
               myAvatar
             )
@@ -2201,6 +2222,19 @@ export function App() {
     const btn = (id: string, label: string, dot?: string) => (
       <button
         type="button"
+        {...menuProps(() => {
+          const fen = t.getNode(id)?.fen ?? "";
+          return [
+            { label: "Aller à ce coup", icon: Navigation, onClick: () => (t.selectNode(id), bumpTree()) },
+            { label: "Copier la position (FEN)", icon: Copy, onClick: () => void copyTextUniversal(fen) },
+            {
+              label: "Jouer d'ici contre le bot",
+              icon: Bot,
+              hidden: !fen || new GameTree(fen).getStatus().isGameOver,
+              onClick: () => startMatch(fen.split(" ")[1] === "w" ? "white" : "black", { fen }),
+            },
+          ];
+        })}
         onClick={() => {
           t.selectNode(id);
           bumpTree();
@@ -2301,6 +2335,18 @@ export function App() {
     `${Math.ceil(sans.length / 2)} coup${sans.length > 2 ? "s" : ""}`,
     ...(opening ? [opening.name] : []),
   ];
+  // The bot's face follows the game: pleased ahead, worried behind
+  const botMood = (() => {
+    if (screen !== "bot_match" || !match) return "neutral" as const;
+    const w = lastMatchWin.current ?? 50;
+    const botWin = match.humanColor === "white" ? 100 - w : w;
+    return botWin > 72 ? ("happy" as const) : botWin < 28 ? ("worried" as const) : ("neutral" as const);
+  })();
+  // Odilon in Maître: where his poisoned piece stands (circled while it is alive)
+  const poisonSquare =
+    screen === "bot_match" && match?.story?.poison && !endKey
+      ? trackPiece(match.story.poison, matchTree.current.getPathToCurrent().flatMap((n) => (n.uci ? [n.uci] : [])))
+      : null;
   // Grimault's rule: the story game is played in the dark until it ends
   const storyDark = screen === "bot_match" && !!match?.story?.dark && !matchResult && !endKey;
   const gameOver =
@@ -3090,7 +3136,7 @@ export function App() {
               <div className="flex-1 min-w-0 space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-wider text-amber-600">Partie rapide</p>
                 <h2 className="font-display text-xl sm:text-2xl xl:text-3xl leading-tight !text-zinc-950 break-words">
-                  Bot {(BOT_PLAYSTYLE_CATALOG[settings.botPlaystyle].label.split(" (")[0] ?? "").split(" / ")[0]}, {settings.botElo} Elo
+                  {botLabel(settings.botPlaystyle, settings.botElo)}
                 </h2>
                 <p className="text-sm text-zinc-600">
                   {settings.botMinutes === 0 ? "Sans pendule" : `${settings.botMinutes} min + ${settings.botIncrement} s`}
@@ -3171,23 +3217,12 @@ export function App() {
                   className="w-full accent-amber-500"
                 />
               </label>
-              <label className="block space-y-1">
-                <span className="text-sm text-zinc-300">Style de jeu</span>
-                <select
-                  className={INPUT}
-                  value={settings.botPlaystyle}
-                  onChange={(e) => update({ botPlaystyle: e.target.value as BotPlaystyle })}
-                >
-                  {Object.values(BOT_PLAYSTYLE_CATALOG).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-                <span className="block text-xs text-zinc-500">
-                  {BOT_PLAYSTYLE_CATALOG[settings.botPlaystyle].tagline}
-                </span>
-              </label>
+              <BotPicker
+                playstyle={settings.botPlaystyle}
+                elo={settings.botElo}
+                level={getTrainingLevel().set ? getTrainingLevel().r : 1200}
+                onPick={(p) => update(p)}
+              />
               <MatchOptions
                 value={{
                   minutes: settings.botMinutes,
@@ -3538,6 +3573,7 @@ export function App() {
         />
       )}
 
+      <ContextMenuHost />
       {titlesOpen && account && (
         <TitlePicker serverUrl={serverUrl} onClose={() => setTitlesOpen(false)} onEquipped={(id) => setAccount({ ...account, title: id })} />
       )}
@@ -3764,7 +3800,7 @@ export function App() {
                 animationMs={settings.animationMs}
                 autoQueen={settings.autoQueen}
                 premoves={settings.premoves && (screen === "bot_match" || screen === "multiplayer_match")}
-                autoShapes={shapes}
+                autoShapes={poisonSquare ? [...shapes, { orig: poisonSquare, brush: "purple" }] : shapes}
                 onMove={onBoardMove}
               />
               {storyDark && (
@@ -4171,6 +4207,13 @@ export function App() {
                           if (!analysisTree.current.playUci(u)) break;
                         }
                         bumpTree();
+                      }}
+                    />
+                    <ReferencePanel
+                      serverUrl={serverUrl}
+                      fen={fen}
+                      onPlay={(u) => {
+                        if (analysisTree.current.playUci(u)) bumpTree();
                       }}
                     />
                     <div className="flex gap-2">
