@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronRight, Lock, Play, Sparkles } from "lucide-react";
 import type { BoardLook } from "../puzzles/PuzzlePlayer";
 import { AureleSays } from "./Aurele";
-import { aureleLine } from "./aurele";
+import { aureleLine } from "./aureleArt";
 import { COURSES } from "./courses";
 import { LessonPlayer } from "./LessonPlayer";
 import { categoryPercent, coursePercent, globalPercent, loadProgress, markLessonDone, nextLessonIndex, type LessonProgress } from "./progress";

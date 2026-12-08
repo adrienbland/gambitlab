@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AURELE_ART, type AureleLine, type AureleMood } from "./aurele";
+import { AURELE_ART, type AureleLine, type AureleMood } from "./aureleArt";
 
 export function AurelePortrait({ mood, size = "w-14 h-14" }: { mood: AureleMood; size?: string }) {
   // Static drawing shipped with the app (no user content)

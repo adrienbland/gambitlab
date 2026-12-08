@@ -2,7 +2,7 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [0.7.16] - 2026-12-09
+## [0.7.17] - 2026-12-09
 
 ### Nouveau
 - **Histoire** : le chapitre 1, « Le domaine des Vespera ». Cinq mondes illustrés, 40 niveaux (problèmes, séries, parties, variantes) et six boss, chacun avec sa règle spéciale et son animation d'entrée. On joue en Normal, Difficile ou Maître, et les étoiles passent de l'ivoire au bleu puis au rose. Les adversaires s'adaptent à ton niveau.

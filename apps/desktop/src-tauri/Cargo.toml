@@ -1,6 +1,6 @@
 [package]
 name = "gambitlab-desktop"
-version = "0.7.16"
+version = "0.7.17"
 description = "GambitLab — Offline-first Chess Studio & AI Lab"
 authors = ["Adrien Blandeau"]
 edition = "2021"

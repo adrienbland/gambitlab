@@ -1,4 +1,4 @@
-import type { AureleMood } from "./aurele";
+import type { AureleMood } from "./aureleArt";
 import type { FreeRole } from "./freeBoard";
 
 export type LessonLevel = "learn" | "beginner" | "intermediate" | "advanced" | "expert";

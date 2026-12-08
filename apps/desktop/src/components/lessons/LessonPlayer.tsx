@@ -4,7 +4,7 @@ import { GameTree } from "@gambitlab/chess-core";
 import { Board2D, type BoardArrowShape } from "../Board2D";
 import type { BoardLook } from "../puzzles/PuzzlePlayer";
 import { AureleSays } from "./Aurele";
-import { aureleLine, type AureleLine } from "./aurele";
+import { aureleLine, type AureleLine } from "./aureleArt";
 import { alternatives, lastPlayerIndex, meetsAccept, sameMove, stepFens } from "./engine";
 import { applyFree, boardFen, freeDests, parseBoard, type FreeBoard, type FreeColor } from "./freeBoard";
 import type { Lesson, LessonStep } from "./types";
