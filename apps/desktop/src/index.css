@@ -378,22 +378,22 @@ body {
   filter: drop-shadow(0 0 6px rgba(160, 110, 255, 0.4));
 }
 .title-legendaire {
-  background-image: linear-gradient(100deg, #b8860b 0%, #f5c542 30%, #fff6d0 45%, #f5c542 60%, #b8860b 100%);
+  background-image: linear-gradient(100deg, var(--fx-2, #b8860b) 0%, var(--fx-3, #f5c542) 30%, var(--fx-4, #fff6d0) 45%, var(--fx-3, #f5c542) 60%, var(--fx-2, #b8860b) 100%);
   background-size: 250% 100%;
   animation: tt-shine 3.2s ease-in-out infinite;
-  filter: drop-shadow(0 0 8px rgba(245, 197, 66, 0.5));
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--fx-3, #f5c542) 55%, transparent));
   padding-left: 1.05em;
 }
 .title-legendaire::before {
   content: "✦";
   position: absolute;
   left: 0;
-  color: #f5c542;
-  -webkit-text-fill-color: #f5c542;
+  color: var(--fx-3, #f5c542);
+  -webkit-text-fill-color: var(--fx-3, #f5c542);
   animation: tt-twinkle 1.8s ease-in-out infinite;
 }
 .title-mythique {
-  background-image: linear-gradient(90deg, #d7263d, #ff6b4a, #fff1e6, #ff6b4a, #d7263d, #7a0f1e, #d7263d);
+  background-image: linear-gradient(90deg, var(--fx-2, #d7263d), var(--fx-3, #ff6b4a), var(--fx-4, #fff1e6), var(--fx-3, #ff6b4a), var(--fx-2, #d7263d), var(--fx-1, #7a0f1e), var(--fx-2, #d7263d));
   background-size: 400% 100%;
   animation: tt-flow 4s linear infinite, tt-glow 2.4s ease-in-out infinite;
   font-weight: 900;
@@ -405,8 +405,8 @@ body {
   content: "✶";
   position: absolute;
   top: 0;
-  color: #ff6b4a;
-  -webkit-text-fill-color: #ff6b4a;
+  color: var(--fx-3, #ff6b4a);
+  -webkit-text-fill-color: var(--fx-3, #ff6b4a);
   animation: tt-spin 3s linear infinite;
 }
 .title-mythique::before { left: 0; }
@@ -422,8 +422,8 @@ body {
 @keyframes tt-twinkle { 50% { opacity: 0.35; transform: scale(0.7) rotate(45deg); } }
 @keyframes tt-spin { to { transform: rotate(360deg); } }
 @keyframes tt-glow {
-  0%, 100% { filter: drop-shadow(0 0 4px rgba(215, 38, 61, 0.55)); }
-  50% { filter: drop-shadow(0 0 12px rgba(255, 107, 74, 0.9)); }
+  0%, 100% { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--fx-2, #d7263d) 60%, transparent)); }
+  50% { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--fx-3, #ff6b4a) 90%, transparent)); }
 }
 
 /* The collection: a soft light behind the rarest cards */
@@ -462,8 +462,13 @@ body {
   z-index: -1;
   pointer-events: none;
 }
-.aura-legendaire { --aura-1: #b8860b; --aura-2: #f5c542; --aura-3: #fff6d0; --aura-glow: rgba(245, 197, 66, 0.45); }
-.aura-mythique { --aura-1: #7a0f1e; --aura-2: #d7263d; --aura-3: #ffb08a; --aura-glow: rgba(215, 38, 61, 0.7); }
+.aura-legendaire,
+.aura-mythique {
+  --aura-1: var(--fx-1, #b8860b);
+  --aura-2: var(--fx-2, #f5c542);
+  --aura-3: var(--fx-4, #fff6d0);
+  --aura-glow: color-mix(in srgb, var(--fx-3, #f5c542) 60%, transparent);
+}
 .aura-mythique::before { animation-duration: 2.2s; }
 .aura-embers {
   position: absolute;
@@ -496,4 +501,321 @@ body {
   .aura-embers {
     animation: none !important;
   }
+}
+
+/* ---------------------------------------------------------------- Mythic and legendary effects */
+/* Flames around a mythic avatar (MythicFx.tsx): the SVG box is 180 % of the avatar */
+.mfx-flames {
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  pointer-events: none;
+}
+.mfx-fire-back { filter: drop-shadow(0 0 4px var(--fx-3, #ff6b4a)); }
+.mfx-tongue {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation-name: mfx-flicker;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+  opacity: 0.92;
+}
+@keyframes mfx-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); opacity: 0.9; }
+  25% { transform: scale(0.88, 1.18) skewX(5deg); opacity: 1; }
+  50% { transform: scale(1.06, 0.82) skewX(-4deg); opacity: 0.75; }
+  75% { transform: scale(0.94, 1.1) skewX(3deg); opacity: 1; }
+}
+.mfx-bolt {
+  fill: none;
+  stroke: var(--fx-4, #fff1e6);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--fx-3, #ff6b4a)) drop-shadow(0 0 6px var(--fx-2, #d7263d));
+  opacity: 0;
+  animation: mfx-crack 4.6s linear infinite;
+}
+@keyframes mfx-crack {
+  0%, 84%, 100% { opacity: 0; }
+  86% { opacity: 1; }
+  88% { opacity: 0.15; }
+  90% { opacity: 1; }
+  94% { opacity: 0; }
+}
+.aura-mythique::after { animation: aura-breathe 1.6s ease-in-out infinite; box-shadow: 0 0 18px 4px var(--aura-glow); }
+
+/* A mythic page: lightning strikes, a shockwave, a shake, then embers and a glowing hearth */
+.mfx-stage,
+.gfx-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+.mfx-hearth {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -45%;
+  height: 90%;
+  background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--fx-3) 40%, transparent), color-mix(in srgb, var(--fx-2) 22%, transparent) 40%, transparent 70%);
+  animation: mfx-hearth 2.2s ease-in-out infinite alternate;
+}
+@keyframes mfx-hearth {
+  from { opacity: 0.6; transform: scaleY(0.92); }
+  to { opacity: 1; transform: scaleY(1.06); }
+}
+.mfx-ember {
+  position: absolute;
+  bottom: -8px;
+  border-radius: 9999px;
+  opacity: 0;
+  animation-name: mfx-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.mfx-ember-0 { background: #ff6b4a; box-shadow: 0 0 6px 2px rgba(255, 107, 74, 0.75); }
+.mfx-ember-1 { background: #ffd9a8; box-shadow: 0 0 6px 2px rgba(255, 217, 168, 0.6); }
+.mfx-ember-2 { background: #d7263d; box-shadow: 0 0 6px 2px rgba(215, 38, 61, 0.75); }
+.gfx-stage .mfx-ember { background: #f5c542; box-shadow: 0 0 6px 2px rgba(245, 197, 66, 0.6); }
+@keyframes mfx-rise {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(var(--drift, 0px), -280px) scale(0.3); opacity: 0; }
+}
+.mfx-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--ax) var(--ay), color-mix(in srgb, var(--fx-4) 95%, transparent), color-mix(in srgb, var(--fx-2) 60%, transparent) 22%, transparent 65%);
+  opacity: 0;
+  animation: mfx-flash 1s ease-out 0.25s 1 both;
+}
+@keyframes mfx-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  25% { opacity: 0.35; }
+  35% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+.mfx-shock {
+  position: absolute;
+  left: var(--ax);
+  top: var(--ay);
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 9999px;
+  border: 3px solid var(--fx-4);
+  box-shadow: 0 0 24px var(--fx-2), inset 0 0 12px var(--fx-3);
+  opacity: 0;
+  animation: mfx-shock 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) 0.45s 1 both;
+}
+@keyframes mfx-shock {
+  0% { transform: scale(0.2); opacity: 1; }
+  100% { transform: scale(16); opacity: 0; }
+}
+.mfx-strike {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mfx-strike polyline {
+  fill: none;
+  stroke: var(--fx-4);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--fx-3)) drop-shadow(0 0 10px var(--fx-2));
+  opacity: 0;
+  animation: mfx-strike 0.8s ease-out 0.25s 1 both;
+}
+@keyframes mfx-strike {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  18% { opacity: 0.2; }
+  28% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.mfx-shake { animation: mfx-shake 0.5s ease-in-out 0.4s 1; }
+@keyframes mfx-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -1px); }
+  80% { transform: translate(2px, 1px); }
+}
+/* Legendary: a golden sweep at the entrance */
+.gfx-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--fx-4, #fff0be) 34%, transparent) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: gfx-sweep 1.6s ease-out 0.2s 1 both;
+}
+@keyframes gfx-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .mfx-tongue, .mfx-bolt, .mfx-hearth, .mfx-ember, .mfx-flash, .mfx-shock, .mfx-strike polyline, .mfx-shake, .gfx-sweep {
+    animation: none !important;
+  }
+  .mfx-ember, .mfx-flash, .mfx-shock, .mfx-strike polyline, .mfx-bolt { opacity: 0 !important; }
+}
+
+/* Avatar ornaments */
+.fx-crown {
+  position: absolute;
+  left: 50%;
+  top: 11%;
+  width: 34%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 4px var(--fx-3));
+  animation: fx-bob 2.4s ease-in-out infinite;
+  overflow: visible;
+}
+@keyframes fx-bob {
+  0%, 100% { transform: translate(-50%, 0) rotate(-4deg); }
+  50% { transform: translate(-50%, -6%) rotate(4deg); }
+}
+.fx-gem { animation: tt-twinkle 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.fx-orbit {
+  position: absolute;
+  inset: 16%;
+  animation: tt-spin 5s linear infinite;
+}
+.fx-orbit i {
+  position: absolute;
+  inset: 0;
+}
+.fx-orbit i::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 9999px;
+  background: var(--fx-4);
+  box-shadow: 0 0 6px 2px var(--fx-3), 0 0 12px 4px var(--fx-2);
+}
+.fx-petals { position: absolute; inset: 0; }
+.fx-petals i {
+  position: absolute;
+  top: 8%;
+  width: 9%;
+  height: 6%;
+  border-radius: 80% 10% 80% 10%;
+  background: linear-gradient(135deg, var(--fx-4), var(--fx-2));
+  opacity: 0;
+  animation-name: fx-petal-fall;
+  animation-timing-function: ease-in;
+  animation-iteration-count: infinite;
+}
+@keyframes fx-petal-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(12px, 340%) rotate(260deg); opacity: 0; }
+}
+
+/* Particles over a profile card */
+.fx-p {
+  position: absolute;
+  opacity: 0;
+  animation-iteration-count: infinite;
+}
+.fx-h0 { --pc: var(--fx-3); }
+.fx-h1 { --pc: var(--fx-4); }
+.fx-h2 { --pc: var(--fx-2); }
+.fx-p-embers {
+  bottom: -8px;
+  border-radius: 9999px;
+  background: var(--pc);
+  box-shadow: 0 0 6px 2px var(--pc);
+  animation-name: mfx-rise;
+  animation-timing-function: linear;
+}
+.fx-p-sparks {
+  bottom: -20px;
+  border-radius: 2px;
+  background: linear-gradient(to top, transparent, var(--pc));
+  box-shadow: 0 0 6px var(--pc);
+  animation-name: fx-spark;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
+}
+@keyframes fx-spark {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(var(--drift), -320px); opacity: 0; }
+}
+.fx-p-petals {
+  top: -14px;
+  border-radius: 80% 10% 80% 10%;
+  background: linear-gradient(135deg, var(--fx-4), var(--pc));
+  animation-name: fx-fall;
+  animation-timing-function: linear;
+}
+.fx-p-confetti {
+  top: -14px;
+  border-radius: 1px;
+  background: var(--pc);
+  animation-name: fx-fall;
+  animation-timing-function: linear;
+}
+@keyframes fx-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: 1; }
+  100% { transform: translate(var(--drift), 320px) rotate(var(--spin)); opacity: 0; }
+}
+.fx-p-stars {
+  border-radius: 9999px;
+  background: var(--pc);
+  box-shadow: 0 0 6px 1px var(--pc);
+  animation-name: fx-twinkle;
+  animation-timing-function: ease-in-out;
+}
+@keyframes fx-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.4); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+/* Entrances */
+.fx-aurora {
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  top: -40%;
+  height: 90%;
+  background: linear-gradient(100deg, transparent 10%, color-mix(in srgb, var(--fx-2) 45%, transparent) 30%, color-mix(in srgb, var(--fx-3) 40%, transparent) 50%, color-mix(in srgb, var(--fx-2) 30%, transparent) 70%, transparent 90%);
+  filter: blur(18px);
+  border-radius: 50%;
+  animation: fx-aurora 7s ease-in-out infinite alternate, fx-fade-in 1.5s ease-out both;
+}
+.fx-aurora-2 { top: -25%; animation-duration: 9s, 2s; animation-direction: alternate-reverse, normal; opacity: 0.7; }
+@keyframes fx-aurora {
+  from { transform: translateX(-12%) skewY(-4deg); }
+  to { transform: translateX(12%) skewY(4deg); }
+}
+@keyframes fx-fade-in { from { opacity: 0; } }
+.fx-rays {
+  position: absolute;
+  left: var(--ax);
+  top: var(--ay);
+  width: 900px;
+  height: 900px;
+  margin: -450px 0 0 -450px;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--fx-4) 35%, transparent) 0deg 6deg, transparent 6deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 60%);
+  mask: radial-gradient(circle, #000 0, transparent 60%);
+  opacity: 0;
+  animation: fx-rays 2.2s ease-out 0.3s 1 both;
+}
+@keyframes fx-rays {
+  0% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.1) rotate(40deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-crown, .fx-gem, .fx-orbit, .fx-petals i, .fx-p, .fx-aurora, .fx-rays { animation: none !important; }
+  .fx-p, .fx-rays { opacity: 0 !important; }
 }

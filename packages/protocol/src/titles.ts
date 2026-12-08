@@ -55,6 +55,7 @@ export const LESSON_COUNT = 47;
 
 export const TITLES: TitleDef[] = [
   // ------------------------------------------------------------------------ Mythique (donnés)
+  { id: "gm", label: "Grand Maître · GM", rarity: "mythique", how: "Avoir le titre FIDE de Grand Maître international. Donné par Adrien après vérification.", rule: { kind: "grant" } },
   { id: "fondateur", label: "Fondateur", rarity: "mythique", how: "Réservé au créateur de GambitLab.", rule: { kind: "grant" } },
   { id: "legende", label: "Légende de la cave", rarity: "mythique", how: "Donné par Adrien pour un exploit hors du commun.", rule: { kind: "grant" } },
   { id: "champion", label: "Champion GambitLab", rarity: "mythique", how: "Gagner un tournoi organisé par Adrien.", rule: { kind: "grant" } },
@@ -62,6 +63,7 @@ export const TITLES: TitleDef[] = [
   { id: "mecene", label: "Mécène", rarity: "mythique", how: "Avoir soutenu le projet. Donné par Adrien.", rule: { kind: "grant" } },
 
   // ------------------------------------------------------------------------------ Légendaire
+  { id: "im", label: "Maître International · IM", rarity: "legendaire", how: "Avoir le titre FIDE de Maître International. Donné par Adrien après vérification.", rule: { kind: "grant" } },
   { id: "maitre-domaine", label: "Maître du domaine", rarity: "legendaire", how: "Finir tout le chapitre 1 de l'histoire en Maître.", rule: { kind: "storyAll", mode: "maitre" } },
   { id: "brise-comtesse", label: "Brise-Comtesse", rarity: "legendaire", how: "Battre la Comtesse Isolde en Maître.", rule: { kind: "storyLevel", level: "c1.m5.n8", mode: "maitre" } },
   { id: "pluie-roses", label: "Pluie de roses", rarity: "legendaire", how: "Gagner les 120 étoiles roses du chapitre 1.", rule: { kind: "storyStars", color: "pink", n: 120 } },
@@ -71,6 +73,7 @@ export const TITLES: TitleDef[] = [
   { id: "briseur-machines", label: "Briseur de machines", rarity: "legendaire", how: "Battre un bot réglé à 3 000 ou plus.", rule: { kind: "botWin", elo: 3000 } },
 
   // ----------------------------------------------------------------------------------- Épique
+  { id: "nm", label: "Maître National · NM", rarity: "epique", how: "Avoir le titre de Maître National (ou Maître FIDE). Donné par Adrien après vérification.", rule: { kind: "grant" } },
   { id: "chasseur-bugs", label: "Chasseur de bugs", rarity: "epique", how: "Avoir signalé un vrai bug. Donné par Adrien.", rule: { kind: "grant" } },
   { id: "heritier", label: "Héritier des Vespera", rarity: "epique", how: "Finir le chapitre 1 de l'histoire.", rule: { kind: "storyAll", mode: "normal" } },
   { id: "sans-pitie", label: "Sans pitié", rarity: "epique", how: "Finir tout le chapitre 1 en Difficile.", rule: { kind: "storyAll", mode: "difficile" } },

@@ -2014,7 +2014,7 @@ export function App() {
   // ------------------------------------------------------------------- Players
   const material = useMemo(() => getMaterialSummary(boardFen, tree.root.fen), [boardFen, tree]);
   const myAvatar = (
-    <TitleAura id={account?.title}>
+    <TitleAura id={account?.title} small>
       <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} />
     </TitleAura>
   );
@@ -2036,7 +2036,7 @@ export function App() {
           subtitle={room.yourColor === side ? "Toi" : undefined}
           title={profile?.title}
           avatar={
-            <TitleAura id={profile?.title}>
+            <TitleAura id={profile?.title} small>
               <Avatar avatar={profile?.avatar ?? "knight"} color={profile?.color ?? "slate"} photo={profile?.photo} />
             </TitleAura>
           }

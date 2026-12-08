@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Bot, BookOpen, Check, FileUp, Flame, Globe, Lock, Pencil, Target, Trophy, Users } from "lucide-react";
 import type { PlayerProfile, ProfileInsights, PuzzleStats, ResultCount, StorySummary } from "@gambitlab/protocol";
-import { TitleAura, TitleButton, TitleTag } from "./titles/Titles";
+import { rarityOf, TitleAura, TitleButton, TitleTag } from "./titles/Titles";
+import { TitleStage } from "./titles/MythicFx";
 import { StorySummaryCard, TrainingCard } from "./titles/TrainingCard";
 import type { SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
@@ -96,7 +97,11 @@ export function PlayerPage({
   return (
     <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-6">
       {/* Who they are */}
-      <Card className="!p-6 flex flex-col sm:flex-row gap-5 sm:items-center">
+      <Card
+        className={`!p-6 relative overflow-hidden ${rarityOf(profile.title) === "mythique" ? "mfx-shake border-red-500/40" : ""}`}
+      >
+        <TitleStage key={profile.title ?? ""} id={profile.title} ax={7} ay={45} />
+        <div className="relative z-10 flex flex-col sm:flex-row gap-5 sm:items-center">
         <TitleAura id={profile.title}>
           <Avatar avatar={profile.avatar} color={profile.color} photo={profile.photo} size="w-24 h-24 text-3xl" />
         </TitleAura>
@@ -150,6 +155,7 @@ export function PlayerPage({
             </div>
           </div>
         )}
+        </div>
       </Card>
 
       {own && editing && editor && <section aria-label="Modifier ma page">{editor}</section>}

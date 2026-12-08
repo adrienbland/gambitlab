@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, X } from "lucide-react";
 import { TITLE_RARITIES, TITLES, titleById, type MyTitlesResponse, type TitleRarity, type TitleStatus } from "@gambitlab/protocol";
 import { authed } from "../../bridge/account";
+import { AvatarFx } from "./MythicFx";
+import { fxOf, fxVars } from "./fx";
 
 /**
  * Titles: the tag shown under a name (styled by rarity, animated for the rarest), the aura
@@ -17,20 +19,24 @@ export function TitleTag({ id, className = "", locked = false }: { id: string | 
   const t = titleById(id);
   if (!t) return null;
   return (
-    <span className={`title-tag title-${t.rarity} ${locked ? "title-locked" : ""} ${className}`} data-text={t.label}>
+    <span
+      className={`title-tag title-${t.rarity} ${locked ? "title-locked" : ""} ${className}`}
+      data-text={t.label}
+      style={fxVars(fxOf(t.id)) as CSSProperties}
+    >
       {t.label}
     </span>
   );
 }
 
 /** The aura of the rarest titles around an avatar (profile, friends, games) */
-export function TitleAura({ id, children }: { id: string | null | undefined; children: ReactNode }) {
-  const rarity = rarityOf(id);
-  if (rarity !== "legendaire" && rarity !== "mythique") return <>{children}</>;
+export function TitleAura({ id, children, small = false }: { id: string | null | undefined; children: ReactNode; small?: boolean }) {
+  const fx = fxOf(id);
+  if (!fx) return <>{children}</>;
   return (
-    <span className={`aura aura-${rarity}`}>
+    <span className={`aura aura-${fx.mythic ? "mythique" : "legendaire"}`} style={fxVars(fx) as CSSProperties}>
       {children}
-      {rarity === "mythique" && <span className="aura-embers" aria-hidden="true" />}
+      {fx.adorn.length > 0 && <AvatarFx fx={fx} small={small} />}
     </span>
   );
 }
@@ -170,7 +176,10 @@ export function TitlePicker({
               <div className="flex-1 min-w-[14rem] space-y-0.5">
                 <p className="flex items-center gap-2">
                   <TitleTag id={sel.id} className="text-base" />
-                  <span className="text-[11px] uppercase tracking-wider text-zinc-500">{RARITY_LABEL[sel.rarity]}</span>
+                  <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                    {RARITY_LABEL[sel.rarity]}
+                    {fxOf(sel.id) && ` · effet « ${fxOf(sel.id)!.name} »`}
+                  </span>
                 </p>
                 <p className="text-sm text-zinc-300">
                   {selStatus?.earned ? "Obtenu. " : "Comment l'obtenir : "}
