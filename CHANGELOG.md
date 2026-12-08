@@ -2,6 +2,13 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.18] - 2026-12-09
+
+### Changé
+- **Histoire** : la difficulté monte vraiment au fil du chapitre. Chaque monde démarre un peu plus haut, ses niveaux restent sous son boss, et le boss final est le plus fort. En Normal, le premier niveau est 300 points sous ton niveau, et le boss final 200 au-dessus.
+- **Histoire** : pendant une partie contre un personnage, le haut de l'écran affiche le mode (Normal, Difficile, Maître) au lieu de l'Elo.
+- **Problèmes classés** : ton classement bouge beaucoup plus sur tes premiers problèmes, pour arriver vite à ton vrai niveau (avant, tout le monde partait à 1 000 et montait lentement).
+
 ## [0.7.17] - 2026-12-09
 
 ### Nouveau

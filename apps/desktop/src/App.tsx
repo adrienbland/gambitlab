@@ -73,7 +73,7 @@ import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions"
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlayerPage } from "./components/PlayerPage";
-import { StoryScreen, recordBotLevelResult, type StoryBotLevel } from "./components/story";
+import { MODE_LABEL, StoryScreen, recordBotLevelResult, type StoryBotLevel } from "./components/story";
 import { LessonsScreen } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
 import { TutorialGuides } from "./components/tutorial/TutorialGuides";
@@ -2040,7 +2040,7 @@ export function App() {
         <PlayerBar
           {...common}
           name={isBot ? (match.story?.opponentName ?? `Bot ${meta.label}`) : myName}
-          subtitle={isBot ? `${match.elo} Elo` : undefined}
+          subtitle={isBot ? (match.story ? `Histoire · ${MODE_LABEL[match.story.mode]}` : `${match.elo} Elo`) : undefined}
           avatar={
             isBot ? (
               <div className="w-9 h-9 rounded-xl bg-zinc-700 text-zinc-100 flex items-center justify-center">

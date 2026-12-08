@@ -266,7 +266,8 @@ export function registerPuzzleRoutes(app: FastifyInstance, { accounts, contentFi
       db.transaction(() => {
         if (mode === "rated" || mode === "theme") {
           const s = q.stats.get(me) as StatsRow;
-          const k = s.games < 20 ? 40 : 20;
+          // Provisional: the first puzzles move a lot so a strong player leaves 1 000 quickly
+          const k = s.games < 5 ? 150 : s.games < 15 ? 80 : s.games < 30 ? 40 : 20;
           const expected = 1 / (1 + 10 ** ((row.rating - s.rating) / 400));
           const next = Math.max(400, s.rating + k * ((ok ? 1 : 0) - expected));
           ratingChange = Math.round(next) - Math.round(s.rating);
