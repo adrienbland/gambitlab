@@ -695,7 +695,18 @@ export type ServerWsEvent =
 export interface ServerHealthStatus {
   status: "ok";
   service: "gambitlab-server";
+  /**
+   * For an app still compatible (at least minAppVersion), its own version: apps up to 0.7.39
+   * locked themselves as soon as the server was newer, mid-puzzle included. Otherwise the server's.
+   */
   version: string;
+  /** The server's real version (since 0.7.40) */
+  serverVersion?: string;
+  /**
+   * The oldest app that still talks to this server correctly (since 0.7.40). Older apps must
+   * update; newer ones may (it is only offered, never forced, so nobody is cut off mid-puzzle).
+   */
+  minAppVersion?: string;
   activeRooms: number;
   stockfishAvailable: boolean;
   /** Human-like Maia bots installed on the server (since 0.7.23) */

@@ -298,7 +298,7 @@ export function Visitors() {
 
 // ============================================================================ alerts
 interface AlertState {
-  settings: { enabled: boolean; url: string; topic: string; kinds: Record<string, boolean> };
+  settings: { enabled: boolean; url: string; publicUrl: string; topic: string; kinds: Record<string, boolean> };
   kinds: Record<string, string>;
   sent: { at: number; kind: string; title: string; ok: boolean }[];
 }
@@ -326,6 +326,17 @@ export function Alerts() {
             <span className="text-zinc-400 text-xs">Serveur ntfy (vu depuis le serveur GambitLab)</span>
             <input className={`${FIELD} mt-1`} value={s.url} onChange={(e) => set({ url: e.target.value })} />
           </label>
+          <label className="block">
+            <span className="text-zinc-400 text-xs">Le même serveur, tel que ton téléphone le voit (adresse publique en https)</span>
+            <input className={`${FIELD} mt-1`} value={s.publicUrl} placeholder="https://ton-ntfy.exemple.org" onChange={(e) => set({ publicUrl: e.target.value.trim() })} />
+          </label>
+          <Button
+            kind="ghost"
+            onClick={() => set({ url: "https://ntfy.sh", publicUrl: "https://ntfy.sh" })}
+            title="Passer par le service public ntfy.sh : les notifications iPhone marchent sans réglage"
+          >
+            Passer par ntfy.sh à la place
+          </Button>
           <label className="block">
             <span className="text-zinc-400 text-xs">Sujet : le nom à suivre dans l'app ntfy (choisis-le long, il sert de mot de passe)</span>
             <span className="flex gap-2 mt-1">
@@ -359,9 +370,18 @@ export function Alerts() {
             </Button>
           </div>
           {flash && <p className="text-emerald-300">{flash}</p>}
-          <p className="text-xs text-zinc-500">
-            Dans l'app ntfy du téléphone : « S'abonner à un sujet », le même sujet, et ton serveur ntfy comme adresse. Une panne complète du serveur ne peut pas être signalée par lui-même : il faudrait une surveillance extérieure.
-          </p>
+          {data.settings.enabled && !data.settings.topic && <p className="text-amber-300">Les alertes sont activées mais sans sujet : rien ne peut partir. Choisis un sujet et enregistre.</p>}
+          <div className="rounded-xl bg-white/[0.03] p-3 text-xs text-zinc-300 space-y-1">
+            <p className="font-semibold text-zinc-100">Sur l'iPhone, dans l'app ntfy :</p>
+            <p>1. Réglages de l'iPhone → Notifications → ntfy : autoriser, avec les bannières.</p>
+            <p>
+              2. « + » → sujet <b className="select-all">{s.topic || "(choisis-en un)"}</b> → activer « Use another server » → <b className="select-all">{s.publicUrl || "l'adresse publique ci-dessus"}</b>, exactement (https, sans barre à la fin).
+            </p>
+            <p>3. Ici : Enregistrer, puis « Envoyer un test ».</p>
+            <p className="text-zinc-500">
+              Un iPhone ne garde pas de connexion ouverte : ton serveur ntfy prévient ntfy.sh, qui réveille l'app par Apple, puis l'app vient lire le message chez toi. Il faut donc que l'adresse saisie dans l'app soit exactement celle du serveur, sinon l'iPhone ne reçoit rien app fermée. Si ça ne marche toujours pas : « Passer par ntfy.sh à la place ». Une panne complète du serveur ne peut pas être signalée par lui-même.
+            </p>
+          </div>
         </div>
       </Panel>
       <Panel title="Dernières alertes">

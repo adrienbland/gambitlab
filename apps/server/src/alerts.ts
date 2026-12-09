@@ -24,6 +24,8 @@ export interface AlertSettings {
   enabled: boolean;
   /** ntfy server, as the container sees it */
   url: string;
+  /** The same server as the phone reaches it (shown in the subscription steps) */
+  publicUrl: string;
   topic: string;
   kinds: Record<AlertKind, boolean>;
 }
@@ -31,6 +33,7 @@ export interface AlertSettings {
 const DEFAULTS: AlertSettings = {
   enabled: false,
   url: process.env.NTFY_URL ?? "http://host.docker.internal:8082",
+  publicUrl: process.env.NTFY_PUBLIC_URL ?? "",
   topic: "",
   kinds: { signup: true, report: true, contact: true, errors: true, engine: true, login: true },
 };
@@ -119,10 +122,13 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
       const next: AlertSettings = {
         enabled: typeof patch.enabled === "boolean" ? patch.enabled : cur.enabled,
         url: typeof patch.url === "string" && /^https?:\/\/[^\s]{3,200}$/.test(patch.url) ? patch.url : cur.url,
+        publicUrl: typeof patch.publicUrl === "string" && (patch.publicUrl === "" || /^https:\/\/[^\s/]{3,200}$/.test(patch.publicUrl.replace(/\/$/, ""))) ? patch.publicUrl.replace(/\/$/, "") : cur.publicUrl,
         topic: typeof patch.topic === "string" && /^[A-Za-z0-9_-]{0,64}$/.test(patch.topic) ? patch.topic : cur.topic,
         kinds: { ...cur.kinds },
       };
       for (const k of Object.keys(ALERT_KINDS) as AlertKind[]) if (typeof patch.kinds?.[k] === "boolean") next.kinds[k] = patch.kinds[k];
+      // Turned on without a topic, nothing could ever be sent
+      if (next.enabled && !next.topic) throw new Error("Choisis un sujet avant d'activer les alertes.");
       save(next);
       return next;
     },
