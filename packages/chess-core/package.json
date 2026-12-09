@@ -1,6 +1,6 @@
 {
   "name": "@gambitlab/chess-core",
-  "version": "0.7.35",
+  "version": "0.7.36",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "./dist/index.js",

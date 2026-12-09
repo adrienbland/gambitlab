@@ -45,6 +45,7 @@ import {
   positionFacts,
   botRemark,
   profileInsights,
+  explainReview,
   VARIANTS,
   variantOfPgn,
   type Variant,
@@ -1402,7 +1403,8 @@ export function App() {
           cacheReview(pgn, res);
           if (accountRef.current) void pushReview(serverUrl, pgn, res).catch(() => {});
         }
-        setReview(res);
+        // Comments worked out again: older stored reviews get the explained ones too
+        setReview(explainReview(res));
         // A friend's game is only looked at: it never joins the player's own list
         if (record && save) {
           upsertGame({
