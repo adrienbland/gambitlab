@@ -1,6 +1,6 @@
 {
   "name": "@gambitlab/ai-coach",
-  "version": "0.7.28",
+  "version": "0.7.29",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "./dist/index.js",

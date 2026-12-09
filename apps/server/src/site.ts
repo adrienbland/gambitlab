@@ -414,6 +414,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <tr><td>Noms et lignes d'ouvertures, « chess-openings » de Lichess (github.com/lichess-org/chess-openings)</td><td>CC0 (domaine public)</td></tr>
 <tr><td>Tauri et ses extensions</td><td>MIT ou Apache-2.0</td></tr>
 <tr><td>React, Fastify, zod, Tailwind CSS</td><td>MIT</td></tr>
+<tr><td>Three.js (3D du site)</td><td>MIT</td></tr>
 <tr><td>Lucide (icônes)</td><td>ISC</td></tr>
 <tr><td>qrcode-generator, jsQR</td><td>MIT, Apache-2.0</td></tr>
 <tr><td>Polices Fraunces et Manrope (site)</td><td>OFL-1.1</td></tr></tbody></table></div>

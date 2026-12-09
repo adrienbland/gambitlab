@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.29] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : refaite en sombre et en vraie 3D, nette à toutes les tailles. Le fou du logo (moitié ivoire, moitié encre) au centre d'une orbite de touches laquées, des chaînes chromées, puis un échiquier en relief où de vraies pièces 3D jouent la partie de l'Opéra, expliquée coup par coup.
+
 ## [0.7.28] - 2026-12-09
 
 ### Nouveau

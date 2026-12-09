@@ -22,6 +22,7 @@ Les fichiers bruts lourds ne vont **jamais** dans le dépôt : ils sont rangés 
 | Moteur lc0 v0.32.1 (CPU, Eigen) | Source GitHub LeelaChessZero/lc0 (tag v0.32.1), compilé le 2026-12-08 dans `debian:bookworm-slim` (script `~/dev/lc0-build/build.sh`), ~2 Mo | GPL-3.0 | `apps/server/engines/lc0` (hors git) | Fait jouer les poids Maia |
 | Android command-line tools 17093898 (~172 Mo) | dl.google.com/android/repository, téléchargés le 2026-12-08 | Licence du SDK Android (à accepter par Adrien) | `~/Android/Sdk/cmdline-tools/latest` (zip dans `~/Android/dl/`) | App Android (Tauri) |
 | Cibles Rust Android (aarch64, armv7, i686, x86_64) | rustup (static.rust-lang.org), 2026-12-08 | MIT / Apache-2.0 | `~/.rustup` | App Android (Tauri) |
+| Three.js 0.187.0 (`three-0.187.0.tgz`, 4,8 Mo, empreinte vérifiée contre npm) | registry.npmjs.org, 2026-12-09, dépendance de dev du serveur ; brut aussi dans `~/dev/gambitlab-resources/three/` | MIT | Assemblé (seulement le nécessaire) dans `apps/server/site/v2-scene.js` par `scripts/build-site.mjs` | 3D du nouveau site (/v2) |
 
 ## Téléchargées, pas encore intégrées
 
