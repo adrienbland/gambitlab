@@ -2,6 +2,15 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.34] - 2026-12-09
+
+### Ajouté
+- **Cours plus longs** : 36 leçons gagnent 2 à 3 exercices de plus sur leur thème (de vrais problèmes Lichess, du plus facile au plus dur).
+- **Trois nouveaux cours, 17 leçons** : « Tactiques en plus » (enfilade, échec à la découverte, double échec, pièce piégée, éliminer le défenseur, interférence), « Les mats célèbres » (Anastasia, l'Arabe, Boden, l'épaulette, le crochet, la queue d'aronde, l'Opéra) et « Finales en plus » (fous, cavaliers, dames, sous-promotion).
+
+### Corrigé
+- **Mode histoire** : en Difficile et en Maître, on pouvait tomber sur le même problème qu'en Normal, surtout avec un bon niveau. Chaque difficulté a maintenant son propre problème, nettement plus dur (environ +200 Elo d'une difficulté à l'autre), et les réserves de problèmes vont jusqu'à 2 900.
+
 ## [0.7.33] - 2026-12-09
 
 ### Changé
