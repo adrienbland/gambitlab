@@ -1,7 +1,7 @@
 // GambitLab site v2: the 3D opening (Three.js, bundled by scripts/build-site.mjs into site/v2-scene.js).
 // The logo's bishop (half ivory, half ink, red slit) stands in a tilted orbit of lacquered keycaps.
 // Old-silver chains hang in loose curves around it and sway; one carries the logo's red drop.
-// Scrolling dives into the bishop's ink half, then fades to the ink of the next section.
+// Scrolling splits the bishop along its seam onto a blood-red marble heart, then fades to ink.
 import {
   ACESFilmicToneMapping,
   BufferGeometry,
@@ -20,9 +20,13 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  PointLight,
   Quaternion,
   Raycaster,
+  RepeatWrapping,
   Scene,
+  Shape,
+  ShapeGeometry,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
@@ -166,34 +170,70 @@ export function startScene({ canvas, scene: sceneEl, pin }) {
   });
   const BISHOP = [[0, 0], [0.36, 0], [0.37, 0.05], [0.33, 0.09], [0.27, 0.12], [0.24, 0.15], [0.19, 0.2], [0.13, 0.46], [0.11, 0.52], [0.2, 0.55], [0.2, 0.59], [0.12, 0.61], ...MITRE, ...BALL];
   const hero = new Group();
-  // The red slit is a thin ribbon laid on the mitre's curve (upper left to lower right), so it
-  // follows the surface instead of a flat box half sunk into it
-  const slitGeo = new BufferGeometry();
-  const sv = [];
-  const N = 24;
-  for (let i = 0; i <= N; i++) {
-    const t = (i / N) * 2 - 1;
-    for (const side of [-1, 1]) {
-      const y = 0.8 - 0.05 * t + side * 0.0105;
-      const phi = 0.32 * t + side * 0.045;
-      const r = mitreR(y) + 0.0025;
-      sv.push(r * Math.sin(phi), y, r * Math.cos(phi));
+  // The bishop is built as two closed halves (ivory at x<0, ink at x>0) so that scrolling can
+  // split it along its seam, like the logo; each half has its share of the slit and of the rings,
+  // and a red cut face: the heart that shows when it opens
+  const ribbon = (t0, t1) => {
+    // The red slit: a thin ribbon laid on the mitre's curve (upper left to lower right)
+    const g = new BufferGeometry();
+    const v = [];
+    const N = 16;
+    for (let i = 0; i <= N; i++) {
+      const t = lerp(t0, t1, i / N);
+      for (const side of [-1, 1]) {
+        const y = 0.8 - 0.05 * t + side * 0.0105;
+        const phi = 0.32 * t + side * 0.045;
+        const r = mitreR(y) + 0.0025;
+        v.push(r * Math.sin(phi), y, r * Math.cos(phi));
+      }
     }
-  }
-  const idx = [];
-  for (let i = 0; i < N; i++) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
-  slitGeo.setAttribute("position", new Float32BufferAttribute(sv, 3));
-  slitGeo.setIndex(idx);
-  slitGeo.computeVertexNormals();
-  const slit = new Mesh(slitGeo, enamel);
+    const idx = [];
+    for (let i = 0; i < N; i++) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
+    g.setAttribute("position", new Float32BufferAttribute(v, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
   enamel.side = DoubleSide; // the ribbon is seen whatever its winding
-  const collar = new Mesh(new TorusGeometry(0.205, 0.018, 32, 192), chrome);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.y = 0.57;
-  const foot = new Mesh(new TorusGeometry(0.36, 0.02, 32, 240), chrome);
-  foot.rotation.x = Math.PI / 2;
-  foot.position.y = 0.025;
-  hero.add(new Mesh(lathe(BISHOP, Math.PI, Math.PI), ivory), new Mesh(lathe(BISHOP, 0, Math.PI), ink), slit, collar, foot);
+  const halfRing = (radius, tube, y, sign) => {
+    const g = new TorusGeometry(radius, tube, 32, 120, Math.PI);
+    g.rotateZ((-sign * Math.PI) / 2).rotateX(Math.PI / 2);
+    g.translate(0, y, 0);
+    return g;
+  };
+  // The cut face: the profile mirrored, lying in the x = 0 plane
+  const outline = prof(BISHOP);
+  const cutShape = new Shape([
+    ...outline.map((v) => new Vector2(v.x * 0.985, v.y)),
+    ...outline.slice().reverse().map((v) => new Vector2(-v.x * 0.985, v.y)),
+  ]);
+  const cutGeo = new ShapeGeometry(cutShape, 1).rotateY(-Math.PI / 2);
+  // Blood-red marble, veined like the rest, with a glow of its own as the piece opens
+  const heart = marble({ seed: 3, base: [70, 6, 16], vein: [196, 58, 70], haze: 0.04, rough: 0.18 });
+  for (const tex of [heart.map, heart.roughnessMap]) {
+    tex.wrapS = tex.wrapT = RepeatWrapping;
+    tex.repeat.set(1.4, 0.9);
+  }
+  heart.emissive.set(0xd7263d);
+  heart.emissiveIntensity = 0;
+  heart.side = DoubleSide;
+  const halves = [-1, 1].map((sign) => {
+    const g = new Group();
+    g.add(
+      new Mesh(sign < 0 ? lathe(BISHOP, Math.PI, Math.PI) : lathe(BISHOP, 0, Math.PI), sign < 0 ? ivory : ink),
+      new Mesh(sign < 0 ? ribbon(-1, 0) : ribbon(0, 1), enamel),
+      new Mesh(halfRing(0.205, 0.018, 0.57, sign), chrome),
+      new Mesh(halfRing(0.36, 0.02, 0.025, sign), chrome),
+      new Mesh(cutGeo, heart),
+    );
+    g.userData.sign = sign;
+    hero.add(g);
+    return g;
+  });
+  // The glow inside, which lights the cut faces, the keycaps and the chains as it opens
+  const core = new PointLight(0xff2a44, 0, 0, 2);
+  core.position.set(0, 0.62, 0.05);
+  hero.add(core);
   hero.scale.setScalar(5);
   scene.add(hero);
 
@@ -359,22 +399,32 @@ export function startScene({ canvas, scene: sceneEl, pin }) {
     const side = wide ? 3.4 : 0;
     const lift = wide ? 0 : 5.2;
     const ringY = wide ? 0 : -3.2;
-    // Scrolling: a dive into the bishop. The camera turns toward its ink half and comes so close
-    // that the ink fills the screen; the keycaps open out past the edges, the chains draw away
-    const z = step(0.08, 1, p);
+    // Scrolling: the bishop splits along its seam. The camera comes round to face it (never so
+    // close that the stone gets soft), the halves open like doors on a red heart and draw apart,
+    // the keycaps open out, the chains rise away; then everything fades to ink
+    const c1 = step(0.04, 0.5, p); // camera to the front
+    const sp = step(0.12, 0.62, p); // the halves open
+    const far = step(0.5, 0.95, p); // ...then leave
     const by = -3.1 + ringY;
-    const bodyY = by + 4.05; // the mitre, beside the red slit
     const startPos = new Vector3(-side + sx * 0.8, ringY + 1.4 + lift - sy * 0.6, wide ? 23 : 31);
-    const endPos = new Vector3(1.25, bodyY + 0.1, 0.55);
-    camera.position.lerpVectors(startPos, endPos, z);
+    const endPos = new Vector3(sx * 0.6 * (1 - far), by + 2.9 - sy * 0.4 * (1 - far), wide ? 17.5 : 24);
+    camera.position.lerpVectors(startPos, endPos, c1);
     const startT = new Vector3(-side, ringY + lift, 0);
-    const endT = new Vector3(0, bodyY, 0);
-    target.lerpVectors(startT, endT, Math.min(1, z * 1.15));
+    const endT = new Vector3(0, by + 2.7, 0);
+    target.lerpVectors(startT, endT, c1);
     camera.lookAt(target);
-    const open = z * z;
+    const open = far * far;
 
-    hero.position.set(0, by + (reduce ? 0 : Math.sin(t * 0.8) * 0.12 * (1 - z)), 0);
-    hero.rotation.y = (reduce ? 0 : Math.sin(t / 2.6) * 0.22 + sx * 0.3) * (1 - z);
+    hero.position.set(0, by + (reduce ? 0 : Math.sin(t * 0.8) * 0.12 * (1 - sp)), 0);
+    hero.rotation.y = (reduce ? 0 : Math.sin(t / 2.6) * 0.22 + sx * 0.3) * (1 - c1);
+    for (const h of halves) {
+      const sg = h.userData.sign;
+      h.position.x = sg * (sp * 0.3 + far * far * 0.9);
+      h.position.z = -sp * 0.05;
+      h.rotation.y = sg * sp * 0.32;
+    }
+    heart.emissiveIntensity = sp * (0.12 + (reduce ? 0 : Math.sin(t * 2.2) * 0.04));
+    core.intensity = sp * 45 * (1 - far * 0.5);
 
     for (const c of caps) {
       c.flip += (c.flipTo - c.flip) * 0.12;

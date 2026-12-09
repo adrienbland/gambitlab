@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.33] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : nouvelle transition. Au lieu de plonger dans le fou (trop flou de près), il s'ouvre en deux le long de sa couture, comme le logo, et révèle un cœur de marbre rouge qui s'éclaire. Les moitiés s'écartent, les touches s'envolent, les chaînes remontent, puis tout se fond dans l'encre.
+
 ## [0.7.32] - 2026-12-09
 
 ### Changé
