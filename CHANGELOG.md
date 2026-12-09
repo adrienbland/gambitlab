@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.31] - 2026-12-09
+
+### Corrigé
+- **Site, ébauche /v2** : le fou du logo est maintenant lisse, même quand on plonge dessus (tête arrondie, bague et pied plus fins), et l'entaille rouge suit la courbe de la tête.
+
 ## [0.7.30] - 2026-12-09
 
 ### Changé

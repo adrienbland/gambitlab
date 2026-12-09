@@ -4,10 +4,12 @@
 // Scrolling dives into the bishop's ink half, then fades to the ink of the next section.
 import {
   ACESFilmicToneMapping,
-  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
   CanvasTexture,
   CatmullRomCurve3,
   DirectionalLight,
+  DoubleSide,
   Group,
   LatheGeometry,
   MathUtils,
@@ -74,17 +76,51 @@ export function startScene({ canvas, scene: sceneEl, pin }) {
   const iron = new MeshStandardMaterial({ color: 0x8f9198, metalness: 1, roughness: 0.24 });
 
   // ------------------------------------------------------------------ the logo's bishop
-  const prof = (pts) => pts.map(([r, y]) => new Vector2(r, y));
-  const lathe = (pts, phiStart = 0, phiLen = Math.PI * 2) => new LatheGeometry(prof(pts), 96, phiStart, phiLen);
-  const BISHOP = [[0, 0], [0.36, 0], [0.37, 0.05], [0.33, 0.09], [0.27, 0.12], [0.24, 0.15], [0.19, 0.2], [0.13, 0.46], [0.11, 0.52], [0.2, 0.55], [0.2, 0.59], [0.12, 0.61], [0.17, 0.68], [0.19, 0.78], [0.16, 0.88], [0.1, 0.95], [0.05, 0.98], [0.07, 1.02], [0.05, 1.06], [0, 1.07]];
+  // The profile is a few hand-placed points; a centripetal spline through them gives a smooth
+  // silhouette (no facets when the camera dives in), sampled densely for the lathe
+  const prof = (pts) =>
+    new CatmullRomCurve3(pts.map(([r, y]) => new Vector3(r, y, 0)), false, "centripetal")
+      .getSpacedPoints(420)
+      .map((v) => new Vector2(Math.max(0, v.x), v.y));
+  const lathe = (pts, phiStart = 0, phiLen = Math.PI * 2) => new LatheGeometry(prof(pts), 192, phiStart, phiLen);
+  // Foot and stem by hand; the mitre (an egg that narrows to a neck) and the ball on top are
+  // computed, so the head stays round however close the camera gets
+  const mitreR = (y) => {
+    const u = clamp((y - 0.61) / 0.34);
+    return lerp(0.12, 0.045, u) + 0.112 * Math.sin(Math.PI * u) ** 0.85;
+  };
+  const MITRE = Array.from({ length: 48 }, (_, i) => [mitreR(0.61 + (0.34 * (i + 1)) / 48), 0.61 + (0.34 * (i + 1)) / 48]);
+  const BALL = Array.from({ length: 24 }, (_, i) => {
+    const a = -1.05 + ((Math.PI / 2 + 1.05) * (i + 1)) / 24;
+    return [0.05 * Math.cos(a), 1.018 + 0.05 * Math.sin(a)];
+  });
+  const BISHOP = [[0, 0], [0.36, 0], [0.37, 0.05], [0.33, 0.09], [0.27, 0.12], [0.24, 0.15], [0.19, 0.2], [0.13, 0.46], [0.11, 0.52], [0.2, 0.55], [0.2, 0.59], [0.12, 0.61], ...MITRE, ...BALL];
   const hero = new Group();
-  const slit = new Mesh(new BoxGeometry(0.15, 0.028, 0.06), red);
-  slit.position.set(0, 0.8, 0.158);
-  slit.rotation.z = -0.75;
-  const collar = new Mesh(new TorusGeometry(0.205, 0.018, 20, 80), chrome);
+  // The red slit is a thin ribbon laid on the mitre's curve (upper left to lower right), so it
+  // follows the surface instead of a flat box half sunk into it
+  const slitGeo = new BufferGeometry();
+  const sv = [];
+  const N = 24;
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * 2 - 1;
+    for (const side of [-1, 1]) {
+      const y = 0.8 - 0.05 * t + side * 0.0105;
+      const phi = 0.32 * t + side * 0.045;
+      const r = mitreR(y) + 0.0025;
+      sv.push(r * Math.sin(phi), y, r * Math.cos(phi));
+    }
+  }
+  const idx = [];
+  for (let i = 0; i < N; i++) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
+  slitGeo.setAttribute("position", new Float32BufferAttribute(sv, 3));
+  slitGeo.setIndex(idx);
+  slitGeo.computeVertexNormals();
+  const slit = new Mesh(slitGeo, red);
+  red.side = DoubleSide; // the ribbon is seen whatever its winding
+  const collar = new Mesh(new TorusGeometry(0.205, 0.018, 32, 192), chrome);
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 0.57;
-  const foot = new Mesh(new TorusGeometry(0.36, 0.02, 20, 90), chrome);
+  const foot = new Mesh(new TorusGeometry(0.36, 0.02, 32, 240), chrome);
   foot.rotation.x = Math.PI / 2;
   foot.position.y = 0.025;
   hero.add(new Mesh(lathe(BISHOP, Math.PI, Math.PI), ivory), new Mesh(lathe(BISHOP, 0, Math.PI), ink), slit, collar, foot);
