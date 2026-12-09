@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GambitLab, studio d'échecs</title>
 <meta name="description" content="Joue contre des bots qui ont du caractère, défie tes amis, et comprends chaque coup en français. Gratuit, sans publicité.">
-<meta name="robots" content="noindex">
 <meta name="theme-color" content="#0e0e10">
 <link rel="icon" type="image/svg+xml" href="/site/icon.svg">
 <link rel="preload" href="/site/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,11 +14,14 @@
 <a class="skip" href="#contenu">Aller au contenu</a>
 
 <header class="bar" id="bar">
-  <a class="logo" href="/v2" aria-label="GambitLab, accueil"><img src="/site/icon.svg" alt="" width="26" height="26"><span>gambit<b>lab</b></span></a>
+  <a class="logo" href="/" aria-label="GambitLab, accueil"><img src="/site/icon.svg" alt="" width="26" height="26"><span>gambit<b>lab</b></span></a>
   <nav class="links" aria-label="Sections">
-    <a href="#jouer">Jouer</a><a href="#domaine">L'histoire</a><a href="#telecharger">Télécharger</a>
+    <a href="#jouer">Jouer</a><a href="#domaine">L'histoire</a><a href="#telecharger">Télécharger</a><a href="/aide" data-page>Aide</a>
   </nav>
-  <a class="pill red" href="/app/">Jouer <i class="dot" aria-hidden="true"></i></a>
+  <span class="bar-end">
+    <a class="account-btn" href="/compte" data-account title="Se connecter ou créer un compte" aria-label="Se connecter ou créer un compte"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span data-initial></span></a>
+    <a class="pill red" href="/app/">Jouer <i class="dot" aria-hidden="true"></i></a>
+  </span>
 </header>
 
 <main id="contenu">
@@ -162,10 +164,11 @@
 
 <footer class="foot">
   <p class="foot-name" aria-hidden="true">GAMBIT<span>LAB</span></p>
-  <nav aria-label="Pied de page"><a href="/compte">Compte</a><a href="/contact">Contact</a><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/licences">Licences</a></nav>
+  <nav aria-label="Pied de page"><a href="/app/">Version web</a><a href="/aide">Aide</a><a href="/nouveautes">Nouveautés</a><a href="/compte">Compte</a><a href="/contact">Contact</a><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/conditions">Conditions</a><a href="/licences">Licences</a><a href="/signature-du-code">Signature du code</a><a href="/ancien">Ancien site</a></nav>
   <p class="mono small">Fait en France, à la main, avec Stockfish et les problèmes de Lichess.</p>
 </footer>
 
 <script type="module" src="/site/v2.js"></script>
+<script type="module" src="/site/account.js"></script>
 </body>
 </html>

@@ -247,7 +247,7 @@ interface VisitReport {
   referrers: { host: string; n: number }[];
   downloads: { platform: string; kind: string; n: number }[];
 }
-const PAGE_LABEL: Record<string, string> = { "/": "Accueil", "/app/": "Version web", "/v2": "Ébauche v2", "/nouveautes": "Nouveautés", "/aide": "Aide", "/contact": "Contact", "/compte": "Compte", "/confidentialite": "Confidentialité", "/conditions": "Conditions", "/mentions-legales": "Mentions légales", "/licences": "Licences", "/signature-du-code": "Signature du code" };
+const PAGE_LABEL: Record<string, string> = { "/": "Accueil", "/app/": "Version web", "/v2": "Ébauche v2", "/ancien": "Ancien site", "/nouveautes": "Nouveautés", "/aide": "Aide", "/contact": "Contact", "/compte": "Compte", "/confidentialite": "Confidentialité", "/conditions": "Conditions", "/mentions-legales": "Mentions légales", "/licences": "Licences", "/signature-du-code": "Signature du code" };
 
 export function Visitors() {
   const [days, setDays] = useState(30);

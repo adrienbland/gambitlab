@@ -207,3 +207,12 @@ a.plat:hover .logo-os{color:var(--ink)}
   .coach .line{min-height:0}
   .scene{height:240vh}
 }
+
+/* Top right: account button (same behaviour as the other pages, /site/account.js) and Jouer */
+.bar-end{display:flex;align-items:center;gap:.6rem}
+.account-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:2.2rem;height:2.2rem;border-radius:999px;border:1px solid #ffffff2e;background:#ffffff10;color:#f2ede3b0;text-decoration:none;font:800 .85rem Inter,sans-serif}
+.account-btn:hover{color:#f2ede3;border-color:var(--red)}
+.account-btn [data-initial]:empty{display:none}
+.account-btn.signed{background:var(--red);color:#fff;border-color:var(--red)}
+.account-btn.signed svg{display:none}
+@media (max-width:720px){.links a[data-page]{display:none}}
