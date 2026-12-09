@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, BellRing, Check, Shuffle, Trash2 } from "lucide-react";
+import { Ban, BellRing, Check, Trash2 } from "lucide-react";
 import { ago, api, dateTime } from "./api";
 import { Bars, LineChart } from "./charts";
 import { Button, FIELD, Kpi, Panel } from "./parts";
@@ -298,13 +298,13 @@ export function Visitors() {
 
 // ============================================================================ alerts
 interface AlertState {
-  settings: { enabled: boolean; url: string; publicUrl: string; topic: string; discord: string; telegramToken: string; telegramChat: string; kinds: Record<string, boolean> };
+  settings: { enabled: boolean; discord: string; telegramToken: string; telegramChat: string; kinds: Record<string, boolean> };
   kinds: Record<string, string>;
   sent: { at: number; kind: string; title: string; ok: boolean }[];
 }
 type Editable = Omit<AlertState["settings"], "discord" | "telegramToken">;
 
-/** Where the alerts go: Discord, Telegram and/or ntfy, each optional; secrets never come back here */
+/** Where the alerts go: Discord and/or Telegram, each optional; secrets never come back here */
 export function Alerts() {
   const { data, error, reload } = useLoad<AlertState>("hub/alerts");
   const [draft, setDraft] = useState<Editable | null>(null);
@@ -320,7 +320,7 @@ export function Alerts() {
     api("hub/alerts", { ...s, ...(discord ? { discord } : {}), ...(token ? { telegramToken: token } : {}), ...extra })
       .then(() => (setDraft(null), setDiscord(""), setToken(""), setFlash("Enregistré."), reload()))
       .catch((e: Error) => setFlash(e.message));
-  const anyChannel = !!data.settings.topic || !!dSet || (!!tSet && !!data.settings.telegramChat);
+  const anyChannel = !!dSet || (!!tSet && !!data.settings.telegramChat);
   return (
     <div className="grid xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
       <div className="space-y-4">
@@ -386,39 +386,6 @@ export function Alerts() {
           </div>
         </Panel>
 
-        <Panel title="ntfy" right={data.settings.topic ? <span className="text-xs text-emerald-300">réglé</span> : null}>
-          <div className="space-y-2 text-sm">
-            <label className="block">
-              <span className="text-zinc-400 text-xs">Serveur (vu depuis le serveur GambitLab)</span>
-              <input className={`${FIELD} mt-1`} value={s.url} onChange={(e) => set({ url: e.target.value })} />
-            </label>
-            <label className="block">
-              <span className="text-zinc-400 text-xs">Le même serveur, tel que ton téléphone le voit</span>
-              <input className={`${FIELD} mt-1`} value={s.publicUrl} placeholder="https://ntfy.sh" onChange={(e) => set({ publicUrl: e.target.value.trim() })} />
-            </label>
-            <Button kind="ghost" onClick={() => set({ url: "https://ntfy.sh", publicUrl: "https://ntfy.sh" })}>
-              Passer par ntfy.sh
-            </Button>
-            <label className="block">
-              <span className="text-zinc-400 text-xs">Sujet (vide = pas de ntfy)</span>
-              <span className="flex gap-2 mt-1">
-                <input className={FIELD} value={s.topic} placeholder="gambitlab-…" onChange={(e) => set({ topic: e.target.value.replace(/[^A-Za-z0-9_-]/g, "") })} />
-                <Button
-                  onClick={() => {
-                    const bytes = crypto.getRandomValues(new Uint8Array(12));
-                    set({ topic: `gambitlab-${[...bytes].map((b) => (b % 36).toString(36)).join("")}` });
-                  }}
-                  title="Tirer un sujet au hasard"
-                >
-                  <Shuffle className="w-4 h-4" />
-                </Button>
-              </span>
-            </label>
-            <p className="text-xs text-zinc-500">
-              Sur iPhone, ntfy ne réveille pas toujours l'app : si les messages n'arrivent que quand l'app est ouverte, préfère Discord ou Telegram. Une panne complète du serveur ne peut pas être signalée par lui-même.
-            </p>
-          </div>
-        </Panel>
       </div>
       <Panel title="Dernières alertes">
         {data.sent.length ? (

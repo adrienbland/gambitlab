@@ -423,7 +423,7 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
     } catch (e) {
       return reply.status(400).send({ error: (e as Error).message });
     }
-    hub.audit("alerts", null, `${next.enabled ? "activées" : "coupées"} · ${[next.topic && "ntfy", next.discord && "Discord", next.telegramToken && "Telegram"].filter(Boolean).join(", ") || "aucun canal"}`);
+    hub.audit("alerts", null, `${next.enabled ? "activées" : "coupées"} · ${[next.discord && "Discord", next.telegramToken && "Telegram"].filter(Boolean).join(", ") || "aucun canal"}`);
     return deps.alerts.publicSettings();
   });
   app.post("/admin/api/hub/alerts/test", pre, async () => ({ ok: await deps.alerts.test() }));
