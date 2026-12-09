@@ -166,9 +166,9 @@ function Notes({ text }: { text: string }) {
           <p key={i} className="text-xs uppercase tracking-wide text-zinc-500 pt-1">
             {line.slice(4)}
           </p>
-        ) : line.startsWith("- ") ? (
-          <p key={i} className="pl-3 -indent-3">
-            • {bold(line.slice(2))}
+        ) : line.trimStart().startsWith("- ") ? (
+          <p key={i} className={`pl-3 -indent-3 ${line.startsWith(" ") ? "ml-4" : ""}`}>
+            • {bold(line.trimStart().slice(2))}
           </p>
         ) : line.trim() ? (
           <p key={i}>{bold(line)}</p>

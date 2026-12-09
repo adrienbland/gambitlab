@@ -58,10 +58,10 @@ export function renderChangelog(md: string): string {
     if (h) {
       close();
       out.push(h[1] === "##" ? `<h2>${esc(h[2]!.replace(/[[\]]/g, ""))}</h2>` : `<h3>${esc(h[2]!)}</h3>`);
-    } else if (line.startsWith("- ")) {
+    } else if (line.trimStart().startsWith("- ")) {
       if (!list) out.push("<ul>");
       list = true;
-      out.push(`<li>${esc(line.slice(2))}</li>`);
+      out.push(`<li>${esc(line.trimStart().slice(2))}</li>`);
     } else if (line.trim()) {
       close();
       out.push(`<p>${esc(line)}</p>`);

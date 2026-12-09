@@ -18,7 +18,7 @@ export const RELEASES: Release[] = (() => {
     const head = /^## \[([0-9.]+)\](?: - (\S+))?/.exec(line);
     if (head) out.push({ version: head[1]!, date: head[2] ?? "", sections: [] });
     else if (line.startsWith("### ")) out.at(-1)?.sections.push({ title: line.slice(4).trim(), items: [] });
-    else if (line.startsWith("- ")) out.at(-1)?.sections.at(-1)?.items.push(line.slice(2).trim());
+    else if (line.trimStart().startsWith("- ")) out.at(-1)?.sections.at(-1)?.items.push(line.trimStart().slice(2).trim());
   }
   // Only the versions up to this one (the file may already list the next)
   return out.filter((r) => !isOlderVersion(APP_VERSION, r.version));
