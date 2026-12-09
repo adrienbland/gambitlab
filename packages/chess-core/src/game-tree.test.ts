@@ -215,3 +215,19 @@ describe("game accuracy", () => {
     expect(gameAccuracy(wins, accs.map(() => 100), movers).white).toBe(100);
   });
 });
+
+import { premoveDests } from "./premove.js";
+describe("premoveDests", () => {
+  it("n'offre la diagonale d'un pion que là où une pièce se trouve", () => {
+    // Pion blanc e4, pièce noire en d5, f5 vide
+    const d = premoveDests("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "white");
+    expect(d.get("e4")?.sort()).toEqual(["d5", "e5"]);
+  });
+  it("ne propose jamais une case occupée par une pièce à soi", () => {
+    // Tour a1 derrière le pion a2, fou c1 derrière le pion b2 ; pion e4 avec un pion blanc en d5
+    const d = premoveDests("4k3/8/8/3P4/4P3/8/PP6/R1B1K3 w - - 0 1", "white");
+    expect(d.get("a1")?.includes("a2")).toBe(false);
+    expect(d.get("c1")?.includes("b2")).toBe(false);
+    expect(d.get("e4")).toEqual(["e5"]);
+  });
+});

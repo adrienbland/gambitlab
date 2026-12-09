@@ -40,8 +40,7 @@
 }
 
 /* Normal empty legal destination square: crisp center dot */
-.cg-wrap cg-board square.move-dest,
-.cg-wrap cg-board square.premove-dest {
+.cg-wrap cg-board square.move-dest {
   background: radial-gradient(
     rgba(16, 185, 129, 0.58) 21%,
     rgba(16, 185, 129, 0) 23%
@@ -49,16 +48,14 @@
 }
 
 /* KEEP the center dot clearly visible when dragging/hovering a piece over it! */
-.cg-wrap cg-board square.move-dest:hover,
-.cg-wrap cg-board square.premove-dest:hover {
+.cg-wrap cg-board square.move-dest:hover {
   background:
     radial-gradient(rgba(16, 185, 129, 0.8) 54%, rgba(16, 185, 129, 0) 56%),
     rgba(16, 185, 129, 0.16) !important;
 }
 
 /* Legal capture destination square: crisp corner ring + persistent center dot on hover */
-.cg-wrap cg-board square.oc.move-dest,
-.cg-wrap cg-board square.oc.premove-dest {
+.cg-wrap cg-board square.oc.move-dest {
   background: radial-gradient(
     transparent 0%,
     transparent 76%,
@@ -66,12 +63,35 @@
   ) !important;
 }
 
-.cg-wrap cg-board square.oc.move-dest:hover,
-.cg-wrap cg-board square.oc.premove-dest:hover {
+.cg-wrap cg-board square.oc.move-dest:hover {
   background:
     radial-gradient(rgba(215, 38, 61, 0.6) 54%, rgba(215, 38, 61, 0) 56%),
     radial-gradient(transparent 0%, transparent 74%, rgba(215, 38, 61, 0.9) 76%),
     rgba(215, 38, 61, 0.18) !important;
+}
+
+/* Premove squares (the opponent is still to play): a hollow grey ring, not the green of a
+   legal move, since they only become possible after the opponent's move */
+.cg-wrap cg-board square.premove-dest {
+  background: radial-gradient(
+    transparent 14%,
+    rgba(148, 163, 184, 0.7) 16%,
+    rgba(148, 163, 184, 0.7) 22%,
+    transparent 24%
+  ) !important;
+}
+.cg-wrap cg-board square.premove-dest:hover {
+  background:
+    radial-gradient(rgba(148, 163, 184, 0.75) 54%, rgba(148, 163, 184, 0) 56%),
+    rgba(148, 163, 184, 0.14) !important;
+}
+.cg-wrap cg-board square.oc.premove-dest {
+  background: radial-gradient(transparent 0%, transparent 76%, rgba(148, 163, 184, 0.75) 78%) !important;
+}
+.cg-wrap cg-board square.oc.premove-dest:hover {
+  background:
+    radial-gradient(transparent 0%, transparent 74%, rgba(148, 163, 184, 0.95) 76%),
+    rgba(148, 163, 184, 0.18) !important;
 }
 
 /* Board themes: a8 (top-left of each 2x2 tile) is light, so a1 is dark */
