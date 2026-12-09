@@ -1,8 +1,8 @@
 /**
- * Alerts on Adrien's phone through his own ntfy server (homelab, port 8082, reached from the
- * container as host.docker.internal). Off until turned on in the admin hub, where the topic is
- * chosen; settings in data/alerts.json. Checked every minute, each kind with a quiet time so a
- * burst sends one alert, not fifty.
+ * Alerts on Adrien's phone, through a Discord channel webhook and/or a Telegram bot (ntfy was
+ * tried and dropped: no notification on his iPhone). Off until turned on in the admin hub;
+ * settings in data/alerts.json (mode 600). Checked every minute, each kind with a quiet time
+ * so a burst sends one alert, not fifty.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -22,11 +22,6 @@ export type AlertKind = keyof typeof ALERT_KINDS;
 
 export interface AlertSettings {
   enabled: boolean;
-  /** ntfy server, as the container sees it */
-  url: string;
-  /** The same server as the phone reaches it (shown in the subscription steps) */
-  publicUrl: string;
-  topic: string;
   /** Discord channel webhook (secret: never sent back to the page) */
   discord: string;
   /** Telegram bot token and the chat to write to (the token is secret too) */
@@ -37,9 +32,6 @@ export interface AlertSettings {
 
 const DEFAULTS: AlertSettings = {
   enabled: false,
-  url: process.env.NTFY_URL ?? "http://host.docker.internal:8082",
-  publicUrl: process.env.NTFY_PUBLIC_URL ?? "",
-  topic: "",
   discord: "",
   telegramToken: "",
   telegramChat: "",
@@ -50,7 +42,13 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
   const read = (): AlertSettings => {
     try {
       const saved = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<AlertSettings>;
-      return { ...DEFAULTS, ...saved, kinds: { ...DEFAULTS.kinds, ...(saved.kinds ?? {}) } };
+      return {
+        enabled: saved.enabled ?? DEFAULTS.enabled,
+        discord: saved.discord ?? "",
+        telegramToken: saved.telegramToken ?? "",
+        telegramChat: saved.telegramChat ?? "",
+        kinds: { ...DEFAULTS.kinds, ...(saved.kinds ?? {}) },
+      };
     } catch {
       return DEFAULTS;
     }
@@ -64,9 +62,9 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
   const sent: Array<{ at: number; kind: AlertKind | "test"; title: string; ok: boolean }> = [];
 
   /** Is at least one way to reach the phone set? */
-  const hasChannel = (s: AlertSettings) => !!s.topic || !!s.discord || (!!s.telegramToken && !!s.telegramChat);
+  const hasChannel = (s: AlertSettings) => !!s.discord || (!!s.telegramToken && !!s.telegramChat);
 
-  /** One alert to every channel set (ntfy, Discord, Telegram); true if one of them took it */
+  /** One alert to every channel set (Discord, Telegram); true if one of them took it */
   async function send(kind: AlertKind | "test", title: string, message: string, priority = 3, force = false): Promise<boolean> {
     const s = read();
     if (!force && (!s.enabled || (kind !== "test" && !s.kinds[kind]))) return false;
@@ -81,8 +79,6 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
       }
     };
     const tries: Promise<boolean>[] = [];
-    // JSON publishing: accents and emoji go through untouched
-    if (s.topic) tries.push(post(s.url.replace(/\/$/, ""), { topic: s.topic, title: head, message, priority, tags: ["chess_pawn"], click: "https://gambitlab.fr/admin" }));
     if (s.discord) tries.push(post(s.discord, { username: "GambitLab", content: `**${head}**\n${message}\n<https://gambitlab.fr/admin>` }));
     if (s.telegramToken && s.telegramChat)
       tries.push(post(`https://api.telegram.org/bot${s.telegramToken}/sendMessage`, { chat_id: s.telegramChat, text: `${head}\n${message}\nhttps://gambitlab.fr/admin`, disable_web_page_preview: true }));
@@ -157,9 +153,6 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
       const cur = read();
       const next: AlertSettings = {
         enabled: typeof patch.enabled === "boolean" ? patch.enabled : cur.enabled,
-        url: typeof patch.url === "string" && /^https?:\/\/[^\s]{3,200}$/.test(patch.url) ? patch.url : cur.url,
-        publicUrl: typeof patch.publicUrl === "string" && (patch.publicUrl === "" || /^https:\/\/[^\s/]{3,200}$/.test(patch.publicUrl.replace(/\/$/, ""))) ? patch.publicUrl.replace(/\/$/, "") : cur.publicUrl,
-        topic: typeof patch.topic === "string" && /^[A-Za-z0-9_-]{0,64}$/.test(patch.topic) ? patch.topic : cur.topic,
         // Secrets: an empty field from the page means "unchanged"; "-" removes
         discord: patch.discord === "-" ? "" : typeof patch.discord === "string" && /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(patch.discord.trim()) ? patch.discord.trim() : cur.discord,
         telegramToken: patch.telegramToken === "-" ? "" : typeof patch.telegramToken === "string" && /^\d{5,15}:[\w-]{30,60}$/.test(patch.telegramToken.trim()) ? patch.telegramToken.trim() : cur.telegramToken,
@@ -167,10 +160,10 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
         kinds: { ...cur.kinds },
       };
       for (const k of Object.keys(ALERT_KINDS) as AlertKind[]) if (typeof patch.kinds?.[k] === "boolean") next.kinds[k] = patch.kinds[k];
-      // Turned on without a topic, nothing could ever be sent
+      // Turned on without a channel, nothing could ever be sent
       if (typeof patch.discord === "string" && patch.discord && patch.discord !== "-" && next.discord !== patch.discord.trim()) throw new Error("Ce lien de webhook Discord n'a pas la bonne forme.");
       if (typeof patch.telegramToken === "string" && patch.telegramToken && patch.telegramToken !== "-" && next.telegramToken !== patch.telegramToken.trim()) throw new Error("Ce jeton de bot Telegram n'a pas la bonne forme.");
-      if (next.enabled && !hasChannel(next)) throw new Error("Règle au moins un canal (ntfy, Discord ou Telegram) avant d'activer les alertes.");
+      if (next.enabled && !hasChannel(next)) throw new Error("Règle au moins un canal (Discord ou Telegram) avant d'activer les alertes.");
       save(next);
       return next;
     },

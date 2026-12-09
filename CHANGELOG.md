@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.42] - 2026-12-09
+
+### Changé
+- **Admin, Alertes** : seulement Discord et Telegram (ntfy est retiré).
+
 ## [0.7.41] - 2026-12-09
 
 ### Ajouté
