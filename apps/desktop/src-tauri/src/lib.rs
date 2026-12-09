@@ -4,6 +4,7 @@ mod store;
 use std::sync::Mutex;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, Url};
+#[cfg(desktop)]
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// Tried in order: the domain, the old address, then the player's own server (Tailscale).
@@ -12,8 +13,14 @@ const UPDATES: [&str; 2] = ["https://gambitlab.fr", "https://gambitlab.duckdns.o
 #[derive(Default)]
 struct EngineState(Mutex<Option<engine::Engine>>);
 
+#[cfg(desktop)]
 #[derive(Default)]
 struct PendingUpdate(Mutex<Option<Update>>);
+
+/// Android: the Play Store / the APK does the updates, not the app
+#[cfg(mobile)]
+#[derive(Default)]
+struct PendingUpdate;
 
 #[derive(serde::Serialize)]
 struct UpdateInfo {
@@ -85,6 +92,7 @@ fn export_backup(app: AppHandle, contents: String) -> Result<String, String> {
 
 /// `beta` follows the test channel. The app follows its channel both ways, so that leaving the
 /// test channel brings back the version everyone else has.
+#[cfg(desktop)]
 #[tauri::command]
 async fn update_check(
     app: AppHandle,
@@ -127,6 +135,7 @@ async fn update_check(
     Ok(info)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn update_install(
     app: AppHandle,
@@ -158,9 +167,23 @@ async fn update_install(
     app.restart()
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+async fn update_check(beta: bool, server: Option<String>) -> Result<Option<UpdateInfo>, String> {
+    let _ = (beta, server);
+    Ok(None)
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+async fn update_install() -> Result<(), String> {
+    Err("Les mises à jour passent par une nouvelle version de l'app.".into())
+}
+
 /// The configured size can be taller than a laptop screen (scaled 125-150 %): shrink to the
 /// work area (without the taskbar) and center. Computed from the screen only: the size of a
 /// window not shown yet is not reliable on every system.
+#[cfg(desktop)]
 fn fit_to_screen(window: &tauri::WebviewWindow) {
     let monitor = match window.current_monitor() {
         Ok(Some(m)) => Some(m),
@@ -187,17 +210,21 @@ fn fit_to_screen(window: &tauri::WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_updater::Builder::new().build())
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         // Sign-in opens the system browser
         .plugin(tauri_plugin_opener::init())
         // Friends: new message, invite or request while the app is in the background
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
+            #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {
                 fit_to_screen(&window);
                 let _ = window.show();
             }
+            let _ = app;
             Ok(())
         })
         .manage(EngineState::default())

@@ -819,3 +819,228 @@ body {
   .fx-crown, .fx-gem, .fx-orbit, .fx-petals i, .fx-p, .fx-aurora, .fx-rays { animation: none !important; }
   .fx-p, .fx-rays { opacity: 0 !important; }
 }
+
+/* ---------------------------------------------------------------- Mythic "wow" layer
+   Around every mythic avatar (MythicHalo) and over a mythic profile card (TitleStage). */
+.mh-rays {
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from var(--aura-a), color-mix(in srgb, var(--fx-3, #ff6b4a) 55%, transparent) 0deg 6deg, transparent 6deg 22deg);
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+  animation: aura-turn 9s linear infinite, mh-rays-breathe 3s ease-in-out infinite;
+  z-index: -2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+@keyframes mh-rays-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+.mh-comet {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(from var(--aura-a), transparent 0deg 300deg, color-mix(in srgb, var(--fx-4, #fff) 40%, transparent) 330deg, var(--fx-4, #fff) 356deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: aura-turn 1.6s linear infinite;
+  filter: drop-shadow(0 0 6px var(--fx-4, #fff)) drop-shadow(0 0 12px var(--fx-3, #ff6b4a));
+  z-index: 2;
+  pointer-events: none;
+}
+.mh-comet i { display: none; }
+.mh-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--fx-3, #ff6b4a);
+  box-shadow: 0 0 16px var(--fx-3, #ff6b4a), inset 0 0 10px var(--fx-3, #ff6b4a);
+  animation: mh-pulse 3s cubic-bezier(0.1, 0.6, 0.3, 1) infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+.mh-pulse-2 { animation-delay: 1.5s; border-color: var(--fx-4, #fff); }
+@keyframes mh-pulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  70%, 100% { transform: scale(1.7); opacity: 0; }
+}
+.mh-twinkle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  fill: var(--fx-4, #fff);
+  filter: drop-shadow(0 0 4px var(--fx-3, #ff6b4a));
+  animation: mh-twinkle 3.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 3;
+}
+@keyframes mh-twinkle {
+  0%, 55%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
+  70% { transform: scale(1.15) rotate(45deg); opacity: 1; }
+  85% { transform: scale(0.6) rotate(90deg); opacity: 0.8; }
+}
+/* The card: a living border, a holographic sheen, soft lights, and the stamp on arrival */
+.mh-border {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from var(--aura-a), var(--fx-1, #7a0010), var(--fx-3, #ff6b4a), var(--fx-4, #fff), var(--fx-3, #ff6b4a), var(--fx-1, #7a0010));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: aura-turn 4s linear infinite;
+  opacity: 0.9;
+}
+.mh-sheen {
+  position: absolute;
+  inset: -50% -20%;
+  background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--fx-4, #fff) 22%, transparent) 47%, color-mix(in srgb, var(--fx-3, #ff6b4a) 18%, transparent) 52%, transparent 60%);
+  animation: mh-sheen 5.5s ease-in-out 1.2s infinite;
+  transform: translateX(-70%);
+  mix-blend-mode: screen;
+}
+@keyframes mh-sheen {
+  0% { transform: translateX(-70%); }
+  45%, 100% { transform: translateX(70%); }
+}
+.mh-bokeh {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--fx-3, #ff6b4a) 35%, transparent), transparent 70%);
+  animation: mh-bokeh 6.5s ease-in-out infinite;
+  filter: blur(2px);
+}
+@keyframes mh-bokeh {
+  0%, 100% { transform: translate(0, 0) scale(0.8); opacity: 0.25; }
+  50% { transform: translate(18px, -22px) scale(1.25); opacity: 0.8; }
+}
+.mh-stamp {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 20;
+}
+.mh-stamp span {
+  font-family: var(--font-display, inherit);
+  font-weight: 900;
+  font-size: clamp(1.6rem, 5vw, 3.4rem);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, var(--fx-2, #ff6b4a), var(--fx-4, #fff), var(--fx-3, #ff6b4a), var(--fx-4, #fff), var(--fx-2, #ff6b4a));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 14px var(--fx-3, #ff6b4a)) drop-shadow(0 0 30px var(--fx-1, #d7263d));
+  animation: mh-stamp 2.4s cubic-bezier(0.2, 0.9, 0.2, 1) 0.35s 1 both, mh-stamp-shine 1.2s linear 0.35s 2;
+}
+@keyframes mh-stamp {
+  0% { transform: scale(3); opacity: 0; filter: blur(8px); }
+  18% { transform: scale(0.95); opacity: 1; filter: blur(0); }
+  26% { transform: scale(1.05); }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+@keyframes mh-stamp-shine { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mh-rays, .mh-comet, .mh-pulse, .mh-twinkle, .mh-border, .mh-sheen, .mh-bokeh, .mh-stamp span { animation: none !important; }
+  .mh-pulse, .mh-twinkle, .mh-sheen, .mh-stamp { display: none; }
+}
+
+/* ---------------------------------------------------------------- Auras that fit their place
+   Small avatars (top bar, lists, game bars) keep their effects close: nothing to cut. */
+.aura-sm .mfx-flames { inset: -24%; }
+.aura-sm .mh-rays { inset: -30%; }
+.aura-sm .mh-pulse { animation-name: mh-pulse-sm; }
+@keyframes mh-pulse-sm {
+  0% { transform: scale(1); opacity: 0.8; }
+  70%, 100% { transform: scale(1.3); opacity: 0; }
+}
+
+/* ---------------------------------------------------------------- Mythic profile card
+   It tilts a little toward the mouse and catches the light like a holographic card. */
+.mh-tilt {
+  --rx: 0deg;
+  --ry: 0deg;
+  --gx: 50%;
+  --gy: 50%;
+  --go: 0;
+  perspective: 1100px;
+}
+.mh-tilt > * {
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+.mh-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 20;
+  opacity: var(--go);
+  transition: opacity 0.4s ease;
+  background:
+    radial-gradient(circle at var(--gx) var(--gy), color-mix(in srgb, var(--fx-4, #fff) 28%, transparent), transparent 42%),
+    linear-gradient(115deg, transparent 20%, color-mix(in srgb, var(--fx-3, #ff6b4a) 12%, transparent) 40%, color-mix(in srgb, var(--fx-4, #fff) 10%, transparent) 50%, color-mix(in srgb, var(--fx-2, #ff6b4a) 12%, transparent) 60%, transparent 80%);
+  background-size: 100% 100%, 220% 220%;
+  background-position: center, calc(100% - var(--gx)) calc(100% - var(--gy));
+  mix-blend-mode: screen;
+}
+
+/* The mythic avatar floats above its glowing shadow */
+.aura-mythique.aura-lg { animation: mh-float 4.2s ease-in-out infinite; }
+.aura-mythique.aura-lg::after { box-shadow: 0 0 22px 6px var(--aura-glow), 0 0 60px 10px color-mix(in srgb, var(--fx-3, #ff6b4a) 25%, transparent); }
+@keyframes mh-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.aura-mythique.aura-lg > .mh-ground {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -16px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-3, #ff6b4a) 55%, transparent), transparent);
+  filter: blur(2px);
+  animation: mh-ground 4.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: -3;
+}
+@keyframes mh-ground {
+  0%, 100% { transform: scaleX(1); opacity: 0.9; }
+  50% { transform: translateY(5px) scaleX(0.82); opacity: 0.55; }
+}
+
+/* The mythic name: polished metal in the title's colours, a glint sweeping across */
+.mh-name {
+  background: linear-gradient(100deg, #fff 0%, #fff 38%, var(--fx-4, #ffe7d6) 44%, #fff 48%, var(--fx-3, #ff6b4a) 52%, #fff 58%, #fff 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--fx-3, #ff6b4a) 45%, transparent));
+  animation: mh-name 5s ease-in-out 1.4s infinite;
+}
+@keyframes mh-name {
+  0% { background-position: 100% 0; }
+  35%, 100% { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-tilt > * { transform: none !important; }
+  .mh-glare { display: none; }
+  .aura-mythique.aura-lg, .aura-mythique.aura-lg > .mh-ground, .mh-name { animation: none !important; }
+}

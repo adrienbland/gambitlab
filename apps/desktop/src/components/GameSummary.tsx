@@ -6,6 +6,8 @@ import { BadgeIcon, type BoardTheme } from "./Board2D";
 import { MiniBoard } from "./MiniBoard";
 import { EvalGraph } from "./EvalGraph";
 import { Btn, Card, SideDot } from "./ui";
+import { TargetedCard, reviewMotifs } from "./puzzles/targeted";
+import { weakSpots } from "@gambitlab/chess-core";
 
 type Side = "white" | "black";
 type Phase = "opening" | "middlegame" | "endgame";
@@ -113,6 +115,7 @@ export function GameSummary({
   onDrill,
   usualElo,
   avatars,
+  onTrain,
 }: {
   review: GameReviewResponse | null;
   loading: boolean;
@@ -131,6 +134,8 @@ export function GameSummary({
   usualElo?: { value: number; label: string } | null;
   /** The two faces of the game, shown by the title */
   avatars?: { me: ReactNode; opp: ReactNode };
+  /** Targeted exercises: opens the puzzles of this theme */
+  onTrain?: (theme: string) => void;
 }) {
   /** Exercises whose answer the player chose to see */
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
@@ -441,6 +446,13 @@ export function GameSummary({
             </Btn>
           )}
         </div>
+        {review && onTrain && (
+          <TargetedCard
+            spots={weakSpots(reviewMotifs(review, me), 3)}
+            onTrain={onTrain}
+            intro="Dans cette partie, tes erreurs viennent de :"
+          />
+        )}
         {drills.length === 0 ? (
           <Card className="!p-4 text-sm text-zinc-400">Rien à retravailler dans cette partie.</Card>
         ) : (

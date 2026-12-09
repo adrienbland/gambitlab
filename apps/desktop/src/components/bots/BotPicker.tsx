@@ -12,7 +12,12 @@ export function BotPicker({
   elo,
   level,
   onPick,
+  human,
+  onHuman,
 }: {
+  /** Human-like bot (Maia): null when the server does not have it */
+  human?: boolean | null;
+  onHuman?: (on: boolean) => void;
   playstyle: BotPlaystyle;
   elo: number;
   /** The player's level, for the suggestions */
@@ -52,6 +57,20 @@ export function BotPicker({
           </button>
         ))}
       </div>
+
+      {human !== null && human !== undefined && onHuman && (
+        <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-zinc-950/60 px-3 py-2 cursor-pointer">
+          <input type="checkbox" checked={human} onChange={(e) => onHuman(e.target.checked)} className="mt-1 accent-amber-500" />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-zinc-100">Bot humain (Maia)</span>
+            <span className="block text-xs text-zinc-400">
+              {elo >= 1050 && elo <= 1950
+                ? "Joue comme un vrai joueur de ce niveau : mêmes réflexes, mêmes erreurs. Un réseau de neurones entraîné sur des millions de parties humaines."
+                : "Possible de 1 100 à 1 900 Elo seulement : ici, c'est le bot habituel qui joue."}
+            </span>
+          </span>
+        </label>
+      )}
 
       <div className="space-y-1.5">
         <p className="text-[11px] uppercase tracking-wider text-zinc-500">Conseillés pour toi</p>

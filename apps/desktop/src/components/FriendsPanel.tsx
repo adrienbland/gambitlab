@@ -58,9 +58,13 @@ function Person({
         {onProfile ? (
           <button type="button" onClick={onProfile} className="block max-w-full text-left text-sm font-semibold text-white truncate hover:underline underline-offset-4">
             {p.name}
+            {p.tag && <span className="font-normal text-zinc-500">#{p.tag}</span>}
           </button>
         ) : (
-          <p className="text-sm font-semibold text-white truncate">{p.name}</p>
+          <p className="text-sm font-semibold text-white truncate">
+            {p.name}
+            {p.tag && <span className="font-normal text-zinc-500">#{p.tag}</span>}
+          </p>
         )}
         {p.title && <TitleTag id={p.title} className="text-[11px] block" />}
         {sub && <p className="text-xs text-zinc-400 truncate">{sub}</p>}
@@ -352,17 +356,17 @@ export function FriendsPanel({
             ) : !state ? (
               <p className="text-sm text-zinc-400">Chargement...</p>
             ) : (
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-5 pr-1">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-5 -mx-3 px-3">
                 <section className="space-y-2">
-                  <p className="text-xs uppercase tracking-wide text-zinc-500">Ton code ami</p>
+                  <p className="text-xs uppercase tracking-wide text-zinc-500">Pour t'ajouter</p>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xl font-bold tracking-widest text-amber-400">{state.friendCode}</span>
+                    <span className="text-xl font-bold text-amber-400 break-all">{state.handle ?? state.friendCode}</span>
                     <button
                       type="button"
                       title="Copier"
                       className={iconBtn}
                       onClick={() =>
-                        void copyTextUniversal(state.friendCode).then((ok) => {
+                        void copyTextUniversal(state.handle ?? state.friendCode).then((ok) => {
                           setCopied(ok);
                           setTimeout(() => setCopied(false), 2000);
                         })
@@ -371,7 +375,10 @@ export function FriendsPanel({
                       {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     </button>
                   </div>
-                  <p className="text-xs text-zinc-500">Donne-le à un ami : personne ne peut te trouver sans lui.</p>
+                  <p className="text-xs text-zinc-500">
+                    Donne ton pseudo avec son numéro à un ami : personne ne peut te trouver sans le numéro.
+                    {state.handle && <> Ton ancien code ami marche encore : <span className="font-mono">{state.friendCode}</span>.</>}
+                  </p>
                   <form
                     className="flex gap-2"
                     onSubmit={(e) => {
@@ -379,7 +386,7 @@ export function FriendsPanel({
                       if (code.trim()) void act(() => addFriend(serverUrl, code)).then(() => setCode(""));
                     }}
                   >
-                    <input className={`${INPUT} uppercase font-mono`} maxLength={12} placeholder="Code de ton ami" value={code} onChange={(e) => setCode(e.target.value)} />
+                    <input className={INPUT} maxLength={32} placeholder="Pseudo#1234 de ton ami" value={code} onChange={(e) => setCode(e.target.value)} />
                     <Btn onClick={() => code.trim() && void act(() => addFriend(serverUrl, code)).then(() => setCode(""))}>
                       <UserPlus className="w-4 h-4" />
                     </Btn>
@@ -405,7 +412,7 @@ export function FriendsPanel({
 
                 <section>
                   <p className="text-xs uppercase tracking-wide text-zinc-500">Mes amis ({state.friends.length})</p>
-                  {state.friends.length === 0 && <p className="text-sm text-zinc-500 py-2">Ajoute un ami avec son code.</p>}
+                  {state.friends.length === 0 && <p className="text-sm text-zinc-500 py-2">Ajoute un ami avec son pseudo et son numéro (Pseudo#1234).</p>}
                   {state.friends.map((f) => (
                     <Person
                       key={f.id}

@@ -15,6 +15,7 @@ import {
 import { Avatar, Card } from "../ui";
 import { PuzzlePlayer, type BoardLook } from "./PuzzlePlayer";
 import { NyxSays } from "./Nyx";
+import { TargetedCard, targetedSpots } from "./targeted";
 
 type Tab = "daily" | "rated" | "theme" | "storm" | "survival" | "mine";
 const MODES: Array<[Tab, string, typeof Flame]> = [
@@ -33,21 +34,43 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * is not finished, else rated puzzles). The mode, the stats and the theme are picked in the
  * panel beside the board, so the player never leaves the board to change what they train.
  */
-export function PuzzlesScreen({ serverUrl, look, onBack }: { serverUrl: string; look: BoardLook; onBack: () => void }) {
-  const [tab, setTab] = useState<Tab | null>(null);
+export function PuzzlesScreen({
+  serverUrl,
+  look,
+  onBack,
+  startTheme,
+}: {
+  serverUrl: string;
+  look: BoardLook;
+  onBack: () => void;
+  /** Opens on this Lichess theme (targeted exercises from a game summary) */
+  startTheme?: string | null;
+}) {
+  const [tab, setTab] = useState<Tab | null>(startTheme ? "theme" : null);
+  const [targeted] = useState(() => targetedSpots());
   const [stats, setStats] = useState<PuzzleStats | null>(null);
   const [theme, setTheme] = useState<PuzzleTheme | null>(null);
   const [themes, setThemes] = useState<PuzzleTheme[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     void fetchPuzzleStats(serverUrl).then(setStats, (e) => setError(errText(e)));
-    void fetchPuzzleThemes(serverUrl).then(setThemes, () => setThemes([]));
+    void fetchPuzzleThemes(serverUrl).then(
+      (list) => {
+        setThemes(list);
+        if (startTheme) setTheme(list.find((t) => t.id === startTheme) ?? null);
+      },
+      () => setThemes([]),
+    );
     // Today's set first, while some are left
     void fetchDailyPuzzles(serverUrl).then(
       (d) => setTab((t) => t ?? (d.done.some((x) => x === null) ? "daily" : "rated")),
       () => setTab((t) => t ?? "rated"),
     );
-  }, [serverUrl]);
+  }, [serverUrl, startTheme]);
+  const train = (id: string) => {
+    setTab("theme");
+    setTheme(themes?.find((t) => t.id === id) ?? null);
+  };
 
   const rail = (
     <div className="space-y-3">
@@ -105,6 +128,13 @@ export function PuzzlesScreen({ serverUrl, look, onBack }: { serverUrl: string; 
             </option>
           ))}
         </select>
+      )}
+      {(tab === "mine" || (tab === "theme" && !theme)) && (
+        <TargetedCard
+          spots={targeted.spots}
+          onTrain={train}
+          intro={`D'après tes ${targeted.total} erreurs analysées (tes parties et le diagnostic Chess.com), elles viennent surtout de :`}
+        />
       )}
     </div>
   );

@@ -1,11 +1,12 @@
 /** Multiplayer, Chess.com and coach server used by the installed app. */
 const PUBLIC_SERVER_URL = "https://gambitlab.fr";
 
-export type RuntimeEnvironment = "tauri_desktop" | "web_mirror";
+export type RuntimeEnvironment = "tauri_desktop" | "tauri_mobile" | "web_mirror";
 
 export function detectRuntime(): RuntimeEnvironment {
   if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-    return "tauri_desktop";
+    // The Android app: no bundled Stockfish, no self-update (the engine runs on the server)
+    return /Android|iPhone|iPad/i.test(navigator.userAgent) ? "tauri_mobile" : "tauri_desktop";
   }
   return "web_mirror";
 }
@@ -26,7 +27,7 @@ export function resolveDefaultServerUrl(): string {
     }
   }
   if (envUrl) return envUrl;
-  return detectRuntime() === "tauri_desktop" ? PUBLIC_SERVER_URL : "http://127.0.0.1:4100";
+  return detectRuntime() !== "web_mirror" ? PUBLIC_SERVER_URL : "http://127.0.0.1:4100";
 }
 
 export function resolveWsUrl(httpServerUrl: string): string {

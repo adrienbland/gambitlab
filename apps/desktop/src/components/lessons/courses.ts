@@ -1,4 +1,5 @@
 import { MORE_COURSES } from "./coursesMore";
+import { PRACTICE, PRACTICE_COURSES } from "./practice";
 import type { Course, Lesson } from "./types";
 
 /**
@@ -904,7 +905,17 @@ const backRank: Lesson = {
 
 // ---------------------------------------------------------------------------- Catalogue
 
-export const COURSES: Course[] = [
+/** A lesson with its extra exercises (practice.ts), placed before its closing quiz if it has one */
+function withPractice(lesson: Lesson): Lesson {
+  const extra = PRACTICE[lesson.id];
+  if (!extra) return lesson;
+  const last = lesson.steps.length - 1;
+  const quizLast = lesson.steps[last]?.type === "quiz";
+  const steps = quizLast ? [...lesson.steps.slice(0, last), ...extra, lesson.steps[last]!] : [...lesson.steps, ...extra];
+  return { ...lesson, steps };
+}
+
+export const COURSES: Course[] = ([
   {
     id: "learn-to-play",
     title: "Apprendre à jouer",
@@ -922,7 +933,8 @@ export const COURSES: Course[] = [
     lessons: [hanging, fork, pin, discovered, backRank],
   },
   ...MORE_COURSES,
-];
+  ...PRACTICE_COURSES,
+] as Course[]).map((c) => ({ ...c, lessons: c.lessons.map(withPractice) }));
 
 export function findLesson(lessonId: string): { course: Course; lesson: Lesson; index: number } | null {
   for (const course of COURSES) {

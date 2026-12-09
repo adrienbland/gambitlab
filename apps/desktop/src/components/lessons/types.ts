@@ -82,7 +82,21 @@ export interface QuizStep extends StepBase {
   explain: string;
 }
 
-export type LessonStep = SayStep | MoveStep | FreeStep | QuizStep;
+/**
+ * A mini-game against the bot from this position, with a goal: mate, promote a pawn, or hold
+ * (not be mated) for `moves` of your moves. The player plays the side to move.
+ */
+export interface GameStep extends StepBase {
+  type: "game";
+  goal: "mate" | "promote" | "hold";
+  /** Mate / promote within this many of your moves; hold for this many */
+  moves: number;
+  /** The bot's strength */
+  botElo: number;
+  success?: string;
+}
+
+export type LessonStep = SayStep | MoveStep | FreeStep | QuizStep | GameStep;
 
 export interface Lesson {
   id: string;

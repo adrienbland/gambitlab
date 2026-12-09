@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Lightbulb, RotateCcw, Sparkles, X } from "lucide-react";
 import { GameTree } from "@gambitlab/chess-core";
+import { fetchBotMove } from "../../bridge/engine";
 import { Board2D, type BoardArrowShape } from "../Board2D";
 import type { BoardLook } from "../puzzles/PuzzlePlayer";
 import { AureleSays } from "./Aurele";
@@ -29,7 +30,10 @@ export function LessonPlayer({
   onComplete,
   onNext,
   nextTitle,
+  serverUrl,
 }: {
+  /** For the bot of the mini-games */
+  serverUrl?: string;
   lesson: Lesson;
   courseTitle: string;
   look: BoardLook;
@@ -89,7 +93,8 @@ export function LessonPlayer({
           if (i === step.pre!.length - 1) setPhase("play");
         }, 700 + i * 600),
       );
-    } else if (step.type === "move" || step.type === "quiz") {
+    } else if (step.type === "move" || step.type === "quiz" || step.type === "game") {
+      setGameOver(null);
       setPhase("play");
     } else {
       setPhase("solved");
@@ -200,6 +205,69 @@ export function LessonPlayer({
     setHintLevel((h) => Math.min(2, h + 1));
   };
 
+  // --------------------------------------------------------------------------- Mini-games
+
+  /** Mini-game lost: why, shown with a "Try again" button */
+  const [gameOver, setGameOver] = useState<string | null>(null);
+  const myMoves = () => {
+    const mine = fen.split(" ")[1];
+    return tree.current.getPathToCurrent().filter((n) => n.uci && n.fen.split(" ")[1] !== mine).length;
+  };
+  const lose = (why: string) => {
+    mistakes.current++;
+    setGameOver(why);
+    setLine({ mood: "worried", text: why });
+    setPhase("intro");
+  };
+
+  const onGameMove = (uci: string) => {
+    if (step.type !== "game" || phase !== "play") return;
+    if (!tree.current.playUci(uci)) return;
+    bump();
+    const n = myMoves();
+    const st = tree.current.getStatus();
+    if (step.goal === "mate" && st.isCheckmate) return solved(step.success ?? "Échec et mat ! Bien joué.");
+    if (step.goal === "promote" && uci.length === 5) return solved(step.success ?? "Promotion ! Le pion est devenu une dame.");
+    if (step.goal === "hold" && n >= step.moves) return solved(step.success ?? `Tu as tenu ${step.moves} coups. Solide !`);
+    if (st.isGameOver) {
+      if (step.goal === "hold") return solved(step.success ?? "Partie nulle : objectif atteint.");
+      return lose(st.isStalemate ? "Pat ! Le roi adverse ne peut plus bouger sans être en échec : c'est nul. Recommence." : "La partie est nulle. Recommence.");
+    }
+    if (step.goal !== "hold" && n >= step.moves) {
+      return lose(`Plus de coups : il fallait y arriver en ${step.moves} coups. Recommence !`);
+    }
+    setPhase("reply");
+    const sans = tree.current.getPathToCurrent().flatMap((x) => (x.san ? [x.san] : []));
+    const here = tree.current.current.fen;
+    const fallback = () => {
+      const all = [...tree.current.getLegalDests()].flatMap(([from, tos]) => tos.map((to) => from + to));
+      return all[Math.floor(Math.random() * all.length)]!;
+    };
+    void Promise.all([
+      fetchBotMove(serverUrl ?? "", here, sans, { engine: "stockfish17", elo: step.botElo, adaptive: false, playstyle: "human_balanced" })
+        .then((r) => r.uci)
+        .catch(fallback),
+      new Promise((r) => setTimeout(r, 450)),
+    ]).then(([botUci]) => {
+      if (tree.current.current.fen !== here) return; // step changed meanwhile
+      if (!tree.current.playUci(botUci as string)) tree.current.playUci(fallback());
+      bump();
+      const after = tree.current.getStatus();
+      if (after.isCheckmate) return lose("Mat ! Le bot t'a eu. Recommence, et surveille ton roi.");
+      if (after.isGameOver) {
+        if (step.goal === "hold") return solved(step.success ?? "Partie nulle : objectif atteint.");
+        return lose("La partie est nulle. Recommence.");
+      }
+      if (step.goal === "promote") {
+        const mine = fen.split(" ")[1] === "w" ? "P" : "p";
+        if (!tree.current.current.fen.split(" ")[0]!.includes(mine)) return lose("Ton dernier pion a été pris. Recommence !");
+      }
+      setPhase("play");
+    });
+  };
+
+  const retryGame = () => setRestarts((r) => r + 1);
+
   // --------------------------------------------------------------------------- Free steps
 
   const moverColor: FreeColor = fen.split(" ")[1] === "b" ? "black" : "white";
@@ -255,9 +323,13 @@ export function LessonPlayer({
   const node = tree.current.current;
   const isFree = step.type === "free" && free !== null;
   const boardFenNow = isFree ? boardFen(free.board, moverColor) : node.fen;
-  const canMove = phase === "play" && (isFree || (step.type === "move" && status.turn === playerColor));
+  const gameColor: "white" | "black" = fen.split(" ")[1] === "b" ? "black" : "white";
+  const canMove =
+    phase === "play" &&
+    (isFree || (step.type === "move" && status.turn === playerColor) || (step.type === "game" && status.turn === gameColor));
   const turnColor = isFree ? moverColor : status.turn;
-  const orientation = step.orientation ?? (step.type === "move" ? playerColor : step.type === "free" ? moverColor : "white");
+  const orientation =
+    step.orientation ?? (step.type === "move" ? playerColor : step.type === "free" ? moverColor : step.type === "game" ? gameColor : "white");
   const lastMove: [string, string] | undefined = isFree ? free.last : node.uci ? [node.uci.slice(0, 2), node.uci.slice(2, 4)] : undefined;
 
   const dests = useMemo(() => {
@@ -308,7 +380,7 @@ export function LessonPlayer({
             animationMs={look.animationMs}
             autoQueen={look.autoQueen}
             autoShapes={shapes}
-            onMove={isFree ? onFreeMove : onMoveStep}
+            onMove={isFree ? onFreeMove : step.type === "game" ? onGameMove : onMoveStep}
           />
           {stars.length > 0 && <Stars squares={stars} orientation={orientation} />}
         </div>
@@ -400,6 +472,30 @@ export function LessonPlayer({
             {free.moves > 0 && (
               <button type="button" onClick={restartFree} className="inline-flex items-center gap-1 hover:text-white">
                 <RotateCcw className="w-3.5 h-3.5" /> Recommencer
+              </button>
+            )}
+          </div>
+        )}
+
+        {!finished && step.type === "game" && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-xs text-zinc-400">
+              <span>
+                {step.goal === "mate" ? "Mater" : step.goal === "promote" ? "Promouvoir un pion" : "Tenir sans être maté"} · bot{" "}
+                {step.botElo.toLocaleString("fr-FR")}
+              </span>
+              <span>
+                Coups : <strong className="text-white tabular-nums">{myMoves()}</strong> / {step.moves}
+                {phase === "reply" && <span className="ml-2 text-amber-300">le bot réfléchit…</span>}
+              </span>
+            </div>
+            {gameOver && (
+              <button
+                type="button"
+                onClick={retryGame}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
+              >
+                <RotateCcw className="w-4 h-4" /> Recommencer la partie
               </button>
             )}
           </div>

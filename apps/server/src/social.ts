@@ -2,14 +2,14 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { AccountsApi } from "./accounts.js";
 import { profileInsights, type ProfileGameLike } from "@gambitlab/chess-core";
-import type { FriendProfileResponse, PuzzleStats, SharedGame } from "@gambitlab/protocol";
+import { parseHandle, type FriendProfileResponse, type PuzzleStats, type SharedGame } from "@gambitlab/protocol";
 import { parisDate, previousDay } from "./puzzles.js";
 import { storySummary, type Save } from "./titles.js";
 
 /**
  * Friends, presence, messages and game invites, for signed-in players only.
- * Friends are added with a friend code (no search by name: nobody can be found without
- * sharing their code). Messages go between friends only, are kept 30 days, can be reported.
+ * Friends are added with their pseudo#number ("Garix#4821") or their friend code: never by
+ * pseudo alone, so that nobody can be found without sharing their number. Messages go between friends only, are kept 30 days, can be reported.
  */
 
 const MESSAGE_DAYS = 30;
@@ -28,6 +28,8 @@ export interface SocialPerson {
   photo: string | null;
   /** Equipped title id, or null */
   title: string | null;
+  /** The #number after the pseudo */
+  tag?: string | null;
 }
 export interface SocialFriend extends SocialPerson {
   status: "online" | "playing" | "offline";
@@ -45,6 +47,8 @@ export interface SocialInvite {
 }
 export interface SocialState {
   friendCode: string;
+  /** "Adrien#CEO": what friends type to add me (since 0.7.26) */
+  handle?: string;
   friends: SocialFriend[];
   incoming: SocialPerson[];
   outgoing: SocialPerson[];
@@ -112,7 +116,7 @@ export function registerSocialRoutes(
     addCode: db.prepare("INSERT INTO friend_codes (user_id, code) VALUES (?, ?)"),
     byCode: db.prepare("SELECT user_id FROM friend_codes WHERE code = ?"),
     person: db.prepare(
-      "SELECT id, name, avatar, color, CASE WHEN photo_v > 0 THEN '/api/photos/' || id || '?v=' || photo_v END AS photo, title FROM users WHERE id = ?",
+      "SELECT id, name, avatar, color, CASE WHEN photo_v > 0 THEN '/api/photos/' || id || '?v=' || photo_v END AS photo, title, tag FROM users WHERE id = ?",
     ),
     friendship: db.prepare("SELECT status, requested_by FROM friendships WHERE a = ? AND b = ?"),
     friendships: db.prepare("SELECT a, b, status, requested_by FROM friendships WHERE a = ? OR b = ?"),
@@ -170,7 +174,8 @@ export function registerSocialRoutes(
     const now = Date.now();
     for (const [id, inv] of invites) if (now - inv.createdAt > INVITE_MS || !roomInfo(inv.roomCode)) invites.delete(id);
     const unread = new Map((q.unread.all(me) as { from_id: string; n: number }[]).map((r) => [r.from_id, r.n]));
-    const out: SocialState = { friendCode: codeOf(me), friends: [], incoming: [], outgoing: [], blocked: [], invites: [] };
+    const mine = personOf(me);
+    const out: SocialState = { friendCode: codeOf(me), ...(mine?.tag ? { handle: `${mine.name}#${mine.tag}` } : {}), friends: [], incoming: [], outgoing: [], blocked: [], invites: [] };
     for (const f of q.friendships.all(me, me) as { a: string; b: string; status: string; requested_by: string }[]) {
       const other = f.a === me ? f.b : f.a;
       const p = personOf(other);
@@ -217,10 +222,13 @@ export function registerSocialRoutes(
   // ------------------------------------------------------------------ Friends
   app.post("/api/friends", { preHandler: requireUser, config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } }, async (request) => {
     const me = userIdOf(request);
-    const code = clean((request.body as { code?: unknown } | null)?.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const other = (q.byCode.get(code) as { user_id: string } | undefined)?.user_id;
-    if (!other) throw err(404, "Aucun joueur avec ce code ami.");
-    if (other === me) throw err(400, "C'est ton propre code ami.");
+    const raw = clean((request.body as { code?: unknown } | null)?.code, 40);
+    // "Garix#4821", or the older friend code "ABCD-EFGH"
+    const handle = parseHandle(raw);
+    const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const other = handle ? accounts.byHandle(handle.name, handle.tag) : (q.byCode.get(code) as { user_id: string } | undefined)?.user_id;
+    if (!other) throw err(404, handle ? `Personne ne s'appelle ${handle.name}#${handle.tag}. Vérifie le pseudo et le numéro.` : "Aucun joueur avec ce code ami.");
+    if (other === me) throw err(400, "C'est toi !");
     if (blocked(me, other)) throw err(403, "Impossible d'ajouter ce joueur.");
     const [a, b] = pair(me, other);
     const existing = q.friendship.get(a, b) as { status: string; requested_by: string } | undefined;
@@ -306,6 +314,7 @@ export function registerSocialRoutes(
     const cc = st.shareChessCom && st.chesscom && typeof st.chesscom === "object" ? (st.chesscom as { username?: string; ratings?: Record<string, number> }) : null;
     return reply.header("Cache-Control", "no-store").send({
       name: person.name,
+      ...(person.tag ? { tag: person.tag } : {}),
       profile: {
         avatar: person.avatar,
         color: person.color,

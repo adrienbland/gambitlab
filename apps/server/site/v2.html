@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GambitLab, studio d'échecs</title>
+<meta name="description" content="Joue contre des bots qui ont du caractère, défie tes amis, et comprends chaque coup en français. Gratuit, sans publicité.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" type="image/svg+xml" href="/site/icon.svg">
+<link rel="preload" href="/site/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site/v2.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<header class="bar" id="bar">
+  <a class="logo" href="/v2" aria-label="GambitLab, accueil"><img src="/site/icon.svg" alt="" width="26" height="26"><span>gambit<b>lab</b></span></a>
+  <nav class="links" aria-label="Sections">
+    <a href="#jouer">Jouer</a><a href="#domaine">L'histoire</a><a href="#telecharger">Télécharger</a>
+  </nav>
+  <a class="pill red" href="/app/">Jouer <i class="dot" aria-hidden="true"></i></a>
+</header>
+
+<main id="contenu">
+
+<!-- 01. The ring of squares that becomes a board as you scroll -->
+<section class="scene" id="scene" aria-label="Présentation">
+  <div class="pin">
+    <div class="intro">
+      <p class="mono">1. e4 &nbsp;—&nbsp; L'ouverture</p>
+      <h1 class="display">On t'explique<br>chaque coup.</h1>
+      <div class="ctas">
+        <a class="pill red big" href="/app/">Jouer maintenant <i class="go" aria-hidden="true">↗</i></a>
+        <a class="pill line" href="#telecharger" id="dlcta">Télécharger l'app</a>
+      </div>
+    </div>
+    <aside class="facts">
+      <p class="big"><span>100 %</span><span>Gratuit</span></p>
+      <p class="mono small">Sans pub, sans abonnement.<br>Windows, Linux, Android<br>et navigateur.</p>
+      <p class="cap"><span class="mono">a1–h8</span> <span class="hov">Clique une touche pour la retourner.</span><span class="tch">Touche une touche pour la retourner.</span></p>
+    </aside>
+
+    <p class="wordmark" aria-hidden="true">GAMBIT<span>LAB</span></p>
+    <canvas class="gl" id="gl" aria-hidden="true"></canvas>
+
+    <p class="scrollhint mono" aria-hidden="true">Défile <i></i></p>
+  </div>
+</section>
+
+<!-- 02. One game, explained move by move (flat board: sharp at every size) -->
+<section class="game" id="partie" aria-labelledby="game-title">
+  <header class="head row-head">
+    <p class="mono">Paris, 1858 &nbsp;—&nbsp; Une partie expliquée</p>
+    <h2 class="display" id="game-title">Morphy à l'Opéra.</h2>
+    <p class="note">Avance coup par coup : à chaque coup, le coach te dit pourquoi. Comme dans l'app, après chacune de tes parties.</p>
+  </header>
+  <div class="game-in">
+    <div class="b2d" id="b2d" role="img" aria-label="La partie de l'Opéra, Morphy contre le duc de Brunswick et le comte Isouard, Paris, 1858"></div>
+    <div class="coach">
+      <p class="mono" id="mvLabel">Position de départ</p>
+      <p class="line" id="mvWhy" aria-live="polite">Les Blancs commencent. Appuie sur → ou laisse la partie se jouer.</p>
+      <div class="ctrl">
+        <button type="button" id="prev" aria-label="Coup précédent">←</button>
+        <button type="button" id="play" class="play">Lecture</button>
+        <button type="button" id="next" aria-label="Coup suivant">→</button>
+        <span class="mono count" id="count">0 / 33</span>
+      </div>
+      <div class="bar2" aria-hidden="true"><i id="prog"></i></div>
+    </div>
+  </div>
+</section>
+
+<!-- 02. What you do in GambitLab, as a numbered index -->
+<section class="index dark" id="jouer">
+  <header class="head">
+    <p class="mono">2. Cf3 &nbsp;—&nbsp; Ce que tu y fais</p>
+    <h2 class="display">Jouer, comprendre,<br>progresser.</h2>
+  </header>
+  <ol class="rows">
+    <li>
+      <button class="row" aria-expanded="true"><span class="mono n">[01]</span><span class="t">Jouer</span><span class="mono k">bots · amis · classé</span><i aria-hidden="true">+</i></button>
+      <div class="more"><div>
+        <p>Sept adversaires avec un visage et un caractère, de 400 à 3 000 Elo. Des bots « humains » qui font les erreurs d'un vrai joueur. Des parties classées contre quelqu'un de ton niveau, et tes amis en un lien.</p>
+        <img src="/site/img/v2-analyse.webp" alt="Une partie contre Margaux, avec l'erreur commentée par le coach" loading="lazy" width="1170" height="796">
+      </div></div>
+    </li>
+    <li>
+      <button class="row" aria-expanded="false"><span class="mono n">[02]</span><span class="t">Comprendre</span><span class="mono k">bilan · coach · erreurs</span><i aria-hidden="true">+</i></button>
+      <div class="more"><div>
+        <p>Après chaque partie : la courbe, ta précision, le coup où tout bascule et celui qu'il fallait voir. Le coach répond en français, avec des faits calculés, pas des approximations.</p>
+        <img src="/site/img/v2-bilan.webp" alt="Le résumé d'une partie : niveau joué, erreurs et ce qu'il faut en retenir" loading="lazy" width="1130" height="730">
+      </div></div>
+    </li>
+    <li>
+      <button class="row" aria-expanded="false"><span class="mono n">[03]</span><span class="t">Progresser</span><span class="mono k">histoire · cours · problèmes</span><i aria-hidden="true">+</i></button>
+      <div class="more"><div>
+        <p>Une histoire en cinq mondes avec des boss aux règles spéciales, 47 leçons de Maître Aurèle, les problèmes du jour avec Nyx, et des exercices tirés de tes propres erreurs.</p>
+        <ul class="tags mono"><li>40 niveaux</li><li>47 leçons</li><li>70 000 problèmes</li><li>Mes erreurs</li></ul>
+      </div></div>
+    </li>
+    <li>
+      <button class="row" aria-expanded="false"><span class="mono n">[04]</span><span class="t">Ensemble</span><span class="mono k">amis · titres · classement</span><i aria-hidden="true">+</i></button>
+      <div class="more"><div>
+        <p>Ajoute tes amis avec leur pseudo#numéro, discute, invite en un clic. Gagne des titres, du commun au mythique, et monte au classement.</p>
+        <ul class="tags mono"><li>Pseudo#4821</li><li>49 titres</li><li>Bullet · Blitz · Rapide</li></ul>
+      </div></div>
+    </li>
+  </ol>
+</section>
+
+<!-- 03. The residents: cards that tilt toward the pointer -->
+<section class="cast dark" aria-labelledby="cast-title">
+  <header class="head row-head">
+    <p class="mono">3. Fc4 &nbsp;—&nbsp; Tes adversaires</p>
+    <h2 class="display" id="cast-title">Choisis ton adversaire.</h2>
+    <p class="note">Même force, sept façons de jouer. Ils parlent, ils réagissent, ils ont leurs habitudes.</p>
+  </header>
+  <div class="cards" id="cards" tabindex="0" aria-label="Les sept bots, défile horizontalement">
+    <article class="card" data-p="knight"><p class="mono">Équilibré</p><p class="data mono">Elo 1 400 · Ouvre 1.e4 · joue juste</p><h3>Margaux</h3><p class="role">la sommelière</p><blockquote>« Une partie ? Je sers, tu goûtes. »</blockquote></article>
+    <article class="card red" data-p="queen"><p class="mono">Agressif</p><p class="data mono">Elo 1 400 · Attaque le roi dès le 10e coup</p><h3>Brutus</h3><p class="role">le molosse du domaine</p><blockquote>« Grrr. J'attaque ! »</blockquote></article>
+    <article class="card" data-p="rook"><p class="mono">Défensif</p><p class="data mono">Elo 1 400 · Ne laisse rien passer</p><h3>Dame Pétronille</h3><p class="role">la gouvernante</p><blockquote>« Ici, on ferme les portes à clé. »</blockquote></article>
+    <article class="card ink" data-p="bishop"><p class="mono">Piégeux</p><p class="data mono">Elo 1 400 · Tend des pièges d'ouverture</p><h3>Fripon</h3><p class="role">le chat noir</p><blockquote>« Une pièce offerte... prends-la donc. »</blockquote></article>
+    <article class="card" data-p="king"><p class="mono">Positionnel</p><p class="data mono">Elo 1 400 · Améliore sa pire pièce</p><h3>Cyprien</h3><p class="role">le bibliothécaire</p><blockquote>« Chaque pièce à sa place. »</blockquote></article>
+    <article class="card red" data-p="pawn"><p class="mono">Patient</p><p class="data mono">Elo 1 400 · Échange et gagne la finale</p><h3>Mère Agathe</h3><p class="role">la cuisinière</p><blockquote>« Une bonne finale, ça mijote. »</blockquote></article>
+    <article class="card ink" data-p="knight"><p class="mono">Chaotique</p><p class="data mono">Elo 1 400 · Sacrifie pour le plaisir</p><h3>Zéphyr</h3><p class="role">le petit fantôme</p><blockquote>« Bouh ! Tu ne l'avais pas vu venir. »</blockquote></article>
+  </div>
+</section>
+
+<!-- 04. The story -->
+<section class="story" id="domaine" aria-labelledby="story-title">
+  <div class="story-in">
+    <p class="mono">[Event "Domaine des Vespera"] &nbsp;—&nbsp; Chapitre 1</p>
+    <h2 class="display" id="story-title">Le domaine<br>des Vespera.</h2>
+    <p class="lead">Ton grand-oncle a disparu en te laissant son domaine. Cinq mondes, quarante niveaux, et des boss qui ne jouent pas selon les règles.</p>
+    <ol class="worlds">
+      <li><span class="mono">I</span>La cave <em>Grimault, dans le noir</em></li>
+      <li><span class="mono">II</span>Les vignes <em>Séraphine, en 5 min</em></li>
+      <li><span class="mono">III</span>Le village <em>Odilon et son cavalier empoisonné</em></li>
+      <li><span class="mono">IV</span>La chapelle <em>Frère Malachie, en finale</em></li>
+      <li><span class="mono">V</span>Le château <em>La Comtesse, en deux manches</em></li>
+    </ol>
+  </div>
+  <div class="seal" aria-hidden="true"><span class="mono">Monde</span><b>V</b><span class="mono">Le château</span></div>
+</section>
+
+<!-- 05. Download: practical first -->
+<section class="get" id="telecharger" aria-labelledby="get-title">
+  <p class="mono">17. Td8# &nbsp;—&nbsp; Télécharger</p>
+  <h2 class="display" id="get-title">À toi de jouer.</h2>
+  <p class="lead" id="ver">Gratuit, sans publicité. Tes parties restent à toi.</p>
+  <div class="platforms" id="platforms">
+    <a class="plat" data-os="windows" href="/#telecharger"><span class="logo-os"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.2 10.4 4.2v7H3zM11.4 4 21 2.7v8.5h-9.6zM3 12.2h7.4v7L3 18.2zM11.4 12.2H21v8.6l-9.6-1.3z" fill="currentColor"/></svg></span><span class="mono">Windows 10 / 11</span><strong>Télécharger</strong><i>↓</i></a>
+    <a class="plat" data-os="linux" href="/#telecharger"><span class="logo-os"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2c-2.3 0-3.6 1.9-3.6 4.4 0 1.3.2 2.2-.5 3.4-.9 1.5-2.7 3.4-2.9 6-.1 1 .2 1.7.7 2.1-.6.4-1.5.6-1.6 1.4-.1.9 1.3 1.2 2.8 1.6 1.2.3 2 .8 3 .8.8 0 1.3-.5 1.6-.9h1c.3.4.8.9 1.6.9 1 0 1.8-.5 3-.8 1.5-.4 2.9-.7 2.8-1.6-.1-.8-1-1-1.6-1.4.5-.4.8-1.1.7-2.1-.2-2.6-2-4.5-2.9-6-.7-1.2-.5-2.1-.5-3.4 0-2.5-1.3-4.4-3.6-4.4Zm-1.4 3.4c.5 0 .8.6.8 1.3s-.3 1.1-.7 1.1-.8-.5-.8-1.2.3-1.2.7-1.2Zm2.8 0c.4 0 .7.5.7 1.2s-.4 1.2-.8 1.2-.7-.5-.7-1.1.3-1.3.8-1.3ZM12 8.6c.9 0 2 .5 2 1s-1.1 1.2-2 1.2-2-.7-2-1.2 1.1-1 2-1Z"/></svg></span><span class="mono">Linux · AppImage</span><strong>Télécharger</strong><i>↓</i></a>
+    <a class="plat" data-os="web" href="/app/"><span class="logo-os"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9s-1.2 6.5-3.8 9c-2.6-2.5-3.8-5.5-3.8-9S9.4 5.5 12 3Z"/></svg></span><span class="mono">Navigateur · téléphone</span><strong>Jouer en ligne</strong><i>↗</i></a>
+    <div class="plat off" data-os="android"><span class="logo-os"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.6 4.3 6.4 2.6a.4.4 0 0 1 .7-.4l1.3 1.8A7.8 7.8 0 0 1 12 3.2c1.3 0 2.5.3 3.6.8l1.3-1.8a.4.4 0 0 1 .7.4l-1.2 1.7A6.8 6.8 0 0 1 19.6 10H4.4a6.8 6.8 0 0 1 3.2-5.7ZM9 7.3a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8Zm6 0a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8ZM4.4 11h15.2v7.4a2 2 0 0 1-2 2H6.4a2 2 0 0 1-2-2Z"/></svg></span><span class="mono">Android</span><strong>Bientôt</strong><i>·</i></div>
+  </div>
+  <p class="fine mono"><a href="/nouveautes">Notes de version</a> · <a href="/aide">Aide à l'installation</a> · <a href="/confidentialite">Ce que le serveur voit</a></p>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p class="foot-name" aria-hidden="true">GAMBIT<span>LAB</span></p>
+  <nav aria-label="Pied de page"><a href="/compte">Compte</a><a href="/contact">Contact</a><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/licences">Licences</a></nav>
+  <p class="mono small">Fait en France, à la main, avec Stockfish et les problèmes de Lichess.</p>
+</footer>
+
+<script type="module" src="/site/v2.js"></script>
+</body>
+</html>

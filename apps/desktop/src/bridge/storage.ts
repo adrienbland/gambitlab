@@ -74,6 +74,10 @@ export interface AppSettings {
   mpMinutes: number; // 0 = no clock
   mpIncrement: number;
   mpColor: "white" | "black" | "random";
+  /** Human-like bots (Maia, server), when the level allows */
+  botHuman?: boolean;
+  /** Variant of the friend rooms */
+  mpVariant?: "standard" | "kingofthehill" | "3check" | "horde";
   mpFen: string;
   botDelayMs: number;
   showEvalInMatch: boolean;

@@ -7,6 +7,7 @@ import { AccountCard } from "./AccountCard";
 import { removePhoto, uploadPhoto, type Account } from "../bridge/account";
 import { Avatar, AVATAR_COLORS, AVATARS, Btn, Card, Field, INPUT, Toggle } from "./ui";
 import { TitleAura, TitleButton, TitlePicker } from "./titles/Titles";
+import { PseudoEditor } from "./PseudoEditor";
 
 export function ProfileScreen({
   settings,
@@ -84,12 +85,18 @@ export function ProfileScreen({
         </div>
 
         <Field label="Pseudo">
-          <input
-            className={INPUT}
-            maxLength={32}
-            value={settings.name}
-            onChange={(e) => update({ name: e.target.value })}
-          />
+          {account ? (
+            <PseudoEditor
+              serverUrl={serverUrl}
+              account={account}
+              onChanged={(next) => {
+                onAccountChange({ ...account, ...next });
+                update({ name: next.name });
+              }}
+            />
+          ) : (
+            <input className={INPUT} maxLength={20} value={settings.name} onChange={(e) => update({ name: e.target.value })} />
+          )}
         </Field>
 
         <div className="py-2 space-y-2">

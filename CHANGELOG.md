@@ -2,6 +2,88 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.34] - 2026-12-09
+
+### Ajouté
+- **Cours plus longs** : 36 leçons gagnent 2 à 3 exercices de plus sur leur thème (de vrais problèmes Lichess, du plus facile au plus dur).
+- **Trois nouveaux cours, 17 leçons** : « Tactiques en plus » (enfilade, échec à la découverte, double échec, pièce piégée, éliminer le défenseur, interférence), « Les mats célèbres » (Anastasia, l'Arabe, Boden, l'épaulette, le crochet, la queue d'aronde, l'Opéra) et « Finales en plus » (fous, cavaliers, dames, sous-promotion).
+
+### Corrigé
+- **Mode histoire** : en Difficile et en Maître, on pouvait tomber sur le même problème qu'en Normal, surtout avec un bon niveau. Chaque difficulté a maintenant son propre problème, nettement plus dur (environ +200 Elo d'une difficulté à l'autre), et les réserves de problèmes vont jusqu'à 2 900.
+
+## [0.7.33] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : nouvelle transition. Au lieu de plonger dans le fou (trop flou de près), il s'ouvre en deux le long de sa couture, comme le logo, et révèle un cœur de marbre rouge qui s'éclaire. Les moitiés s'écartent, les touches s'envolent, les chaînes remontent, puis tout se fond dans l'encre.
+
+## [0.7.32] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : le fou du logo est en marbre poli (blanc veiné d'un côté, noir veiné de l'autre) au lieu d'un aspect plastique. L'entaille rouge est en émail, la bague et le pied en argent vieilli comme les chaînes.
+
+## [0.7.31] - 2026-12-09
+
+### Corrigé
+- **Site, ébauche /v2** : le fou du logo est maintenant lisse, même quand on plonge dessus (tête arrondie, bague et pied plus fins), et l'entaille rouge suit la courbe de la tête.
+
+## [0.7.30] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : en faisant défiler, on plonge dans le fou du logo jusqu'à l'encre, au lieu de tout faire disparaître. Les chaînes pendent et se balancent, l'une porte la goutte rouge du logo. Les touches montrent toutes les pièces. La partie de l'Opéra se suit sur un échiquier plat, coup par coup, avec le coach. Logos des systèmes sur les téléchargements, et le nom en blanc et rouge comme dans l'app.
+
+## [0.7.29] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : refaite en sombre et en vraie 3D, nette à toutes les tailles. Le fou du logo (moitié ivoire, moitié encre) au centre d'une orbite de touches laquées, des chaînes chromées, puis un échiquier en relief où de vraies pièces 3D jouent la partie de l'Opéra, expliquée coup par coup.
+
+## [0.7.28] - 2026-12-09
+
+### Nouveau
+- **Site** : première ébauche du nouveau site, sur une page à part pour la tester (gambitlab.fr/v2, pas encore liée). Un anneau de cases en 3D qui devient un échiquier quand on fait défiler, la partie de l'Opéra de Morphy expliquée coup par coup, les sept adversaires, l'histoire et le téléchargement adapté à ton système.
+
+## [0.7.27] - 2026-12-09
+
+### Changé
+- **Titres mythiques, encore plus beaux** : sur la page du joueur, la carte s'incline légèrement vers la souris et prend la lumière comme une carte holographique, la photo lévite au-dessus d'une ombre lumineuse, et le pseudo brille comme du métal poli, avec un reflet qui passe.
+
+### Corrigé
+- L'aura des titres n'est plus coupée par les cadres : sur la page du joueur, dans la liste d'amis et sur les petites photos (barre du haut, listes), où l'effet reste maintenant près de la photo.
+
+## [0.7.26] - 2026-12-09
+
+### Nouveau
+- **Pseudo#numéro** : chaque joueur a un numéro après son pseudo (Garix#4821). Pour ajouter un ami, tape son pseudo et son numéro dans le panneau Amis : plus besoin de code. L'ancien code ami marche encore. Le tien s'affiche en haut du panneau Amis, avec un bouton pour le copier.
+- **Règles des pseudos** : 3 à 20 caractères, lettres, chiffres, espace et _ - . ' seulement, sans mot réservé ni insulte. On peut changer de pseudo une fois tous les 30 jours (quitter « Joueur » est gratuit), et on garde son numéro quand c'est possible.
+- **Comptes déjà créés** : chacun reçoit un numéro. Si ton pseudo ne respecte pas les règles, l'app te demande d'en choisir un nouveau (changement gratuit).
+- **Nouveau titre !** : quand tu gagnes un titre, une fenêtre te l'annonce, avec son effet, et te propose de le porter tout de suite.
+
+### Changé
+- Le pseudo se change avec le bouton « Changer » de ton profil (vérifié pendant que tu tapes), et non plus en direct.
+
+## [0.7.25] - 2026-12-09
+
+### Corrigé
+- **Parties en variante** : elles s'ouvrent dans l'analyse avec leurs vraies règles (Roi de la colline, Trois échecs, Horde) pour les rejouer coup par coup. Pas de bilan ni de moteur pour elles : Stockfish ne connaît pas ces règles.
+
+## [0.7.24] - 2026-12-09
+
+### Nouveau
+- **Bots humains (Maia)** : coche « Bot humain » en choisissant ton bot (de 1 100 à 1 900 Elo). Il joue comme un vrai joueur de ce niveau, avec ses réflexes et ses erreurs : un réseau de neurones entraîné sur des millions de parties humaines (Maia, université de Toronto). Il tourne sur le serveur.
+- **App Android** : première version de l'application pour téléphone Android (en test).
+
+## [0.7.23] - 2026-12-09
+
+### Nouveau
+- **Parties classées en ligne** : dans Jouer, choisis une cadence (de 1+0 à 15+10) et GambitLab te trouve un adversaire de ton niveau. Un classement par catégorie (Bullet, Blitz, Rapide) monte ou descend après chaque partie, avec le système Glicko-2. Le **classement** des joueurs s'ouvre d'un clic (5 parties classées pour y entrer).
+- **Variantes entre amis** : Roi de la colline (amène ton roi au centre), Trois échecs (trois échecs donnés et c'est gagné) et Horde (36 pions contre une armée). À choisir dans « Avec un ami ».
+- **Exercices ciblés** : GambitLab regarde tes erreurs (parties analysées et diagnostic Chess.com) et te dit d'où elles viennent : mats ratés, fourchettes ratées, pièces laissées en prise... Un clic lance les problèmes du bon thème. Dans le résumé d'une partie et dans Problèmes › Mes erreurs.
+- **Mini-parties dans les cours** : à la fin de « Mater avec la dame », « Mater avec la tour » et « Le roi devant le pion », tu joues pour de vrai contre le bot avec un objectif (mater ou faire une dame en un nombre de coups).
+- **Histoire, étoile bonus à la précision** : sur six parties du chapitre (dont Lucien et la Comtesse), la 3e étoile demande une précision mesurée par Stockfish à la fin de la partie (70 à 80 %). La fenêtre de fin de partie affiche ta précision.
+
+### Changé
+- **Titres mythiques** : bien plus d'effet. Rayons de lumière qui tournent derrière la photo, une étincelle qui fait le tour du cadre, des ondes de choc, des scintillements, un reflet qui balaie la carte du profil, et un tampon « Mythique » à l'arrivée sur la page.
+- L'aura de ton titre entoure aussi ta photo en haut de l'app.
+
 ## [0.7.22] - 2026-12-09
 
 ### Nouveau

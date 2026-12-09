@@ -10,6 +10,12 @@ export interface Account {
   photo?: string | null;
   /** Equipped title id (see components/titles) */
   title?: string | null;
+  /** The #number after the pseudo ("4821", "CEO") */
+  tag?: string;
+  /** The pseudo breaks the rules: a new one must be chosen (free change) */
+  mustRename?: boolean;
+  /** When the pseudo may change again (ms), or null */
+  renameAfter?: number | null;
   createdAt: number;
   identities: { provider: string; login: string }[];
 }

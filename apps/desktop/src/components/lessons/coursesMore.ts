@@ -244,6 +244,16 @@ const queenMate: Lesson = {
       ],
       explain: "Pas d'échec, pas de coup légal : partie nulle. Laisse toujours une case au roi avant de mater.",
     },
+    {
+      type: "game",
+      fen: "8/8/8/4k3/8/8/8/K6Q w - - 0 1",
+      mood: "happy",
+      say: "À toi pour de vrai : le bot défend son roi. Mate-le en 15 coups au plus, sans pat !",
+      goal: "mate",
+      moves: 15,
+      botElo: 1500,
+      success: "Mat contre un vrai adversaire. Cette finale est à toi.",
+    },
   ],
 };
 
@@ -284,6 +294,16 @@ const rookMate: Lesson = {
       "Mat. Même avec des pions partout, le dessin ne change pas.",
       true,
     ),
+    {
+      type: "game",
+      fen: "8/8/8/3k4/8/8/8/R3K3 w - - 0 1",
+      mood: "happy",
+      say: "Mini-partie : mate le bot avec roi et tour, en 25 coups au plus. La tour coupe, le roi pousse.",
+      goal: "mate",
+      moves: 25,
+      botElo: 1500,
+      success: "Mat à la tour ! Tu sais maintenant gagner ces finales.",
+    },
   ],
 };
 
@@ -363,6 +383,16 @@ const kingInFront: Lesson = {
         { text: "attendre que l'adversaire joue" },
       ],
       explain: "Quand les dames sont parties, le roi ne craint plus le mat. Il devient une pièce forte.",
+    },
+    {
+      type: "game",
+      fen: "4k3/8/8/4K3/4P3/8/8/8 w - - 0 1",
+      mood: "happy",
+      say: "Mini-partie : fais une dame avec ce pion, en 12 coups au plus. Le bot va tout faire pour l'arrêter.",
+      goal: "promote",
+      moves: 12,
+      botElo: 1500,
+      success: "Dame ! Le roi devant le pion, et le tour est joué.",
     },
   ],
 };

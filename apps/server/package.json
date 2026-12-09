@@ -1,6 +1,6 @@
 {
   "name": "@gambitlab/server",
-  "version": "0.7.22",
+  "version": "0.7.34",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "private": true,
@@ -26,6 +26,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/ws": "^8.5.13",
+    "three": "0.187.0",
     "tsx": "^4.19.2"
   }
 }

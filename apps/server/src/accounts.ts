@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { cleanPhoto } from "./photo.js";
+import { DEFAULT_PSEUDO, PSEUDO_CHANGE_DAYS, pseudoError, tidyPseudo } from "@gambitlab/protocol";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 /**
@@ -164,6 +165,12 @@ export interface AccountUser {
   photo: string | null;
   /** Equipped title id, or null */
   title: string | null;
+  /** The #number after the pseudo ("4821", or a special one given by the admin such as "CEO") */
+  tag: string;
+  /** The pseudo breaks the rules: the app asks for a new one (free change) */
+  mustRename: boolean;
+  /** When the pseudo may change again (ms), or null when it may now */
+  renameAfter: number | null;
   createdAt: number;
   identities: { provider: string; login: string }[];
 }
@@ -200,6 +207,20 @@ export function registerAccountRoutes(
   if (!columns.includes("photo_v")) db.exec("ALTER TABLE users ADD COLUMN photo_v INTEGER NOT NULL DEFAULT 0");
   // Equipped title id (titles.ts)
   if (!columns.includes("title")) db.exec("ALTER TABLE users ADD COLUMN title TEXT");
+  // Pseudo#number (2026-12-09): the number tells apart players with the same pseudo
+  if (!columns.includes("tag")) {
+    db.exec("ALTER TABLE users ADD COLUMN tag TEXT");
+    db.exec("ALTER TABLE users ADD COLUMN name_key TEXT");
+    db.exec("ALTER TABLE users ADD COLUMN name_changed_at INTEGER");
+    db.exec("ALTER TABLE users ADD COLUMN must_rename INTEGER NOT NULL DEFAULT 0");
+  }
+  // Existing accounts: a free number each, and a new pseudo to choose if theirs breaks the rules
+  for (const u of db.prepare("SELECT id, name FROM users WHERE tag IS NULL").all() as { id: string; name: string }[]) {
+    const key = nameKey(u.name);
+    const tag = freeTag(db, key);
+    db.prepare("UPDATE users SET tag = ?, name_key = ?, must_rename = ? WHERE id = ?").run(tag, key, pseudoError(u.name) ? 1 : 0, u.id);
+  }
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_handle ON users (name_key, tag)");
   const photoDir = path.join(path.dirname(dbFile), "photos");
   fs.mkdirSync(photoDir, { recursive: true });
   const photoFiles = (id: string) => ["webp", "jpg"].map((ext) => path.join(photoDir, `${id}.${ext}`));
@@ -207,7 +228,11 @@ export function registerAccountRoutes(
 
   const q = {
     identity: db.prepare("SELECT user_id FROM identities WHERE provider = ? AND subject = ?"),
-    addUser: db.prepare("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)"),
+    addUser: db.prepare("INSERT INTO users (id, name, created_at, last_seen, tag, name_key) VALUES (?, ?, ?, ?, ?, ?)"),
+    setName: db.prepare("UPDATE users SET name = ?, name_key = ?, tag = ?, name_changed_at = ?, must_rename = 0 WHERE id = ?"),
+    setTag: db.prepare("UPDATE users SET tag = ? WHERE id = ?"),
+    byHandle: db.prepare("SELECT id FROM users WHERE name_key = ? AND tag = ?"),
+    handleOf: db.prepare("SELECT tag, name_changed_at, must_rename FROM users WHERE id = ?"),
     addIdentity: db.prepare("INSERT INTO identities (provider, subject, login, user_id) VALUES (?, ?, ?, ?)"),
     updateLogin: db.prepare("UPDATE identities SET login = ? WHERE provider = ? AND subject = ?"),
     addSession: db.prepare("INSERT INTO sessions (token_hash, user_id, device, created_at, expires_at) VALUES (?, ?, ?, ?, ?)"),
@@ -219,7 +244,7 @@ export function registerAccountRoutes(
     withPhotos: db.prepare("SELECT id, name, photo_v FROM users WHERE photo_v > 0 ORDER BY name"),
     identities: db.prepare("SELECT provider, login FROM identities WHERE user_id = ?"),
     sessions: db.prepare("SELECT device, created_at, expires_at FROM sessions WHERE user_id = ?"),
-    rename: db.prepare("UPDATE users SET name = ?, avatar = ?, color = ? WHERE id = ?"),
+    restyle: db.prepare("UPDATE users SET avatar = ?, color = ? WHERE id = ?"),
     logout: db.prepare("DELETE FROM sessions WHERE token_hash = ?"),
     logoutAll: db.prepare("DELETE FROM sessions WHERE user_id = ?"),
     deleteUser: db.prepare("DELETE FROM users WHERE id = ?"),
@@ -251,6 +276,11 @@ export function registerAccountRoutes(
       color: u.color,
       photo: photoPath(u.id, u.photo_v),
       title: u.title ?? null,
+      ...(() => {
+        const h = q.handleOf.get(id) as { tag: string; name_changed_at: number | null; must_rename: number };
+        const after = h.name_changed_at ? h.name_changed_at + PSEUDO_CHANGE_DAYS * 86_400_000 : null;
+        return { tag: h.tag, mustRename: h.must_rename === 1, renameAfter: after && after > Date.now() ? after : null };
+      })(),
       createdAt: u.created_at,
       identities: q.identities.all(id) as AccountUser["identities"],
     };
@@ -287,7 +317,10 @@ export function registerAccountRoutes(
       q.updateLogin.run(identity.login, r.provider, identity.subject);
     } else {
       userId = randomUUID();
-      q.addUser.run(userId, r.name || identity.login, now, now);
+      // A pseudo that breaks the rules (a GitHub login, an old app name) starts as "Joueur"
+      const wanted = tidyPseudo(r.name || identity.login);
+      const name = pseudoError(wanted) ? DEFAULT_PSEUDO : wanted;
+      q.addUser.run(userId, name, now, now, freeTag(db, nameKey(name)), nameKey(name));
       q.addIdentity.run(r.provider, identity.subject, identity.login, userId);
     }
     const token = random();
@@ -451,13 +484,34 @@ export function registerAccountRoutes(
   app.get("/api/me", { preHandler: requireUser }, async (request) => userOf(authOf(request).userId));
 
   // The profile friends see: pseudo and avatar, kept in step with the app
-  app.patch("/api/me", { preHandler: requireUser }, async (request, reply) => {
-    const body = (request.body ?? {}) as { name?: unknown; avatar?: unknown; color?: unknown };
+  // The avatar friends see, kept in step with the app (the pseudo changes only through PUT /api/me/name)
+  app.patch("/api/me", { preHandler: requireUser }, async (request) => {
+    const body = (request.body ?? {}) as { avatar?: unknown; color?: unknown };
     const current = userOf(authOf(request).userId)!;
-    const name = body.name === undefined ? current.name : cleanName(body.name);
-    if (!name) return reply.status(400).send({ error: "Pseudo vide." });
     const word = (v: unknown, fallback: string) => (typeof v === "string" && /^[a-z]{2,16}$/.test(v) ? v : fallback);
-    q.rename.run(name, word(body.avatar, current.avatar), word(body.color, current.color), current.id);
+    q.restyle.run(word(body.avatar, current.avatar), word(body.color, current.color), current.id);
+    return userOf(current.id);
+  });
+
+  /**
+   * A new pseudo: within the rules, once every PSEUDO_CHANGE_DAYS days (leaving "Joueur" or a
+   * pseudo that broke the rules is free). The #number stays when it is free with the new pseudo.
+   */
+  app.put("/api/me/name", { preHandler: requireUser, config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } }, async (request, reply) => {
+    const current = userOf(authOf(request).userId)!;
+    const name = tidyPseudo(String((request.body as { name?: unknown } | null)?.name ?? ""));
+    const problem = pseudoError(name);
+    if (problem) return reply.status(400).send({ error: problem });
+    if (name === current.name) return current;
+    const free = current.mustRename || current.name === DEFAULT_PSEUDO;
+    if (!free && current.renameAfter) {
+      const day = new Date(current.renameAfter).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+      return reply.status(409).send({ error: `Tu pourras rechanger de pseudo le ${day} (une fois tous les ${PSEUDO_CHANGE_DAYS} jours).` });
+    }
+    const key = nameKey(name);
+    const mine = q.byHandle.get(key, current.tag) as { id: string } | undefined;
+    const tag = !mine || mine.id === current.id ? current.tag : freeTag(db, key);
+    q.setName.run(name, key, tag, free ? null : Date.now(), current.id);
     return userOf(current.id);
   });
 
@@ -623,6 +677,16 @@ export function registerAccountRoutes(
     userOf,
     signedIn: (request) => authenticate(request)?.userId ?? null,
     userIdOfToken,
+    byHandle: (name, tag) => (q.byHandle.get(nameKey(name), tag.toUpperCase()) as { id: string } | undefined)?.id ?? null,
+    setTag: (id, tag) => {
+      const u = userOf(id);
+      const t = tag.toUpperCase();
+      if (!u || !/^[A-Z0-9]{2,6}$/.test(t)) return false;
+      const other = q.byHandle.get(nameKey(u.name), t) as { id: string } | undefined;
+      if (other && other.id !== id) return false;
+      q.setTag.run(t, id);
+      return true;
+    },
     photos: {
       list: () => (q.withPhotos.all() as { id: string; name: string; photo_v: number }[]).map((u) => ({ id: u.id, name: u.name, photo: photoPath(u.id, u.photo_v)! })),
       remove: (id: string) => {
@@ -631,6 +695,22 @@ export function registerAccountRoutes(
       },
     },
   };
+}
+
+/** Same pseudo for the #number: case, accents and spaces do not count ("Élodie" = "elodie") */
+export const nameKey = (name: string) => tidyPseudo(name).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** A #number nobody with this pseudo has: 4 digits, 5 if the pseudo is very common */
+function freeTag(db: Database.Database, key: string): string {
+  const taken = db.prepare("SELECT 1 FROM users WHERE name_key = ? AND tag = ?");
+  for (let i = 0; i < 200; i++) {
+    const tag = String(1000 + (randomBytes(2).readUInt16BE() % 9000));
+    if (!taken.get(key, tag)) return tag;
+  }
+  for (;;) {
+    const tag = String(10000 + (randomBytes(3).readUIntBE(0, 3) % 90000));
+    if (!taken.get(key, tag)) return tag;
+  }
 }
 
 export interface AccountsApi {
@@ -642,6 +722,10 @@ export interface AccountsApi {
   /** Signed-in player of a request ("Authorization: Bearer"), or null */
   signedIn: (request: FastifyRequest) => string | null;
   userIdOfToken: (token: unknown) => string | null;
+  /** The player with this pseudo#number, or null */
+  byHandle: (name: string, tag: string) => string | null;
+  /** Admin: a special #number (letters too, "CEO"); false when someone with that pseudo has it */
+  setTag: (id: string, tag: string) => boolean;
   /** Profile pictures, for the admin (moderation) */
   photos: { list: () => { id: string; name: string; photo: string }[]; remove: (id: string) => void };
 }

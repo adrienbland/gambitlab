@@ -12,15 +12,34 @@ import { freezeLevelElo, levelElo, recordLevelResult, type LastResult, type Star
 import { STAR_FILL, fmt } from "./storyUi";
 
 /**
- * The puzzle of a pool closest to the rating E. With `normalE` and a mode rank (Normal 0,
- * Difficile 1, Maître 2), a harder mode never gets the same puzzle as Normal: at least one step
- * up in the pool per mode.
+ * The puzzle of a pool for a mode (Normal 0, Difficile 1, Maître 2). Normal takes the puzzle
+ * closest to its rating; each harder mode a different one, at least STEP above the mode before
+ * (or its own E, if higher). The three picks are made together so they never coincide: near the
+ * top of a pool, Normal moves down a step rather than share a puzzle.
  */
+const STEP = 150;
 export function pickPuzzle(pool: PuzzleData[], e: number, normalE = e, rank = 0): PuzzleData | undefined {
   if (pool.length === 0) return undefined;
   const sorted = [...pool].sort((a, b) => a.rating - b.rating);
-  const closest = (x: number) => sorted.reduce((bi, p, i) => (Math.abs(p.rating - x) < Math.abs(sorted[bi]!.rating - x) ? i : bi), 0);
-  return sorted[Math.min(sorted.length - 1, Math.max(closest(e), closest(normalE) + rank))];
+  const n = sorted.length;
+  const closest = (x: number, from: number) => {
+    let best = from;
+    for (let i = from; i < n; i++) if (Math.abs(sorted[i]!.rating - x) < Math.abs(sorted[best]!.rating - x)) best = i;
+    return best;
+  };
+  // Room for the harder modes above each pick
+  const cap = (k: number) => Math.max(0, n - 1 - (2 - k));
+  let i = Math.min(closest(normalE, 0), cap(0));
+  for (let k = 1; k <= rank; k++) {
+    const own = k === rank ? e : normalE + 200 * k;
+    const from = Math.min(i + 1, n - 1);
+    // The first puzzle at or above the target (the hardest left if none is)
+    const target = Math.max(own, sorted[i]!.rating + STEP);
+    let j = from;
+    while (j < n - 1 && sorted[j]!.rating < target) j++;
+    i = Math.min(j, cap(k));
+  }
+  return sorted[i];
 }
 
 interface PuzzleOutcome {

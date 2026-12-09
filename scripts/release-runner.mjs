@@ -176,6 +176,9 @@ async function build(version) {
     fs.rmSync(tar);
     const bin = "apps/desktop/src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu";
     fs.copyFileSync(path.join(ROOT, bin), path.join(src, bin));
+    // Maia bots (lc0 + weights), kept out of git like Stockfish
+    const engines = "apps/server/engines";
+    if (fs.existsSync(path.join(ROOT, engines, "lc0"))) fs.cpSync(path.join(ROOT, engines), path.join(src, engines), { recursive: true });
     await runLong("docker", ["build", "-f", "docker/Dockerfile.server", "-t", `gambitlab-server:${version}`, "."], { cwd: src });
   } finally {
     fs.rmSync(src, { recursive: true, force: true });
