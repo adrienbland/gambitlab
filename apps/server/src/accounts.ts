@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
+import { createHistory, type History } from "./history.js";
 import { cleanPhoto } from "./photo.js";
 import { DEFAULT_PSEUDO, PSEUDO_CHANGE_DAYS, pseudoError, tidyPseudo } from "@gambitlab/protocol";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -550,6 +551,7 @@ export function registerAccountRoutes(
     ),
   };
   const SAVE_MAX = 6 * 1024 * 1024;
+  const history = createHistory(db);
   app.get("/api/me/data", { preHandler: requireUser, config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
     const row = dataQ.get.get(authOf(request).userId) as { version: number; data: string } | undefined;
     return reply.header("Cache-Control", "no-store").send({ version: row?.version ?? 0, data: row ? (JSON.parse(row.data) as unknown) : null });
@@ -567,7 +569,10 @@ export function registerAccountRoutes(
       // Another device wrote meanwhile: the client merges and retries
       const row = dataQ.get.get(id) as { version: number } | undefined;
       if ((row?.version ?? 0) !== version) return reply.status(409).send({ error: "Version dépassée." });
+      const before = (dataQ.get.get(id) as { data: string } | undefined)?.data ?? null;
       dataQ.put.run(id, version + 1, JSON.stringify(data), Date.now());
+      const client = request.headers["x-gl-client"];
+      history.record(id, before, data, version + 1, typeof client === "string" ? client.slice(0, 40) : null);
       return { version: version + 1 };
     },
   );
@@ -687,6 +692,40 @@ export function registerAccountRoutes(
       q.setTag.run(t, id);
       return true;
     },
+    history,
+    admin: {
+      /** Any valid pseudo, no waiting time; the #number stays when it is free with it */
+      rename: (id, raw) => {
+        const u = userOf(id);
+        if (!u) return { ok: false, error: "Compte introuvable." };
+        const name = tidyPseudo(raw);
+        const problem = pseudoError(name);
+        if (problem) return { ok: false, error: problem };
+        const key = nameKey(name);
+        const other = q.byHandle.get(key, u.tag) as { id: string } | undefined;
+        q.setName.run(name, key, !other || other.id === id ? u.tag : freeTag(db, key), null, id);
+        return { ok: true };
+      },
+      /** The player must pick a new pseudo at their next visit */
+      forceRename: (id) => void db.prepare("UPDATE users SET must_rename = 1 WHERE id = ?").run(id),
+      logoutAll: (id) => void q.logoutAll.run(id),
+      remove: (id) => {
+        removePhotoFiles(id);
+        q.deleteUser.run(id);
+      },
+      /** Puts back an older save, as a new version (devices merge it at their next sync) */
+      restore: (id, data) => {
+        const row = dataQ.get.get(id) as { version: number; data: string } | undefined;
+        const version = (row?.version ?? 0) + 1;
+        dataQ.put.run(id, version, JSON.stringify(data), Date.now());
+        history.record(id, row?.data ?? null, data, version, "admin");
+        return version;
+      },
+      exportOf: (id) => {
+        const save = dataQ.get.get(id) as { data: string } | undefined;
+        return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, exportedAt: new Date().toISOString() };
+      },
+    },
     photos: {
       list: () => (q.withPhotos.all() as { id: string; name: string; photo_v: number }[]).map((u) => ({ id: u.id, name: u.name, photo: photoPath(u.id, u.photo_v)! })),
       remove: (id: string) => {
@@ -726,6 +765,17 @@ export interface AccountsApi {
   byHandle: (name: string, tag: string) => string | null;
   /** Admin: a special #number (letters too, "CEO"); false when someone with that pseudo has it */
   setTag: (id: string, tag: string) => boolean;
+  /** What changed at each sync */
+  history: History;
+  /** Account actions of the admin hub */
+  admin: {
+    rename: (id: string, name: string) => { ok: true } | { ok: false; error: string };
+    forceRename: (id: string) => void;
+    logoutAll: (id: string) => void;
+    remove: (id: string) => void;
+    restore: (id: string, data: unknown) => number;
+    exportOf: (id: string) => unknown;
+  };
   /** Profile pictures, for the admin (moderation) */
   photos: { list: () => { id: string; name: string; photo: string }[]; remove: (id: string) => void };
 }

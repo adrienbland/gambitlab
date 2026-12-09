@@ -9,6 +9,8 @@ import type { Monitor } from "./monitor.js";
 import type { TitlesApi } from "./titles.js";
 import { TITLES } from "@gambitlab/protocol";
 import { ACTIONS, type ReleaseAction, type Releases } from "./releases.js";
+import type { AccountsApi } from "./accounts.js";
+import { registerHubRoutes, type Hub } from "./admin-hub.js";
 
 const SESSION_MS = 8 * 3600_000;
 const COOKIE = "gl_admin";
@@ -55,6 +57,11 @@ export interface AdminDeps {
   titles: TitlesApi;
   /** Cuts the open connections of a player who was just blocked */
   onBlocked: (block: Block) => void;
+  /** The hub: accounts, journal, numbers over time */
+  accounts: AccountsApi;
+  hub: Hub;
+  /** The built web app, which holds the hub's page (admin.html) */
+  webDir: string;
 }
 
 export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void {
@@ -100,7 +107,20 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       .header("Cache-Control", "no-store")
       .type(type)
       .send(fs.readFileSync(path.join(deps.siteDir, file)));
-  app.get("/admin", page("admin.html", "text/html; charset=utf-8"));
+  // The hub (React, built with the web app); the first admin stays at /admin/classique
+  const hubPage = path.join(deps.webDir, "admin.html");
+  app.get("/admin", async (request, reply) => {
+    if (!fs.existsSync(hubPage)) return page("admin.html", "text/html; charset=utf-8")(request, reply);
+    return reply
+      .header("Cache-Control", "no-store")
+      .header(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      )
+      .type("text/html; charset=utf-8")
+      .send(fs.readFileSync(hubPage));
+  });
+  app.get("/admin/classique", page("admin.html", "text/html; charset=utf-8"));
   app.get("/admin/admin.js", page("admin.js", "text/javascript; charset=utf-8"));
 
   app.post<{ Body: { user?: unknown; password?: unknown } }>(
@@ -129,6 +149,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       sessions.set(digest(token), { expires: now + SESSION_MS, hash: account.hash });
       saveSessions();
       monitor.record({ kind: "admin_login" });
+      deps.hub.audit("login", null, request.ip);
       return reply
         .header(
           "Set-Cookie",
@@ -190,6 +211,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         return reply.status(409).send({ error: "Une demande est déjà en attente." });
       }
       monitor.record({ kind: "release", detail: `${action} ${version}` });
+      deps.hub.audit("release", null, `${action} ${version}`);
       return { ok: true };
     },
   );
@@ -213,6 +235,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       });
       deps.onBlocked(block);
       monitor.record({ kind: "blocked", client, name: player?.name, detail: block.reason });
+      deps.hub.audit("block_device", null, `${player?.name ?? client} · ${block.reason}`);
       return block;
     },
   );
@@ -227,6 +250,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         return reply.status(404).send({ error: "Blocage introuvable." });
       }
       monitor.record({ kind: "unblocked", client: block.client, name: block.name });
+      deps.hub.audit("unblock_device", null, block.name ?? block.client);
       return { ok: true };
     },
   );
@@ -244,17 +268,22 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     const r = deps.titles.grant(who, titleId);
     if (!r.ok) return reply.status(400).send({ error: r.error });
     monitor.record({ kind: "admin_title_granted", detail: `${r.name} : ${titleId}` });
+    deps.hub.audit("title_grant", typeof who === "string" && /^[A-Za-z0-9_-]{8,}$/.test(who) ? who : null, `${r.name} : ${titleId}`);
     return { ok: true };
   });
   app.post<{ Body: { userId?: unknown; titleId?: unknown } }>("/admin/api/titles/revoke", { preHandler: requireAdmin, bodyLimit: 2048 }, async (request) => {
     const { userId, titleId } = request.body ?? {};
-    if (typeof userId === "string" && typeof titleId === "string") deps.titles.revoke(userId, titleId);
+    if (typeof userId === "string" && typeof titleId === "string") {
+      deps.titles.revoke(userId, titleId);
+      deps.hub.audit("title_revoke", userId, titleId);
+    }
     return { ok: true };
   });
   app.post<{ Body: { id?: unknown } }>("/admin/api/photos/remove", { preHandler: requireAdmin, bodyLimit: 2048 }, async (request) => {
     if (typeof request.body?.id === "string") {
       deps.photos.remove(request.body.id);
       monitor.record({ kind: "admin_photo_removed", detail: request.body.id });
+      deps.hub.audit("photo_removed", request.body.id);
     }
     return { ok: true };
   });
@@ -280,4 +309,12 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         limit: 200,
       }),
   );
+  const confirm = (password: unknown) => {
+    const account = readAccount(accountFile);
+    if (!account) return false;
+    const given = derive(typeof password === "string" ? password.slice(0, 200) : "", account.salt);
+    return timingSafeEqual(given, Buffer.from(account.hash, "hex"));
+  };
+  registerHubRoutes(app, { hub: deps.hub, requireAdmin, confirm, accounts: deps.accounts, titles: deps.titles, monitor, blocks: deps.blocks, onBlocked: deps.onBlocked });
+
 }

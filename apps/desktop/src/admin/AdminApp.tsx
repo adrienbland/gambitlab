@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ExternalLink, History, LayoutDashboard, LogOut, Search, Swords, Users } from "lucide-react";
+import { LogoMark } from "../components/ui";
+import { api, onSignedOut } from "./api";
+import { Dashboard, Games, Journal, Players } from "./pages";
+import { PlayerPage } from "./PlayerPage";
+import { FIELD, PlayerChip } from "./parts";
+
+/**
+ * The admin hub: sign-in, then the dashboard, the accounts (with each player's page), every
+ * game and the journal. Pages are addressed by the hash (#/joueurs/<id>) so they can be shared
+ * between tabs and kept on reload. Versions and moderation stay in the first admin for now.
+ */
+
+type Route = { page: "dashboard" | "players" | "player" | "games" | "journal"; id?: string };
+function readRoute(): Route {
+  const [, a, b] = location.hash.split("/");
+  if (a === "joueurs" && b) return { page: "player", id: decodeURIComponent(b) };
+  if (a === "joueurs") return { page: "players" };
+  if (a === "parties") return { page: "games" };
+  if (a === "journal") return { page: "journal" };
+  return { page: "dashboard" };
+}
+
+const NAV = [
+  { page: "dashboard", hash: "#/", label: "Tableau de bord", icon: LayoutDashboard },
+  { page: "players", hash: "#/joueurs", label: "Joueurs", icon: Users },
+  { page: "games", hash: "#/parties", label: "Parties", icon: Swords },
+  { page: "journal", hash: "#/journal", label: "Journal", icon: History },
+] as const;
+const TITLE: Record<Route["page"], string> = { dashboard: "Tableau de bord", players: "Joueurs", player: "Fiche joueur", games: "Parties", journal: "Journal" };
+
+export function AdminApp() {
+  const [state, setState] = useState<"checking" | "in" | "out">("checking");
+  const [route, setRoute] = useState<Route>(readRoute);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    onSignedOut(() => setState("out"));
+    api("hub/search?q=")
+      .then(() => setState("in"))
+      .catch(() => setState((s) => (s === "checking" ? "out" : s)));
+    const onHash = () => {
+      setRoute(readRoute());
+      window.scrollTo(0, 0);
+    };
+    addEventListener("hashchange", onHash);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => {
+      removeEventListener("hashchange", onHash);
+      removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  if (state === "checking") return null;
+  if (state === "out") return <SignIn onIn={() => setState("in")} />;
+
+  const active = route.page === "player" ? "players" : route.page;
+  return (
+    <div className="min-h-screen md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
+      <aside className="md:sticky md:top-0 md:h-screen border-b md:border-b-0 md:border-r border-white/[0.08] bg-zinc-950/80 p-3 flex md:flex-col gap-1 overflow-x-auto">
+        <a href="#/" className="flex items-center gap-2 px-2 py-2 mb-2 shrink-0">
+          <LogoMark className="w-6 h-6" />
+          <span className="font-display font-black tracking-tight">
+            GAMBIT<span className="text-red-500">LAB</span>
+          </span>
+        </a>
+        {NAV.map((n) => (
+          <a
+            key={n.page}
+            href={n.hash}
+            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm shrink-0 ${active === n.page ? "bg-white/[0.08] text-white font-semibold" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"}`}
+          >
+            <n.icon className="w-4 h-4" />
+            {n.label}
+          </a>
+        ))}
+        <button type="button" onClick={() => setSearching(true)} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] shrink-0">
+          <Search className="w-4 h-4" />
+          Chercher <kbd className="ml-auto text-[10px] text-zinc-500 border border-white/10 rounded px-1">Ctrl K</kbd>
+        </button>
+        <div className="md:mt-auto flex md:flex-col gap-1 shrink-0">
+          <a href="/admin/classique" className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]">
+            <ExternalLink className="w-4 h-4" />
+            Versions et modération
+          </a>
+          <button
+            type="button"
+            onClick={() => api("logout", {}).finally(() => setState("out"))}
+            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
+          >
+            <LogOut className="w-4 h-4" />
+            Se déconnecter
+          </button>
+        </div>
+      </aside>
+      <main className="p-4 md:p-6 min-w-0">
+        <h1 className="font-display text-2xl font-black uppercase tracking-tight mb-4">{TITLE[route.page]}</h1>
+        {route.page === "dashboard" && <Dashboard />}
+        {route.page === "players" && <Players />}
+        {route.page === "player" && route.id && <PlayerPage key={route.id} id={route.id} />}
+        {route.page === "games" && <Games />}
+        {route.page === "journal" && <Journal />}
+      </main>
+      {searching && <SearchPalette onClose={() => setSearching(false)} />}
+    </div>
+  );
+}
+
+function SignIn({ onIn }: { onIn: () => void }) {
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <form
+        className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-white/10 p-6 space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            await api("login", { user, password });
+            onIn();
+          } catch (err) {
+            setError((err as Error).message);
+          }
+        }}
+      >
+        <p className="flex items-center gap-2 font-display font-black text-lg">
+          <LogoMark className="w-7 h-7" />
+          GAMBIT<span className="text-red-500 -ml-2">LAB</span>
+          <span className="text-zinc-500 font-sans font-medium text-sm ml-1">admin</span>
+        </p>
+        <input className={FIELD} autoComplete="username" placeholder="Identifiant" value={user} onChange={(e) => (setUser(e.target.value), setError(""))} />
+        <input className={FIELD} type="password" autoComplete="current-password" placeholder="Mot de passe" value={password} onChange={(e) => (setPassword(e.target.value), setError(""))} />
+        {error && <p className="text-sm text-red-400">{error}</p>}
+        <button type="submit" className="w-full rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold py-2">
+          Se connecter
+        </button>
+      </form>
+    </div>
+  );
+}
+
+interface Found {
+  id: string;
+  name: string;
+  tag: string;
+  avatar: string;
+  color: string;
+  photo_v: number;
+}
+
+/** Ctrl K: a player by pseudo, pseudo#number, sign-in name or id; Enter opens the first */
+function SearchPalette({ onClose }: { onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Found[]>([]);
+  const [sel, setSel] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      api<{ users: Found[] }>(`hub/search?q=${encodeURIComponent(q)}`)
+        .then((r) => (setFound(r.users), setSel(0)))
+        .catch(() => {});
+    }, 150);
+    return () => clearTimeout(t);
+  }, [q]);
+  const open = useCallback(
+    (f: Found | undefined) => {
+      if (!f) return;
+      location.hash = `#/joueurs/${f.id}`;
+      onClose();
+    },
+    [onClose],
+  );
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="mt-[12vh] w-full max-w-lg rounded-2xl bg-zinc-900 border border-white/10 shadow-2xl overflow-hidden">
+        <label className="flex items-center gap-2 px-4 border-b border-white/10">
+          <Search className="w-4 h-4 text-zinc-500" />
+          <input
+            ref={input}
+            className="flex-1 bg-transparent py-3 text-sm focus:outline-none"
+            placeholder="Pseudo, pseudo#numéro, identifiant de connexion…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") onClose();
+              if (e.key === "ArrowDown") setSel((s) => Math.min(found.length - 1, s + 1));
+              if (e.key === "ArrowUp") setSel((s) => Math.max(0, s - 1));
+              if (e.key === "Enter") open(found[sel]);
+            }}
+          />
+        </label>
+        <ul className="max-h-80 overflow-y-auto py-1">
+          {found.map((f, i) => (
+            <li key={f.id}>
+              <button type="button" onMouseEnter={() => setSel(i)} onClick={() => open(f)} className={`w-full text-left px-4 py-2 ${i === sel ? "bg-white/[0.07]" : ""}`}>
+                <PlayerChip u={f} size="w-7 h-7" />
+              </button>
+            </li>
+          ))}
+          {q && !found.length && <li className="px-4 py-3 text-sm text-zinc-500">Personne.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}

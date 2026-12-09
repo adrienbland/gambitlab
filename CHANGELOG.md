@@ -2,6 +2,19 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.36] - 2026-12-09
+
+### Changé
+- **Revue pas à pas** : les commentaires expliquent enfin pourquoi un coup est mauvais, à partir de la réponse de l'adversaire (« le cavalier arrive en g5, une case où il se fait prendre : Dxg5 », « ce coup laisse un mat immédiat », « en partant, le fou laisse la tour sans défense ») et de ce que le meilleur coup permettait (mat, fourchette, pièce gratuite, promotion). Les bons coups disent ce qu'ils font (prise, échec, menace, développement, roque), et les formulations changent d'un coup à l'autre. Les parties déjà analysées en profitent aussi.
+
+## [0.7.35] - 2026-12-09
+
+### Corrigé
+- **Pré-coups** : les cases proposées pendant le tour de l'adversaire sont maintenant des anneaux gris, plus des points verts comme les vrais coups. Un pion ne propose plus ses diagonales vides ni la case devant lui quand elle est occupée, et plus aucun cadre n'apparaît sur tes propres pièces.
+
+### Ajouté
+- **Admin, le hub** : tableau de bord avec courbes (actifs, inscriptions, parties, synchros, modes, versions, plateformes, meilleurs classements), liste des comptes triable et filtrable, fiche complète de chaque joueur (parties rejouables, classements, histoire, cours, appareils, titres, amis, activité, historique de la sauvegarde avec restauration, note de l'admin, renommer, numéro, bloquer, exporter, supprimer), toutes les parties du serveur, journal de chaque action de l'admin, recherche Ctrl K. La politique de confidentialité le mentionne.
+
 ## [0.7.34] - 2026-12-09
 
 ### Ajouté

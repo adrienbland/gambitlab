@@ -1,3 +1,4 @@
+import { explainReview } from "./explain.js";
 import type {
   BotConfig,
   BotMoveResponse,
@@ -311,12 +312,13 @@ export async function runFullGameReview(
   whiteSum.accuracy = total.white;
   blackSum.accuracy = total.black;
 
-  return {
+  // The comments say why, from the next position's best move (the opponent's answer)
+  return explainReview({
     headers,
     opening,
     whiteSummary: whiteSum,
     blackSummary: blackSum,
     plies,
-  };
+  });
 }
 

@@ -46,6 +46,7 @@ import {
 import { registerAccountRoutes } from "./accounts.js";
 import { registerSocialRoutes } from "./social.js";
 import { registerAdminRoutes } from "./admin.js";
+import { createHub } from "./admin-hub.js";
 import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
@@ -383,7 +384,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.34";
+const SERVER_VERSION = "0.7.36";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -410,6 +411,11 @@ app.addHook("onResponse", async (request, reply) => {
   monitor.touch(id.client, { ...id, ip });
   // Browsers ask before each cross-site call with a custom header: not an action of the player
   if (request.method === "OPTIONS") return;
+  // Which devices an account uses, and the days it was active (admin hub)
+  if (route?.startsWith("/api/me") && reply.statusCode < 400) {
+    const userId = accounts.signedIn(request);
+    if (userId) hub.linkDevice(userId, id.client, id.version, request);
+  }
   if (route === "/ws" || route?.startsWith("/admin") || route?.startsWith("/site/") || route?.startsWith("/app")) return;
   monitor.record({
     kind: "http",
@@ -439,6 +445,7 @@ const site = registerSiteRoutes(app, { test: SITE_ENV === "test", updatesDir: pa
 registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
 registerChessComAvatars(app, path.join(DATA_DIR, "chesscom-avatars"));
 const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambitlab.db"), page: site.page });
+const hub = createHub(accounts.db);
 registerPuzzleRoutes(app, { accounts, contentFile: path.join(REPO_ROOT, "apps/server/content/puzzles-v1.tsv.gz") });
 registerSocialRoutes(app, {
   accounts,
@@ -559,6 +566,9 @@ registerAdminRoutes(app, {
       if (c.client === block.client || (c.ip && block.ips.includes(c.ip))) c.socket.terminate();
     }
   },
+  accounts,
+  hub,
+  webDir: path.join(REPO_ROOT, "apps/server/webapp"),
 });
 
 app.post(
