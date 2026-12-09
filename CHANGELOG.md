@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.43] - 2026-12-09
+
+### Changé
+- **Site** : nouvel accueil sur gambitlab.fr, avec le fou du logo en 3D, la partie de Morphy commentée, les bots, l'histoire et les téléchargements. Bouton de compte, lien Aide, et tous les liens utiles en bas de page. L'ancien accueil reste quelque temps sur /ancien.
+
 ## [0.7.42] - 2026-12-09
 
 ### Changé

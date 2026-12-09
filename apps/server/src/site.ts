@@ -197,16 +197,18 @@ export function registerSiteRoutes(
       .send(readAsset(name));
   });
 
-  // Prototype of the new home page (redesign in progress): a page apart, not linked, not indexed
-  app.get("/v2", async (_request, reply) =>
+  // The home page (the redesign, 0.7.43); /v2 was its address while it was a prototype
+  app.get("/", async (_request, reply) =>
     reply
       .type("text/html; charset=utf-8")
       .header("Cache-Control", "no-cache")
-      .header("X-Robots-Tag", "noindex")
       .send(versioned(fs.readFileSync(path.join(siteDir, "v2.html"), "utf8"))),
   );
+  app.get("/v2", async (_request, reply) => reply.redirect("/", 301));
 
-  app.get("/", async (_request, reply) => {
+  // The former home page, kept for a while at its own address (not indexed)
+  app.get("/ancien", async (_request, reply) => {
+    reply.header("X-Robots-Tag", "noindex");
     const m = readManifest();
     const card = (platform: string, label: string, hint: string) => {
       const p = m?.platforms[platform];

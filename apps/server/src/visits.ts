@@ -10,7 +10,7 @@ import type Database from "better-sqlite3";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const BOT = /bot|crawl|spider|slurp|preview|monitor|curl|wget|python|httpclient|headless|lighthouse|facebookexternalhit/i;
-const PAGES = new Set(["/", "/v2", "/nouveautes", "/aide", "/mentions-legales", "/confidentialite", "/conditions", "/contact", "/compte", "/signature-du-code", "/licences", "/app/"]);
+const PAGES = new Set(["/", "/v2", "/nouveautes", "/aide", "/mentions-legales", "/confidentialite", "/conditions", "/contact", "/compte", "/signature-du-code", "/licences", "/app/", "/ancien"]);
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 export function createVisits(db: Database.Database) {

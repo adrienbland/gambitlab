@@ -150,7 +150,7 @@ new IntersectionObserver((entries, obs) => {
 // ----------------------------------------------------------------- the bar follows the colour under it
 const bar = $("#bar");
 const darks = [...document.querySelectorAll(".dark, .story, .foot")];
-const links = [...document.querySelectorAll(".links a")];
+const links = [...document.querySelectorAll('.links a[href^="#"]')];
 function onScroll() {
   const y = 32;
   bar.classList.toggle("on-dark", darks.some((d) => {
