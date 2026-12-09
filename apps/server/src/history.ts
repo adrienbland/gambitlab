@@ -13,7 +13,7 @@ interface Save {
   settings?: Record<string, unknown>;
   training?: {
     r?: number;
-    story?: Record<string, Record<string, { stars?: number }>>;
+    story?: Record<string, Record<string, { stars?: unknown }>>;
     lessons?: Record<string, unknown>;
   };
 }
@@ -36,10 +36,13 @@ export interface SyncSummary {
   first: boolean;
 }
 
+/** Stars are saved as three ticks, [true, false, true]; older saves may hold a number */
+export const starCount = (v: unknown): number => (Array.isArray(v) ? v.filter(Boolean).length : Number(v) || 0);
+
 const starsOf = (s: Save) => {
   const out = new Map<string, number>();
   for (const [level, modes] of Object.entries(s.training?.story ?? {}))
-    for (const [mode, v] of Object.entries(modes ?? {})) out.set(`${level} ${mode}`, Number(v?.stars ?? 0));
+    for (const [mode, v] of Object.entries(modes ?? {})) out.set(`${level} ${mode}`, starCount(v?.stars));
   return out;
 };
 

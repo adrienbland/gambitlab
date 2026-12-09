@@ -62,6 +62,10 @@ export interface AdminDeps {
   hub: Hub;
   /** The built web app, which holds the hub's page (admin.html) */
   webDir: string;
+  visits: import("./visits.js").Visits;
+  alerts: import("./alerts.js").Alerts;
+  dataDir: string;
+  changelog: string;
 }
 
 export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void {
@@ -315,6 +319,20 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     const given = derive(typeof password === "string" ? password.slice(0, 200) : "", account.salt);
     return timingSafeEqual(given, Buffer.from(account.hash, "hex"));
   };
-  registerHubRoutes(app, { hub: deps.hub, requireAdmin, confirm, accounts: deps.accounts, titles: deps.titles, monitor, blocks: deps.blocks, onBlocked: deps.onBlocked });
+  registerHubRoutes(app, {
+    hub: deps.hub,
+    requireAdmin,
+    confirm,
+    accounts: deps.accounts,
+    titles: deps.titles,
+    monitor,
+    blocks: deps.blocks,
+    onBlocked: deps.onBlocked,
+    visits: deps.visits,
+    alerts: deps.alerts,
+    contact: deps.messages,
+    dataDir: deps.dataDir,
+    changelog: deps.changelog,
+  });
 
 }

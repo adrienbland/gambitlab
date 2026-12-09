@@ -110,12 +110,15 @@ export function ConfirmDialog({ title, text, action, onDone, onClose }: { title:
 
 const photoUrl = (id: string, v: number) => (v > 0 ? `/api/photos/${id}?v=${v}` : null);
 
-export function PlayerChip({ u, size = "w-8 h-8", sub }: { u: { id: string; name: string; tag: string; avatar: string; color: string; photo_v: number; title?: string | null }; size?: string; sub?: ReactNode }) {
+/**
+ * A player's avatar and pseudo#number. The title's aura only where nothing clips it (the
+ * player's page): in tables and lists, which scroll, its glow would be cut off.
+ */
+export function PlayerChip({ u, size = "w-8 h-8", sub, aura = false }: { u: { id: string; name: string; tag: string; avatar: string; color: string; photo_v: number; title?: string | null }; size?: string; sub?: ReactNode; aura?: boolean }) {
+  const avatar = <Avatar avatar={u.avatar} color={u.color} size={size} photo={photoUrl(u.id, u.photo_v)} />;
   return (
-    <span className="flex items-center gap-2.5 min-w-0">
-      <TitleAura id={u.title} small>
-        <Avatar avatar={u.avatar} color={u.color} size={size} photo={photoUrl(u.id, u.photo_v)} />
-      </TitleAura>
+    <span className={`flex items-center min-w-0 ${aura ? "gap-5 p-3 -m-3" : "gap-2.5"}`}>
+      {aura ? <TitleAura id={u.title}>{avatar}</TitleAura> : avatar}
       <span className="min-w-0">
         <span className="block truncate font-medium">
           {u.name}

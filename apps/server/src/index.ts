@@ -47,6 +47,8 @@ import { registerAccountRoutes } from "./accounts.js";
 import { registerSocialRoutes } from "./social.js";
 import { registerAdminRoutes } from "./admin.js";
 import { createHub } from "./admin-hub.js";
+import { createVisits } from "./visits.js";
+import { createAlerts } from "./alerts.js";
 import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
@@ -384,7 +386,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.36";
+const SERVER_VERSION = "0.7.39";
 /** An app older than the server would speak an older protocol: it must update first. */
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
 app.addHook("onRequest", async (request, reply) => {
@@ -409,6 +411,8 @@ app.addHook("onResponse", async (request, reply) => {
   const ip = publicIp(request.ip);
   if (route === "/api/health") return void monitor.touch(id.client, { ...id, ip });
   monitor.touch(id.client, { ...id, ip });
+  // Site visitors and downloads, counted without any tracker (visits.ts)
+  visits.record(request, reply, ip);
   // Browsers ask before each cross-site call with a custom header: not an action of the player
   if (request.method === "OPTIONS") return;
   // Which devices an account uses, and the days it was active (admin hub)
@@ -446,6 +450,7 @@ registerSyncRoutes(app, path.join(DATA_DIR, "sync"));
 registerChessComAvatars(app, path.join(DATA_DIR, "chesscom-avatars"));
 const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambitlab.db"), page: site.page });
 const hub = createHub(accounts.db);
+const visits = createVisits(accounts.db);
 registerPuzzleRoutes(app, { accounts, contentFile: path.join(REPO_ROOT, "apps/server/content/puzzles-v1.tsv.gz") });
 registerSocialRoutes(app, {
   accounts,
@@ -569,6 +574,10 @@ registerAdminRoutes(app, {
   accounts,
   hub,
   webDir: path.join(REPO_ROOT, "apps/server/webapp"),
+  visits,
+  alerts: createAlerts(path.join(DATA_DIR, "alerts.json"), { db: accounts.db, monitor, messages, test: SITE_ENV === "test" }),
+  dataDir: DATA_DIR,
+  changelog: path.join(REPO_ROOT, "CHANGELOG.md"),
 });
 
 app.post(

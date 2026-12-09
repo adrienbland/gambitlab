@@ -49,7 +49,7 @@ export function PlayerPage({ id }: { id: string }) {
       {/* ------------------------------------------------------------ who */}
       <Panel>
         <div className="flex flex-wrap items-center gap-4">
-          <PlayerChip u={u} size="w-14 h-14" sub={<>Inscrit le {date(u.created_at)} · vu {ago(u.last_seen)}</>} />
+          <PlayerChip u={u} size="w-14 h-14" aura sub={<>Inscrit le {date(u.created_at)} · vu {ago(u.last_seen)}</>} />
           <div className="flex flex-wrap gap-1.5">
             {u.title && <TitleTag id={u.title} />}
             {!!u.must_rename && <span className="text-[11px] uppercase font-bold text-amber-300 bg-amber-500/10 rounded px-2 py-0.5">doit changer de pseudo</span>}
@@ -240,7 +240,7 @@ export function PlayerPage({ id }: { id: string }) {
             {d.devices.length ? (
               <ul className="space-y-2 text-sm">
                 {d.devices.map((x) => (
-                  <li key={x.client} className="rounded-lg bg-white/[0.03] px-3 py-2">
+                  <li key={x.client} className="rounded-lg bg-white/[0.03] hover:bg-white/[0.06] px-3 py-2 cursor-pointer" onClick={() => (location.hash = `#/appareils/${x.client}`)}>
                     <p className="flex gap-2">
                       <span className="font-medium">{x.platform ?? "Appareil"}</span>
                       <span className="text-zinc-400">{x.version ? `v${x.version}` : ""}</span>

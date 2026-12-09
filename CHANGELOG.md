@@ -2,6 +2,27 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.39] - 2026-12-09
+
+### Ajouté
+- **Admin, Versions** : production, test, construction en cours avec son journal en direct, boutons construire / mettre en production / revenir en arrière / arrêter, notes de version, et les sauvegardes de la base, faites automatiquement avant chaque mise en production et chaque retour en arrière (plus un bouton « Sauvegarder maintenant »).
+- **Admin, Modération** : messages signalés (classer, supprimer, voir l'auteur), messages de contact, blocages, photos, et un compteur « à traiter » dans le menu.
+- **Admin, Erreurs** : regroupées par type, avec le nombre, les appareils, les versions concernées et la courbe par jour.
+- **Admin, Visiteurs du site**, sans cookie ni traqueur : pages vues, visiteurs par jour, sites d'origine, téléchargements par système.
+- **Admin, Alertes** sur téléphone avec ntfy (inscription, signalement, message de contact, vague d'erreurs, moteur en panne, connexions admin ratées), coupées tant qu'un sujet n'est pas choisi.
+- **Admin, Contenu** : la base des 70 000 problèmes (recherche, aperçu de la solution, retirer un problème de partout), les problèmes du jour des semaines passées et à venir (en choisir un à la main), et la progression des joueurs dans les cours et l'histoire.
+
+### Corrigé
+- **Admin** : les étoiles de l'histoire étaient comptées à zéro sur la fiche des joueurs et dans l'historique.
+
+## [0.7.37] - 2026-12-09
+
+### Ajouté
+- **Admin** : bouton Retour en haut de chaque page ; page **Appareils** avec toutes les installations vues depuis 30 jours, avec ou sans compte (nom choisi dans l'app, version, activité, parties en ligne, erreurs, adresses, blocage), et le détail de chacune ; Ctrl K cherche aussi les appareils (nom, identifiant, adresse).
+
+### Corrigé
+- **Admin** : l'effet des titres autour des avatars n'est plus coupé (affiché en grand sur la fiche, retiré des listes qui défilent).
+
 ## [0.7.36] - 2026-12-09
 
 ### Changé

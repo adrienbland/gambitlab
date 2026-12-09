@@ -143,6 +143,13 @@ export const ACTION_LABEL: Record<string, string> = {
   title_revoke: "Titre retiré",
   photo_removed: "Photo supprimée",
   login: "Connexion admin",
+  report_dismissed: "Signalement classé",
+  report_deleted: "Message supprimé",
+  alerts: "Alertes réglées",
+  backup: "Sauvegarde de la base",
+  puzzle_disabled: "Problème retiré",
+  puzzle_enabled: "Problème remis",
+  daily: "Problème du jour choisi",
 };
 export const PROVIDER_LABEL: Record<string, string> = { google: "Google", discord: "Discord", github: "GitHub", lichess: "Lichess", microsoft: "Microsoft", apple: "Apple" };
 
@@ -173,3 +180,39 @@ export function syncText(s: SyncSummary): string {
   if (s.settings.length) parts.push(`réglages : ${s.settings.slice(0, 4).join(", ")}${s.settings.length > 4 ? "…" : ""}`);
   return parts.join(" · ") || "rien de visible (fusion)";
 }
+
+export interface DeviceRow {
+  client: string;
+  name?: string;
+  version?: string;
+  firstSeen: number;
+  lastSeen: number;
+  requests: number;
+  errors: number;
+  games: number;
+  ips?: string[];
+  account: { id: string; name: string; tag: string } | null;
+  blocked: string | null;
+}
+
+export interface DeviceDetail {
+  stat: Omit<DeviceRow, "account" | "blocked"> | null;
+  account: { id: string; name: string; tag: string } | null;
+  blocked: { id: string; reason: string; at?: number } | null;
+  days: Record<string, { requests: number; errors: number; games: number }>;
+  events: { t: number; kind: string; route?: string; status?: number; detail?: string; version?: string; name?: string }[];
+}
+
+export const EVENT_LABEL: Record<string, string> = {
+  http: "Requête",
+  room_create: "Salle créée",
+  room_join: "Salle rejointe",
+  game_start: "Début de partie en ligne",
+  game_end: "Fin de partie en ligne",
+  rejected: "Refusé",
+  disconnect: "Déconnexion",
+  blocked: "Bloqué",
+  unblocked: "Débloqué",
+  engine_failure: "Moteur bloqué",
+  message_report: "Message signalé",
+};

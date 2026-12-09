@@ -166,6 +166,83 @@ export class Monitor {
     return out;
   }
 
+  /**
+   * Everything kept about one installation over the retention period (newest first): its
+   * activity per day and its last events, read from the daily files (admin hub).
+   */
+  clientHistory(client: string, limit = 300): { days: Record<string, { requests: number; errors: number; games: number }>; events: MonitorEvent[] } {
+    this.flush();
+    const days: Record<string, { requests: number; errors: number; games: number }> = {};
+    const events: MonitorEvent[] = [];
+    const files = fs.readdirSync(this.dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort().reverse();
+    const needle = `"client":"${client}"`;
+    for (const f of files) {
+      const day = f.slice(0, 10);
+      const lines = fs.readFileSync(path.join(this.dir, f), "utf8").split("\n");
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i]!;
+        if (!line.includes(needle)) continue;
+        try {
+          const e = JSON.parse(line) as MonitorEvent;
+          const d = (days[day] ??= { requests: 0, errors: 0, games: 0 });
+          if (e.kind === "http") d.requests++;
+          if (isProblem(e)) d.errors++;
+          if (e.kind === "game_start") d.games++;
+          // Plain requests are counted, not listed: only what the player did
+          if (events.length < limit && (e.kind !== "http" || (e.status ?? 0) >= 400)) events.push(e);
+        } catch {
+          // half-written line
+        }
+      }
+    }
+    return { days, events };
+  }
+
+  /**
+   * The problems of the last `days` days grouped by kind (same event, same route, same status):
+   * how often, since and until when, on which versions and how many installations (admin hub).
+   */
+  problems(days: number): {
+    groups: Array<{ key: string; kind: string; route: string | null; status: number | null; count: number; first: number; last: number; versions: Record<string, number>; clients: number; sample: string | null }>;
+    perDay: Record<string, number>;
+  } {
+    this.flush();
+    const since = dayOf(Date.now() - (days - 1) * 86_400_000);
+    const groups = new Map<string, { key: string; kind: string; route: string | null; status: number | null; count: number; first: number; last: number; versions: Record<string, number>; clients: Set<string>; sample: string | null }>();
+    const perDay: Record<string, number> = {};
+    const files = fs.readdirSync(this.dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f) && f.slice(0, 10) >= since);
+    for (const f of files) {
+      const day = f.slice(0, 10);
+      for (const line of fs.readFileSync(path.join(this.dir, f), "utf8").split("\n")) {
+        if (!line) continue;
+        let e: MonitorEvent;
+        try {
+          e = JSON.parse(line) as MonitorEvent;
+        } catch {
+          continue;
+        }
+        if (!isProblem(e)) continue;
+        perDay[day] = (perDay[day] ?? 0) + 1;
+        const key = `${e.kind}|${e.route ?? ""}|${e.status ?? ""}`;
+        let g = groups.get(key);
+        if (!g) {
+          g = { key, kind: e.kind, route: e.route ?? null, status: e.status ?? null, count: 0, first: e.t, last: e.t, versions: {}, clients: new Set(), sample: e.detail ?? null };
+          groups.set(key, g);
+        }
+        g.count++;
+        g.first = Math.min(g.first, e.t);
+        g.last = Math.max(g.last, e.t);
+        if (e.version) g.versions[e.version] = (g.versions[e.version] ?? 0) + 1;
+        if (e.client) g.clients.add(e.client);
+        if (e.detail) g.sample = e.detail;
+      }
+    }
+    return {
+      groups: [...groups.values()].map((g) => ({ ...g, clients: g.clients.size })).sort((a, b) => b.count - a.count),
+      perDay,
+    };
+  }
+
   player(client: string): PlayerStat | undefined {
     return this.players.get(client);
   }
@@ -230,7 +307,7 @@ export class Monitor {
 }
 
 export function isProblem(e: MonitorEvent): boolean {
-  return e.kind === "rejected" || e.kind === "admin_login_failed" || (e.status ?? 0) >= 400;
+  return e.kind === "rejected" || e.kind === "admin_login_failed" || e.kind === "engine_failure" || (e.status ?? 0) >= 400;
 }
 
 /** Headers are user-controlled: accept only the exact shapes the app sends. */

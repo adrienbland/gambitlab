@@ -58,10 +58,10 @@ export function renderChangelog(md: string): string {
     if (h) {
       close();
       out.push(h[1] === "##" ? `<h2>${esc(h[2]!.replace(/[[\]]/g, ""))}</h2>` : `<h3>${esc(h[2]!)}</h3>`);
-    } else if (line.startsWith("- ")) {
+    } else if (line.trimStart().startsWith("- ")) {
       if (!list) out.push("<ul>");
       list = true;
-      out.push(`<li>${esc(line.slice(2))}</li>`);
+      out.push(`<li>${esc(line.trimStart().slice(2))}</li>`);
     } else if (line.trim()) {
       close();
       out.push(`<p>${esc(line)}</p>`);
@@ -312,6 +312,7 @@ Linux : sha256sum GambitLab_amd64.AppImage</pre>
 <div class="table"><table><thead><tr><th>Donnée</th><th>Pourquoi</th><th>Durée</th></tr></thead><tbody>
 <tr><td>Identifiant aléatoire d'installation, version de l'app, pseudo utilisé en multijoueur</td><td>Sécurité et détection des abus</td><td>${RETENTION_DAYS} jours</td></tr>
 <tr><td>Journal technique : date, page ou fonction appelée, résultat, durée, salles créées et rejointes, fin de partie</td><td>Sécurité et bon fonctionnement</td><td>${RETENTION_DAYS} jours</td></tr>
+<tr><td>Visites du site, sans cookie ni traqueur : un compteur par jour et par page, le nom du site d'où tu viens (pas l'adresse complète) et le nombre de téléchargements par système. Pour compter un visiteur une seule fois par jour, une empreinte brouillée de ton adresse et de ton navigateur est gardée en mémoire le temps de la journée, avec un sel aléatoire jamais enregistré : elle ne peut pas être retrouvée ni suivie d'un jour à l'autre</td><td>Savoir si le site est utile, sans suivre personne</td><td>Compteurs : sans limite (ils ne disent rien de personne). Empreinte : la journée</td></tr>
 <tr><td>Pseudo, avatar, présentation, statistiques, et compte Chess.com si tu l'autorises</td><td>Montrer ton profil à ton adversaire</td><td>Durée de la salle, 30 minutes au plus après le départ des joueurs</td></tr>
 <tr><td>Coups joués en multijoueur</td><td>Faire fonctionner la partie</td><td>Durée de la salle</td></tr>
 <tr><td>Questions au coach</td><td>Répondre, avec une IA installée sur le serveur</td><td>Non enregistrées</td></tr>

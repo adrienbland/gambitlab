@@ -7,6 +7,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -250,10 +251,33 @@ async function serve(version) {
   return healthy(PORTS.prod, version);
 }
 
+/**
+ * A copy of the live database before production changes (SQLite's online backup: safe while the
+ * server writes). In data/backups, the 15 most recent kept; the admin hub lists them.
+ */
+async function backupDatabase(label) {
+  const file = path.join(DATA, "gambitlab.db");
+  if (!fs.existsSync(file)) return;
+  const dir = path.join(DATA, "backups");
+  fs.mkdirSync(dir, { recursive: true });
+  const Database = createRequire(path.join(ROOT, "apps/server/package.json"))("better-sqlite3");
+  const db = new Database(file, { readonly: true, fileMustExist: true });
+  const name = `gambitlab-${label}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.db`;
+  try {
+    await db.backup(path.join(dir, name));
+  } finally {
+    db.close();
+  }
+  const all = fs.readdirSync(dir).filter((f) => f.endsWith(".db")).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+  for (const old of all.slice(15)) fs.rmSync(path.join(dir, old.f), { force: true });
+  log(`Base sauvegardée : backups/${name}`);
+}
+
 async function toProd(version) {
   if (!state.releases[version]) throw new Error("Version jamais construite.");
   if (state.test !== version) throw new Error("Seule la version actuellement en test peut passer en production.");
   const current = state.prod;
+  await backupDatabase(`avant-${version}`);
   log(`Passage de ${version} en production`);
   if (!(await serve(version))) {
     if (current) await serve(current);
@@ -288,6 +312,7 @@ function showOnGitHub(version) {
 async function rollback(version) {
   if (!state.previous || version !== state.previous) throw new Error("Pas de version précédente connue.");
   if (!imageExists(version)) throw new Error(`L'image ${version} n'existe plus.`);
+  await backupDatabase(`avant-retour-${version}`);
   log(`Retour à ${version}`);
   const current = state.prod;
   if (!(await serve(version))) {
