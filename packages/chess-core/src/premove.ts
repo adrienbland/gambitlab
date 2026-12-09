@@ -7,7 +7,7 @@ import { makeSquare, squareFile, squareRank } from "chessops/util";
  * Squares a piece may be premoved to, while it is the other side's turn. Sliders stop at the
  * first piece in their way (an enemy there may be taken), instead of the whole line drawn
  * through every piece. Squares held by our own pieces are never offered (Adrien found the ring
- * on them confusing). Pawns: one step, two from their first rank if the way is clear, and a
+ * on them confusing). Pawns: one step onto an empty square, two from their first rank if both are, and a
  * diagonal only where an enemy piece stands: an empty one would almost never be possible. The king: around it and castling while it still has the right.
  */
 export function premoveDests(fen: string, color: Color): Map<string, string[]> {
@@ -22,10 +22,11 @@ export function premoveDests(fen: string, color: Color): Map<string, string[]> {
     if (piece.role === "pawn") {
       const dir = color === "white" ? 8 : -8;
       const one = sq + dir;
-      if (one >= 0 && one < 64) {
+      // Straight ahead only onto empty squares (a pawn never takes forward)
+      if (one >= 0 && one < 64 && !occupied.has(one)) {
         to.push(one);
         const start = color === "white" ? 1 : 6;
-        if (squareRank(sq) === start && !occupied.has(one)) to.push(one + dir);
+        if (squareRank(sq) === start && !occupied.has(one + dir)) to.push(one + dir);
       }
       for (const t of pawnAttacks(color, sq)) if (board[color === "white" ? "black" : "white"].has(t)) to.push(t);
     } else {

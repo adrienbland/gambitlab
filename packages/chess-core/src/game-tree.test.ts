@@ -230,4 +230,8 @@ describe("premoveDests", () => {
     expect(d.get("c1")?.includes("b2")).toBe(false);
     expect(d.get("e4")).toEqual(["e5"]);
   });
+  it("n'offre pas la case devant un pion quand elle est occupée", () => {
+    const d = premoveDests("4k3/8/8/4p3/4P3/8/8/4K3 w - - 0 1", "white");
+    expect(d.has("e4")).toBe(false);
+  });
 });
