@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import zlib from "node:zlib";
+import type Database from "better-sqlite3";
 import type { FastifyInstance } from "fastify";
 import type {
   DailyBoardEntry,
@@ -82,6 +83,25 @@ function seeded(text: string): number {
   return createHash("sha256").update(text).digest().readUInt32BE(0) / 2 ** 32;
 }
 
+/**
+ * The 5 daily puzzles of a date: one per difficulty band, drawn from the date so everyone gets
+ * the same; a puzzle chosen in the admin for that date and slot wins, a disabled one is skipped.
+ */
+export function dailyPick(db: Database.Database, date: string): PuzzleData[] {
+  const band = db.prepare("SELECT id FROM puzzles WHERE rating BETWEEN ? AND ? AND id NOT IN (SELECT id FROM puzzle_disabled) ORDER BY id");
+  const byId = db.prepare("SELECT id, fen, moves, rating, themes, opening FROM puzzles WHERE id = ?");
+  const chosen = db.prepare("SELECT puzzle_id FROM puzzle_daily_override WHERE date = ? AND idx = ?");
+  return DAILY_BANDS.map((target, i) => {
+    const own = chosen.get(date, i) as { puzzle_id: string } | undefined;
+    const row = own ? (byId.get(own.puzzle_id) as Row | undefined) : undefined;
+    if (row) return toData(row);
+    const ids = band.all(target - 50, target + 49) as { id: string }[];
+    const pick = ids[Math.floor(seeded(`${date}:${i}`) * ids.length)]!;
+    return toData(byId.get(pick.id) as Row);
+  });
+}
+export { DAILY_BANDS };
+
 interface Row {
   id: string;
   fen: string;
@@ -108,6 +128,9 @@ export function registerPuzzleRoutes(app: FastifyInstance, { accounts, contentFi
     );
     CREATE INDEX IF NOT EXISTS puzzles_rating ON puzzles (rating);
     CREATE TABLE IF NOT EXISTS puzzle_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    -- Admin hub: puzzles taken out (wrong or ugly), and daily puzzles chosen by hand
+    CREATE TABLE IF NOT EXISTS puzzle_disabled (id TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '');
+    CREATE TABLE IF NOT EXISTS puzzle_daily_override (date TEXT NOT NULL, idx INTEGER NOT NULL, puzzle_id TEXT NOT NULL, PRIMARY KEY (date, idx));
     CREATE TABLE IF NOT EXISTS user_puzzle_stats (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       rating REAL NOT NULL, games INTEGER NOT NULL DEFAULT 0, solved INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
@@ -150,6 +173,7 @@ export function registerPuzzleRoutes(app: FastifyInstance, { accounts, contentFi
       `SELECT id, fen, moves, rating, themes, opening FROM puzzles
        WHERE rating BETWEEN ? AND ? AND (? = '' OR (' ' || themes || ' ') LIKE ('% ' || ? || ' %'))
        AND id NOT IN (SELECT puzzle_id FROM user_puzzle_attempts WHERE user_id = ? AND at > ?)
+       AND id NOT IN (SELECT id FROM puzzle_disabled)
        ORDER BY random() LIMIT ?`,
     ),
     band: db.prepare("SELECT id FROM puzzles WHERE rating BETWEEN ? AND ? ORDER BY id"),
@@ -184,18 +208,15 @@ export function registerPuzzleRoutes(app: FastifyInstance, { accounts, contentFi
     };
   };
 
-  /** Today's 5 puzzles: the same for everyone, picked from the date */
-  const dailyCache = new Map<string, PuzzleData[]>();
+  /** Today's 5 puzzles: the same for everyone, picked from the date (or chosen in the admin) */
+  const dailyCache = new Map<string, { at: number; list: PuzzleData[] }>();
   const dailyOf = (date: string): PuzzleData[] => {
     const hit = dailyCache.get(date);
-    if (hit) return hit;
-    const list = DAILY_BANDS.map((target, i) => {
-      const ids = q.band.all(target - 50, target + 49) as { id: string }[];
-      const pick = ids[Math.floor(seeded(`${date}:${i}`) * ids.length)]!;
-      return toData(q.byId.get(pick.id) as Row);
-    });
+    // Short cache: a puzzle chosen or taken out in the admin shows within a minute
+    if (hit && Date.now() - hit.at < 60_000) return hit.list;
+    const list = dailyPick(db, date);
     dailyCache.clear();
-    dailyCache.set(date, list);
+    dailyCache.set(date, { at: Date.now(), list });
     return list;
   };
 

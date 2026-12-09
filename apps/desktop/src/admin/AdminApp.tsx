@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ExternalLink, History, LayoutDashboard, LogOut, MonitorSmartphone, Search, Swords, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Bell, BookOpen, History, LayoutDashboard, LogOut, MonitorSmartphone, Rocket, Search, ShieldAlert, Swords, Users } from "lucide-react";
 import { LogoMark } from "../components/ui";
 import { api, onSignedOut } from "./api";
 import { Dashboard, Games, Journal, Players } from "./pages";
 import { PlayerPage } from "./PlayerPage";
 import { DevicePage, Devices } from "./Devices";
+import { Alerts, Errors, Moderation, Visitors } from "./Ops";
+import { Versions } from "./Versions";
+import { Content } from "./Content";
 import { FIELD, PlayerChip } from "./parts";
 
 /**
@@ -13,7 +16,8 @@ import { FIELD, PlayerChip } from "./parts";
  * between tabs and kept on reload. Versions and moderation stay in the first admin for now.
  */
 
-type Route = { page: "dashboard" | "players" | "player" | "devices" | "device" | "games" | "journal"; id?: string };
+type Page = "dashboard" | "players" | "player" | "devices" | "device" | "games" | "journal" | "moderation" | "errors" | "visitors" | "alerts" | "versions" | "content";
+type Route = { page: Page; id?: string };
 function readRoute(): Route {
   const [, a, b] = location.hash.split("/");
   if (a === "joueurs" && b) return { page: "player", id: decodeURIComponent(b) };
@@ -22,24 +26,61 @@ function readRoute(): Route {
   if (a === "appareils") return { page: "devices" };
   if (a === "parties") return { page: "games" };
   if (a === "journal") return { page: "journal" };
+  const simple: Record<string, Page> = { moderation: "moderation", erreurs: "errors", visiteurs: "visitors", alertes: "alerts", versions: "versions", contenu: "content" };
+  if (a && simple[a]) return { page: simple[a]! };
   return { page: "dashboard" };
 }
 
 const NAV = [
+  { group: "Suivi" },
   { page: "dashboard", hash: "#/", label: "Tableau de bord", icon: LayoutDashboard },
   { page: "players", hash: "#/joueurs", label: "Joueurs", icon: Users },
   { page: "devices", hash: "#/appareils", label: "Appareils", icon: MonitorSmartphone },
   { page: "games", hash: "#/parties", label: "Parties", icon: Swords },
+  { page: "visitors", hash: "#/visiteurs", label: "Visiteurs du site", icon: BarChart3 },
+  { page: "errors", hash: "#/erreurs", label: "Erreurs", icon: AlertTriangle },
+  { group: "Gestion" },
+  { page: "moderation", hash: "#/moderation", label: "Modération", icon: ShieldAlert },
+  { page: "content", hash: "#/contenu", label: "Contenu", icon: BookOpen },
+  { page: "versions", hash: "#/versions", label: "Versions", icon: Rocket },
+  { page: "alerts", hash: "#/alertes", label: "Alertes", icon: Bell },
   { page: "journal", hash: "#/journal", label: "Journal", icon: History },
 ] as const;
-const TITLE: Record<Route["page"], string> = { dashboard: "Tableau de bord", players: "Joueurs", player: "Fiche joueur", devices: "Appareils", device: "Appareil", games: "Parties", journal: "Journal" };
+const TITLE: Record<Page, string> = {
+  dashboard: "Tableau de bord",
+  players: "Joueurs",
+  player: "Fiche joueur",
+  devices: "Appareils",
+  device: "Appareil",
+  games: "Parties",
+  journal: "Journal",
+  moderation: "Modération",
+  errors: "Erreurs",
+  visitors: "Visiteurs du site",
+  alerts: "Alertes",
+  versions: "Versions",
+  content: "Contenu",
+};
 /** Where "Retour" goes when there is no earlier page in this tab */
-const PARENT: Partial<Record<Route["page"], string>> = { player: "#/joueurs", device: "#/appareils", players: "#/", devices: "#/", games: "#/", journal: "#/" };
+const PARENT: Partial<Record<Page, string>> = { player: "#/joueurs", device: "#/appareils" };
+for (const p of ["players", "devices", "games", "journal", "moderation", "errors", "visitors", "alerts", "versions", "content"] as Page[]) PARENT[p] = "#/";
 
 export function AdminApp() {
   const [state, setState] = useState<"checking" | "in" | "out">("checking");
   const [route, setRoute] = useState<Route>(readRoute);
   const [searching, setSearching] = useState(false);
+  const [counts, setCounts] = useState({ todo: 0, errors: 0 });
+  const refreshCounts = useCallback(() => {
+    api<{ reports: number; contact: number; errors24: number }>("hub/counts")
+      .then((c) => setCounts({ todo: c.reports + c.contact, errors: c.errors24 }))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (state !== "in") return;
+    refreshCounts();
+    const t = setInterval(refreshCounts, 60_000);
+    return () => clearInterval(t);
+  }, [state, refreshCounts]);
   // Pages visited in this tab: "Retour" goes back through them, else up a level
   const trail = useRef<string[]>([location.hash || "#/"]);
   const goingBack = useRef(false);
@@ -83,24 +124,31 @@ export function AdminApp() {
             GAMBIT<span className="text-red-500">LAB</span>
           </span>
         </a>
-        {NAV.map((n) => (
-          <a
-            key={n.page}
-            href={n.hash}
-            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm shrink-0 ${active === n.page ? "bg-white/[0.08] text-white font-semibold" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"}`}
-          >
-            <n.icon className="w-4 h-4" />
-            {n.label}
-          </a>
-        ))}
+        {NAV.map((n) =>
+          "group" in n ? (
+            <p key={n.group} className="hidden md:block px-3 pt-3 pb-1 text-[10px] uppercase tracking-widest text-zinc-600">
+              {n.group}
+            </p>
+          ) : (
+            <a
+              key={n.page}
+              href={n.hash}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm shrink-0 ${active === n.page ? "bg-white/[0.08] text-white font-semibold" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"}`}
+            >
+              <n.icon className="w-4 h-4" />
+              {n.label}
+              {n.page === "moderation" && counts.todo > 0 && <span className="ml-auto text-[10px] font-bold bg-red-600 text-white rounded-full px-1.5 py-0.5">{counts.todo}</span>}
+              {n.page === "errors" && counts.errors > 0 && <span className="ml-auto text-[10px] text-amber-300 tabular-nums">{counts.errors}</span>}
+            </a>
+          ),
+        )}
         <button type="button" onClick={() => setSearching(true)} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] shrink-0">
           <Search className="w-4 h-4" />
           Chercher <kbd className="ml-auto text-[10px] text-zinc-500 border border-white/10 rounded px-1">Ctrl K</kbd>
         </button>
         <div className="md:mt-auto flex md:flex-col gap-1 shrink-0">
-          <a href="/admin/classique" className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]">
-            <ExternalLink className="w-4 h-4" />
-            Versions et modération
+          <a href="/admin/classique" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs text-zinc-500 hover:text-zinc-300">
+            Ancien admin
           </a>
           <button
             type="button"
@@ -135,6 +183,12 @@ export function AdminApp() {
         {route.page === "players" && <Players />}
         {route.page === "player" && route.id && <PlayerPage key={route.id} id={route.id} />}
         {route.page === "devices" && <Devices />}
+        {route.page === "moderation" && <Moderation onChanged={refreshCounts} />}
+        {route.page === "errors" && <Errors />}
+        {route.page === "visitors" && <Visitors />}
+        {route.page === "alerts" && <Alerts />}
+        {route.page === "versions" && <Versions />}
+        {route.page === "content" && <Content />}
         {route.page === "device" && route.id && <DevicePage key={route.id} client={route.id} />}
         {route.page === "games" && <Games />}
         {route.page === "journal" && <Journal />}

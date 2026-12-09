@@ -1,6 +1,6 @@
 {
   "name": "@gambitlab/protocol",
-  "version": "0.7.37",
+  "version": "0.7.38",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "./dist/index.js",

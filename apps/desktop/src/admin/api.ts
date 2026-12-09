@@ -143,6 +143,13 @@ export const ACTION_LABEL: Record<string, string> = {
   title_revoke: "Titre retiré",
   photo_removed: "Photo supprimée",
   login: "Connexion admin",
+  report_dismissed: "Signalement classé",
+  report_deleted: "Message supprimé",
+  alerts: "Alertes réglées",
+  backup: "Sauvegarde de la base",
+  puzzle_disabled: "Problème retiré",
+  puzzle_enabled: "Problème remis",
+  daily: "Problème du jour choisi",
 };
 export const PROVIDER_LABEL: Record<string, string> = { google: "Google", discord: "Discord", github: "GitHub", lichess: "Lichess", microsoft: "Microsoft", apple: "Apple" };
 

@@ -9,6 +9,14 @@ import type { AccountsApi } from "./accounts.js";
 import type { Block, BlockList } from "./blocks.js";
 import type { Monitor } from "./monitor.js";
 import type { TitlesApi } from "./titles.js";
+import fs from "node:fs";
+import path from "node:path";
+import type { Alerts } from "./alerts.js";
+import { ALERT_KINDS } from "./alerts.js";
+import type { Messages } from "./messages.js";
+import type { Visits } from "./visits.js";
+import { DAILY_BANDS, dailyPick, THEME_FR } from "./puzzles.js";
+import { starCount } from "./history.js";
 
 const DAY = 86_400_000;
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -86,6 +94,13 @@ export interface HubDeps {
   monitor: Monitor;
   blocks: BlockList;
   onBlocked: (block: Block) => void;
+  visits: Visits;
+  alerts: Alerts;
+  /** Contact form messages */
+  contact: Messages;
+  /** Where the database lives (its backups go in backups/ next to it) */
+  dataDir: string;
+  changelog: string;
 }
 
 interface Game {
@@ -106,7 +121,7 @@ interface Game {
 interface Save {
   games?: Game[];
   settings?: Record<string, unknown>;
-  training?: { r?: number; games?: number; story?: Record<string, Record<string, { stars?: number; bestE?: number }>>; lessons?: Record<string, { at?: number; perfect?: boolean }> };
+  training?: { r?: number; games?: number; story?: Record<string, Record<string, { stars?: unknown; bestE?: number }>>; lessons?: Record<string, { at?: number; perfect?: boolean }> };
 }
 
 const gameRow = (g: Game) => ({
@@ -133,7 +148,7 @@ function storyOf(s: Save) {
     const row = (worlds[w] ??= { normal: 0, difficile: 0, maitre: 0, levels: 0 });
     row.levels++;
     for (const [mode, v] of Object.entries(modes ?? {})) {
-      const n = Number(v?.stars ?? 0);
+      const n = starCount(v?.stars);
       stars += n;
       if (mode in row) row[mode as "normal"] += n;
     }
@@ -356,6 +371,171 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
     const history = monitor.clientHistory(client);
     if (!stat && !history.events.length) return reply.status(404).send({ error: "Appareil inconnu (ou plus vu depuis 30 jours)." });
     return { stat: stat ?? null, account: accountOf(client) ?? null, blocked: blocks.find(client, undefined) ?? null, ...history };
+  });
+
+
+  // ------------------------------------------------------------------ counts for the menu
+  app.get("/admin/api/hub/counts", pre, async () => ({
+    reports: (db.prepare("SELECT count(*) AS n FROM messages WHERE reported = 1").get() as { n: number }).n,
+    contact: deps.contact.all().length,
+    errors24: monitor.events({ problems: true, limit: 5000 }).filter((e) => Date.now() - e.t < DAY && (e.status ?? 0) !== 426).length,
+  }));
+
+  // ------------------------------------------------------------------ moderation
+  app.get("/admin/api/hub/reports", pre, async () =>
+    db
+      .prepare(
+        `SELECT m.id, m.body, m.created_at, m.room_code, m.mode_name, f.id AS from_id, f.name AS from_name, f.tag AS from_tag, t.id AS to_id, t.name AS to_name, t.tag AS to_tag
+         FROM messages m LEFT JOIN users f ON f.id = m.from_id LEFT JOIN users t ON t.id = m.to_id WHERE m.reported = 1 ORDER BY m.created_at DESC LIMIT 200`,
+      )
+      .all(),
+  );
+  app.post<{ Params: { id: string } }>("/admin/api/hub/reports/:id/dismiss", pre, async (request) => {
+    db.prepare("UPDATE messages SET reported = 0 WHERE id = ?").run(request.params.id);
+    hub.audit("report_dismissed", null, request.params.id);
+    return { ok: true };
+  });
+  app.post<{ Params: { id: string } }>("/admin/api/hub/reports/:id/delete", pre, async (request) => {
+    const m = db.prepare("SELECT from_id, body FROM messages WHERE id = ?").get(request.params.id) as { from_id: string; body: string } | undefined;
+    db.prepare("DELETE FROM messages WHERE id = ?").run(request.params.id);
+    hub.audit("report_deleted", m?.from_id ?? null, m?.body.slice(0, 120));
+    return { ok: true };
+  });
+
+  // ------------------------------------------------------------------ errors
+  app.get<{ Querystring: { days?: string } }>("/admin/api/hub/errors", pre, async (request) => monitor.problems(Math.max(1, Math.min(30, Number(request.query.days) || 7))));
+
+  // ------------------------------------------------------------------ site visitors
+  app.get<{ Querystring: { days?: string } }>("/admin/api/hub/visits", pre, async (request) => deps.visits.report(Math.max(1, Math.min(365, Number(request.query.days) || 30))));
+
+  // ------------------------------------------------------------------ alerts
+  app.get("/admin/api/hub/alerts", pre, async () => ({ settings: deps.alerts.settings(), kinds: ALERT_KINDS, sent: deps.alerts.sent() }));
+  app.post<{ Body: Record<string, unknown> }>("/admin/api/hub/alerts", { preHandler: requireAdmin, bodyLimit: 4096 }, async (request) => {
+    const next = deps.alerts.update(request.body as never);
+    hub.audit("alerts", null, `${next.enabled ? "activées" : "coupées"} · ${next.topic || "sans sujet"}`);
+    return next;
+  });
+  app.post("/admin/api/hub/alerts/test", pre, async () => ({ ok: await deps.alerts.test() }));
+
+  // ------------------------------------------------------------------ versions: notes and backups
+  app.get("/admin/api/hub/changelog", pre, async () => {
+    try {
+      const text = fs.readFileSync(deps.changelog, "utf8");
+      return text
+        .split(/^## /m)
+        .slice(1, 16)
+        .map((block) => {
+          const [head, ...rest] = block.split("\n");
+          const m = /\[([^\]]+)\](?: - (\S+))?/.exec(head ?? "");
+          return { version: m?.[1] ?? head, date: m?.[2] ?? null, body: rest.join("\n").trim() };
+        });
+    } catch {
+      return [];
+    }
+  });
+  const backupDir = path.join(deps.dataDir, "backups");
+  const listBackups = () => {
+    try {
+      return fs
+        .readdirSync(backupDir)
+        .filter((f) => f.endsWith(".db"))
+        .map((f) => ({ name: f, size: fs.statSync(path.join(backupDir, f)).size, at: fs.statSync(path.join(backupDir, f)).mtimeMs }))
+        .sort((a, b) => b.at - a.at);
+    } catch {
+      return [];
+    }
+  };
+  app.get("/admin/api/hub/backups", pre, async () => listBackups());
+  app.post("/admin/api/hub/backups", pre, async (_request, reply) => {
+    fs.mkdirSync(backupDir, { recursive: true });
+    const name = `gambitlab-manuelle-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.db`;
+    try {
+      await db.backup(path.join(backupDir, name));
+    } catch (e) {
+      return reply.status(500).send({ error: `Sauvegarde impossible : ${(e as Error).message}` });
+    }
+    // Keep the 15 most recent
+    for (const old of listBackups().slice(15)) fs.rmSync(path.join(backupDir, old.name), { force: true });
+    hub.audit("backup", null, name);
+    return { ok: true, name };
+  });
+
+  // ------------------------------------------------------------------ content: puzzles
+  const attemptStats = db.prepare("SELECT count(*) AS tries, sum(success) AS ok, count(DISTINCT user_id) AS players FROM user_puzzle_attempts WHERE puzzle_id = ?");
+  app.get<{ Querystring: { q?: string; theme?: string; min?: string; max?: string; disabled?: string; page?: string } }>("/admin/api/hub/puzzles", pre, async (request) => {
+    const { q: text = "", theme = "", min, max, disabled } = request.query;
+    const page = Math.max(0, Number(request.query.page) || 0);
+    const where = `WHERE rating BETWEEN ? AND ? AND (? = '' OR (' ' || themes || ' ') LIKE ('% ' || ? || ' %')) AND (? = '' OR id = ? OR opening LIKE ?)
+      AND (? = 0 OR id IN (SELECT id FROM puzzle_disabled))`;
+    const args = [Number(min) || 0, Number(max) || 4000, theme, theme, text, text, `%${text}%`, disabled === "1" ? 1 : 0];
+    const total = (db.prepare(`SELECT count(*) AS n FROM puzzles ${where}`).get(...args) as { n: number }).n;
+    const rows = db
+      .prepare(
+        `SELECT id, fen, moves, rating, popularity, themes, opening, (SELECT reason FROM puzzle_disabled d WHERE d.id = puzzles.id) AS disabled
+         FROM puzzles ${where} ORDER BY rating LIMIT 50 OFFSET ?`,
+      )
+      .all(...args, page * 50) as Array<Record<string, unknown> & { id: string }>;
+    return { total, rows: rows.map((r) => ({ ...r, stats: attemptStats.get(r.id) })) };
+  });
+  app.post<{ Params: { id: string }; Body: { disabled?: unknown; reason?: unknown } }>("/admin/api/hub/puzzles/:id/disable", pre, async (request) => {
+    const { disabled, reason } = request.body ?? {};
+    if (disabled) db.prepare("INSERT OR REPLACE INTO puzzle_disabled (id, at, reason) VALUES (?, ?, ?)").run(request.params.id, Date.now(), String(reason ?? "").slice(0, 200));
+    else db.prepare("DELETE FROM puzzle_disabled WHERE id = ?").run(request.params.id);
+    hub.audit(disabled ? "puzzle_disabled" : "puzzle_enabled", null, request.params.id);
+    return { ok: true };
+  });
+
+  app.get("/admin/api/hub/puzzle-themes", pre, async () => THEME_FR);
+
+  // ------------------------------------------------------------------ content: daily puzzles
+  app.get<{ Querystring: { from?: string; days?: string } }>("/admin/api/hub/daily", pre, async (request) => {
+    const days = Math.max(1, Math.min(60, Number(request.query.days) || 21));
+    const start = request.query.from && /^\d{4}-\d{2}-\d{2}$/.test(request.query.from) ? Date.parse(`${request.query.from}T12:00:00Z`) : Date.now() - 7 * DAY;
+    const chosen = db.prepare("SELECT idx FROM puzzle_daily_override WHERE date = ?");
+    const played = db.prepare("SELECT idx, count(*) AS n, sum(success) AS ok FROM user_daily_puzzles WHERE date = ? GROUP BY idx");
+    return {
+      bands: DAILY_BANDS,
+      days: Array.from({ length: days }, (_, i) => {
+        const date = new Date(start + i * DAY).toISOString().slice(0, 10);
+        const own = new Set((chosen.all(date) as { idx: number }[]).map((r) => r.idx));
+        const stats = Object.fromEntries((played.all(date) as { idx: number; n: number; ok: number }[]).map((r) => [r.idx, { n: r.n, ok: r.ok }]));
+        return { date, puzzles: dailyPick(db, date).map((p, idx) => ({ ...p, chosen: own.has(idx), stats: stats[idx] ?? null })) };
+      }),
+    };
+  });
+  app.post<{ Body: { date?: unknown; idx?: unknown; puzzleId?: unknown } }>("/admin/api/hub/daily", pre, async (request, reply) => {
+    const { date, idx, puzzleId } = request.body ?? {};
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || typeof idx !== "number" || idx < 0 || idx >= DAILY_BANDS.length) return reply.status(400).send({ error: "Date ou case invalide." });
+    if (typeof puzzleId === "string" && puzzleId) {
+      if (!db.prepare("SELECT 1 FROM puzzles WHERE id = ?").get(puzzleId)) return reply.status(404).send({ error: "Problème inconnu." });
+      db.prepare("INSERT OR REPLACE INTO puzzle_daily_override (date, idx, puzzle_id) VALUES (?, ?, ?)").run(date, idx, puzzleId);
+    } else db.prepare("DELETE FROM puzzle_daily_override WHERE date = ? AND idx = ?").run(date, idx);
+    hub.audit("daily", null, `${date} n°${idx + 1} → ${puzzleId || "tirage normal"}`);
+    return { ok: true };
+  });
+
+  // ------------------------------------------------------------------ content: how players progress
+  app.get("/admin/api/hub/progress", pre, async () => {
+    const lessons: Record<string, { done: number; perfect: number }> = {};
+    const story: Record<string, Record<string, { players: number; stars: number }>> = {};
+    let saves = 0;
+    for (const r of db.prepare("SELECT json_extract(data, '$.training') AS t FROM user_data").all() as { t: string | null }[]) {
+      if (!r.t) continue;
+      saves++;
+      const t = JSON.parse(r.t) as { lessons?: Record<string, { perfect?: boolean }>; story?: Record<string, Record<string, { stars?: unknown }>> };
+      for (const [id, v] of Object.entries(t.lessons ?? {})) {
+        const l = (lessons[id] ??= { done: 0, perfect: 0 });
+        l.done++;
+        if (v?.perfect) l.perfect++;
+      }
+      for (const [level, modes] of Object.entries(t.story ?? {}))
+        for (const [mode, v] of Object.entries(modes ?? {})) {
+          const e = ((story[level] ??= {})[mode] ??= { players: 0, stars: 0 });
+          e.players++;
+          e.stars += starCount(v?.stars);
+        }
+    }
+    return { saves, lessons, story };
   });
 
   // ------------------------------------------------------------------ journal, search
