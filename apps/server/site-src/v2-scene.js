@@ -68,10 +68,80 @@ export function startScene({ canvas, scene: sceneEl, pin }) {
   const IVORY = 0xf2ede3;
   const INK = 0x141417;
   const RED = 0xd7263d;
-  const ivory = lacquer(0xe6dece, 0.42);
-  const ink = lacquer(INK, 0.28);
   const red = lacquer(RED, 0.22);
-  const chrome = new MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.08 });
+  // The slit is red enamel set into the stone: deeper, glassier, a faint glow of its own
+  const enamel = new MeshPhysicalMaterial({ color: 0xb3122a, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.02, emissive: 0x4a0710 });
+  // The bishop is polished marble, not plastic: a white Calacatta half and a black Marquina half,
+  // each with its own veins (drawn once, here, from noise), and a stone's uneven shine
+  function marble({ seed, base, vein, haze, rough }) {
+    const W = 512;
+    const H = 1024;
+    const hash = (x, y) => {
+      const h = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+      return h - Math.floor(h);
+    };
+    const noise = (x, y) => {
+      const xi = Math.floor(x);
+      const yi = Math.floor(y);
+      const xf = x - xi;
+      const yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf);
+      const v = yf * yf * (3 - 2 * yf);
+      const a = lerp(hash(xi, yi), hash(xi + 1, yi), u);
+      const b = lerp(hash(xi, yi + 1), hash(xi + 1, yi + 1), u);
+      return lerp(a, b, v);
+    };
+    const fbm = (x, y) => {
+      let t = 0;
+      let amp = 0.5;
+      for (let o = 0; o < 5; o++, x *= 2.03, y *= 2.03, amp *= 0.5) t += amp * noise(x, y);
+      return t;
+    };
+    const col = document.createElement("canvas");
+    const rgh = document.createElement("canvas");
+    col.width = rgh.width = W;
+    col.height = rgh.height = H;
+    const cd = col.getContext("2d").createImageData(W, H);
+    const rd = rgh.getContext("2d").createImageData(W, H);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const nx = (x / W) * 2.2;
+        const ny = (y / H) * 4.4;
+        const warp = fbm(nx * 1.6, ny * 1.6);
+        const t = (nx * 0.9 + ny * 0.55 + warp * 3.2) * 1.5;
+        const line = (1 - Math.abs(Math.sin(t * Math.PI))) ** 38; // the sharp veins
+        const soft = (1 - Math.abs(Math.sin(t * Math.PI))) ** 4 * 0.14; // their haze
+        const cloud = (fbm(nx * 3 + 9, ny * 3) - 0.5) * haze;
+        const m = Math.min(1, line + soft);
+        const i = (y * W + x) * 4;
+        for (let c = 0; c < 3; c++) cd.data[i + c] = Math.max(0, Math.min(255, lerp(base[c], vein[c], m) + cloud * 255));
+        cd.data[i + 3] = 255;
+        const r = Math.min(255, (rough + m * 0.18 + Math.abs(cloud) * 0.6) * 255);
+        rd.data[i] = rd.data[i + 1] = rd.data[i + 2] = r;
+        rd.data[i + 3] = 255;
+      }
+    col.getContext("2d").putImageData(cd, 0, 0);
+    rgh.getContext("2d").putImageData(rd, 0, 0);
+    const map = new CanvasTexture(col);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+    const roughnessMap = new CanvasTexture(rgh);
+    roughnessMap.anisotropy = 8;
+    return new MeshPhysicalMaterial({
+      map,
+      roughnessMap,
+      roughness: 1,
+      metalness: 0,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.06,
+      specularIntensity: 0.6,
+      envMapIntensity: 0.9,
+    });
+  }
+  const ivory = marble({ seed: 1, base: [232, 226, 214], vein: [150, 142, 133], haze: 0.05, rough: 0.2 });
+  const ink = marble({ seed: 2, base: [20, 19, 22], vein: [84, 76, 80], haze: 0.035, rough: 0.16 });
+  // Collar and foot ring: the same old silver as the chains, so the piece reads as one set
+  const chrome = new MeshPhysicalMaterial({ color: 0xa7a8ad, metalness: 1, roughness: 0.2, anisotropy: 0.6 });
   // Old silver for the chains: darker and a little worn; the red rim light catches it
   const iron = new MeshStandardMaterial({ color: 0x8f9198, metalness: 1, roughness: 0.24 });
 
@@ -115,8 +185,8 @@ export function startScene({ canvas, scene: sceneEl, pin }) {
   slitGeo.setAttribute("position", new Float32BufferAttribute(sv, 3));
   slitGeo.setIndex(idx);
   slitGeo.computeVertexNormals();
-  const slit = new Mesh(slitGeo, red);
-  red.side = DoubleSide; // the ribbon is seen whatever its winding
+  const slit = new Mesh(slitGeo, enamel);
+  enamel.side = DoubleSide; // the ribbon is seen whatever its winding
   const collar = new Mesh(new TorusGeometry(0.205, 0.018, 32, 192), chrome);
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 0.57;

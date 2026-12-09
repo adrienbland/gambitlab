@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.32] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : le fou du logo est en marbre poli (blanc veiné d'un côté, noir veiné de l'autre) au lieu d'un aspect plastique. L'entaille rouge est en émail, la bague et le pied en argent vieilli comme les chaînes.
+
 ## [0.7.31] - 2026-12-09
 
 ### Corrigé
