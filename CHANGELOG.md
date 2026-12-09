@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.41] - 2026-12-09
+
+### Ajouté
+- **Admin, Alertes** : en plus de ntfy, les alertes peuvent partir sur **Discord** (lien de webhook d'un salon) et sur **Telegram** (un bot à toi), dont les notifications iPhone sont fiables. Chaque canal est facultatif, le lien et le jeton restent secrets (jamais renvoyés à la page), et le test passe par tous les canaux réglés.
+
 ## [0.7.40] - 2026-12-09
 
 ### Corrigé

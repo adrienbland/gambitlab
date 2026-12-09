@@ -27,6 +27,11 @@ export interface AlertSettings {
   /** The same server as the phone reaches it (shown in the subscription steps) */
   publicUrl: string;
   topic: string;
+  /** Discord channel webhook (secret: never sent back to the page) */
+  discord: string;
+  /** Telegram bot token and the chat to write to (the token is secret too) */
+  telegramToken: string;
+  telegramChat: string;
   kinds: Record<AlertKind, boolean>;
 }
 
@@ -35,6 +40,9 @@ const DEFAULTS: AlertSettings = {
   url: process.env.NTFY_URL ?? "http://host.docker.internal:8082",
   publicUrl: process.env.NTFY_PUBLIC_URL ?? "",
   topic: "",
+  discord: "",
+  telegramToken: "",
+  telegramChat: "",
   kinds: { signup: true, report: true, contact: true, errors: true, engine: true, login: true },
 };
 
@@ -55,24 +63,32 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
   const lastSent = new Map<AlertKind, number>();
   const sent: Array<{ at: number; kind: AlertKind | "test"; title: string; ok: boolean }> = [];
 
+  /** Is at least one way to reach the phone set? */
+  const hasChannel = (s: AlertSettings) => !!s.topic || !!s.discord || (!!s.telegramToken && !!s.telegramChat);
+
+  /** One alert to every channel set (ntfy, Discord, Telegram); true if one of them took it */
   async function send(kind: AlertKind | "test", title: string, message: string, priority = 3, force = false): Promise<boolean> {
     const s = read();
-    if (!force && (!s.enabled || !s.topic || (kind !== "test" && !s.kinds[kind]))) return false;
-    if (!s.topic) return false;
-    let ok = false;
-    try {
-      // JSON publishing: accents and emoji go through untouched
-      const res = await fetch(s.url.replace(/\/$/, ""), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: s.topic, title: deps.test ? `[test] ${title}` : title, message, priority, tags: ["chess_pawn"], click: "https://gambitlab.fr/admin" }),
-        signal: AbortSignal.timeout(5000),
-      });
-      ok = res.ok;
-    } catch {
-      ok = false;
-    }
-    sent.unshift({ at: Date.now(), kind, title, ok });
+    if (!force && (!s.enabled || (kind !== "test" && !s.kinds[kind]))) return false;
+    if (!hasChannel(s)) return false;
+    const head = deps.test ? `[test] ${title}` : title;
+    const post = async (url: string, body: unknown) => {
+      try {
+        const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    };
+    const tries: Promise<boolean>[] = [];
+    // JSON publishing: accents and emoji go through untouched
+    if (s.topic) tries.push(post(s.url.replace(/\/$/, ""), { topic: s.topic, title: head, message, priority, tags: ["chess_pawn"], click: "https://gambitlab.fr/admin" }));
+    if (s.discord) tries.push(post(s.discord, { username: "GambitLab", content: `**${head}**\n${message}\n<https://gambitlab.fr/admin>` }));
+    if (s.telegramToken && s.telegramChat)
+      tries.push(post(`https://api.telegram.org/bot${s.telegramToken}/sendMessage`, { chat_id: s.telegramChat, text: `${head}\n${message}\nhttps://gambitlab.fr/admin`, disable_web_page_preview: true }));
+    const results = await Promise.all(tries);
+    const ok = results.some(Boolean);
+    sent.unshift({ at: Date.now(), kind, title: results.length > 1 && !results.every(Boolean) ? `${title} (un canal a échoué)` : title, ok });
     sent.length = Math.min(sent.length, 30);
     return ok;
   }
@@ -117,6 +133,26 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
 
   return {
     settings: read,
+    /** For the page: secrets replaced by whether they are set */
+    publicSettings: () => {
+      const { discord, telegramToken, ...rest } = read();
+      return { ...rest, discord: discord ? "set" : "", telegramToken: telegramToken ? "set" : "" };
+    },
+    /** The chat that last wrote to the bot: Adrien sends it a message, then this finds where to answer */
+    async findTelegramChat(): Promise<string | null> {
+      const s = read();
+      if (!s.telegramToken) return null;
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${s.telegramToken}/getUpdates`, { signal: AbortSignal.timeout(6000) });
+        const data = (await res.json()) as { result?: Array<{ message?: { chat?: { id?: number } } }> };
+        const id = data.result?.map((u) => u.message?.chat?.id).filter(Boolean).at(-1);
+        if (!id) return null;
+        save({ ...s, telegramChat: String(id) });
+        return String(id);
+      } catch {
+        return null;
+      }
+    },
     update(patch: Partial<AlertSettings>) {
       const cur = read();
       const next: AlertSettings = {
@@ -124,11 +160,17 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
         url: typeof patch.url === "string" && /^https?:\/\/[^\s]{3,200}$/.test(patch.url) ? patch.url : cur.url,
         publicUrl: typeof patch.publicUrl === "string" && (patch.publicUrl === "" || /^https:\/\/[^\s/]{3,200}$/.test(patch.publicUrl.replace(/\/$/, ""))) ? patch.publicUrl.replace(/\/$/, "") : cur.publicUrl,
         topic: typeof patch.topic === "string" && /^[A-Za-z0-9_-]{0,64}$/.test(patch.topic) ? patch.topic : cur.topic,
+        // Secrets: an empty field from the page means "unchanged"; "-" removes
+        discord: patch.discord === "-" ? "" : typeof patch.discord === "string" && /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(patch.discord.trim()) ? patch.discord.trim() : cur.discord,
+        telegramToken: patch.telegramToken === "-" ? "" : typeof patch.telegramToken === "string" && /^\d{5,15}:[\w-]{30,60}$/.test(patch.telegramToken.trim()) ? patch.telegramToken.trim() : cur.telegramToken,
+        telegramChat: typeof patch.telegramChat === "string" && /^-?\d{1,20}$/.test(patch.telegramChat.trim()) ? patch.telegramChat.trim() : patch.telegramChat === "" ? "" : cur.telegramChat,
         kinds: { ...cur.kinds },
       };
       for (const k of Object.keys(ALERT_KINDS) as AlertKind[]) if (typeof patch.kinds?.[k] === "boolean") next.kinds[k] = patch.kinds[k];
       // Turned on without a topic, nothing could ever be sent
-      if (next.enabled && !next.topic) throw new Error("Choisis un sujet avant d'activer les alertes.");
+      if (typeof patch.discord === "string" && patch.discord && patch.discord !== "-" && next.discord !== patch.discord.trim()) throw new Error("Ce lien de webhook Discord n'a pas la bonne forme.");
+      if (typeof patch.telegramToken === "string" && patch.telegramToken && patch.telegramToken !== "-" && next.telegramToken !== patch.telegramToken.trim()) throw new Error("Ce jeton de bot Telegram n'a pas la bonne forme.");
+      if (next.enabled && !hasChannel(next)) throw new Error("Règle au moins un canal (ntfy, Discord ou Telegram) avant d'activer les alertes.");
       save(next);
       return next;
     },
