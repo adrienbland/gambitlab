@@ -2539,7 +2539,13 @@ export function App() {
             }
           : null;
 
-  const updateRequired = health && isOlderVersion(APP_VERSION, health.version) ? health.version : null;
+  // An update is required only below the server's minimum; and then it waits for the end of a
+  // puzzle, a game, a lesson or a story level before taking the screen
+  const mustUpdate = health && isOlderVersion(APP_VERSION, health.minAppVersion ?? health.version) ? (health.serverVersion ?? health.version) : null;
+  const busy = (["bot_match", "multiplayer_match", "puzzles", "lessons", "story", "analysis", "chesscom_scanner"] as ScreenMode[]).includes(screen);
+  const updateRequired = mustUpdate && !busy ? mustUpdate : null;
+  /** A newer server that does not require it: offered on the home screen, never forced */
+  const newerServer = health && isOlderVersion(APP_VERSION, health.serverVersion ?? health.version) ? (health.serverVersion ?? health.version) : null;
   /** Served by the website under /app/ (not the installed app, not the dev preview) */
   const webVersion = !isDesktop && window.location.pathname.startsWith("/app");
   const [avatarMenu, setAvatarMenu] = useState(false);
@@ -2958,6 +2964,11 @@ export function App() {
       className={`app-shell flex flex-col text-zinc-100 ${friendsOpen && !phone ? "friends-docked" : ""} ${settings.pieceSet === "classic" ? "" : `pieces-${settings.pieceSet}`} ${phone ? "is-phone" : ""}`}
     >
       {updateRequired && <UpdateRequired serverVersion={updateRequired} serverUrl={serverUrl} />}
+      {mustUpdate && busy && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[90] rounded-xl border border-amber-500/40 bg-zinc-900/95 px-4 py-2 text-sm text-amber-200 shadow-xl max-w-[92vw] text-center">
+          Une mise à jour est nécessaire : elle te sera proposée dès que tu auras fini.
+        </div>
+      )}
       {phone && friendsPanel}
       {msgToast && !friendsOpen && !updateRequired && (
         <button
@@ -3253,6 +3264,17 @@ export function App() {
       {screen === "home" && (
         <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
           <UpdateBanner serverUrl={serverUrl} />
+          {/* The web version: a newer one only needs a reload, offered here, never forced */}
+          {webVersion && newerServer && !updateRequired && (
+            <div className="rounded-2xl border border-amber-500/40 bg-zinc-900/80 p-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm">
+                <b className="text-amber-300">Version {newerServer} disponible.</b> <span className="text-zinc-300">Recharge la page quand tu veux pour en profiter.</span>
+              </p>
+              <Btn kind="primary" onClick={() => window.location.reload()}>
+                Recharger
+              </Btn>
+            </div>
+          )}
           {/* Hello and the player's numbers in one line */}
           <section data-tour="home-hello" className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <button type="button" title="Ma page" onClick={() => showMyPage()} className="shrink-0">

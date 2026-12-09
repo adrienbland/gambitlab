@@ -386,9 +386,16 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.39";
-/** An app older than the server would speak an older protocol: it must update first. */
-const outdated = (version: string | undefined) => !version || isOlderVersion(version, SERVER_VERSION);
+const SERVER_VERSION = "0.7.40";
+/**
+ * The oldest app version that still speaks this server's protocol. Raise it ONLY when a release
+ * changes what the app and the server say to each other (routes, messages, saved data): every
+ * older app is then refused and must update. Other releases leave it as it is, so updating stays
+ * a choice and nobody is cut off in the middle of a puzzle or a game.
+ * 0.7.34: pseudo#number, rated games, variants, Maia (0.7.23 to 0.7.34).
+ */
+const MIN_APP_VERSION = "0.7.34";
+const outdated = (version: string | undefined) => !version || isOlderVersion(version, MIN_APP_VERSION);
 app.addHook("onRequest", async (request, reply) => {
   // The site stays readable (legal pages, contact); the game services do not
   const url = request.url;
@@ -618,12 +625,16 @@ app.get<{ Params: { code: string } }>("/api/rooms/:code", async (request, reply)
   };
 });
 
-app.get("/api/health", async (): Promise<ServerHealthStatus> => {
+app.get("/api/health", async (request): Promise<ServerHealthStatus> => {
   const ollamaAvailable = await checkOllamaStatus();
+  const appVersion = readClient(request.headers).version;
   return {
     status: "ok",
     service: "gambitlab-server",
-    version: SERVER_VERSION,
+    // A compatible app sees its own version: older apps would lock themselves otherwise
+    version: appVersion && !outdated(appVersion) && isOlderVersion(appVersion, SERVER_VERSION) ? appVersion : SERVER_VERSION,
+    serverVersion: SERVER_VERSION,
+    minAppVersion: MIN_APP_VERSION,
     activeRooms: rooms.size,
     stockfishAvailable: stockfish.isBinaryPresent(),
     maiaAvailable: maia.available(),

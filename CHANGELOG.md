@@ -2,6 +2,12 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.40] - 2026-12-09
+
+### Corrigé
+- **Mises à jour** : une nouvelle version ne coupe plus personne en plein problème, en pleine partie, en plein cours ou dans un niveau de l'histoire. Elle est proposée sur l'accueil (bandeau, ou « Recharger » dans la version web), et ne devient obligatoire que lorsqu'une version change vraiment la façon dont l'app parle au serveur. Même dans ce cas, l'écran de mise à jour attend que tu aies fini. Les apps déjà installées en profitent dès maintenant.
+- **Admin, Alertes** : impossible d'activer les alertes sans sujet (rien ne pouvait partir) ; étapes exactes pour l'iPhone, adresse publique du serveur ntfy, et un bouton pour passer par ntfy.sh si besoin.
+
 ## [0.7.39] - 2026-12-09
 
 ### Ajouté

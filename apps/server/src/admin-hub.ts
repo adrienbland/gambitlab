@@ -410,8 +410,13 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
 
   // ------------------------------------------------------------------ alerts
   app.get("/admin/api/hub/alerts", pre, async () => ({ settings: deps.alerts.settings(), kinds: ALERT_KINDS, sent: deps.alerts.sent() }));
-  app.post<{ Body: Record<string, unknown> }>("/admin/api/hub/alerts", { preHandler: requireAdmin, bodyLimit: 4096 }, async (request) => {
-    const next = deps.alerts.update(request.body as never);
+  app.post<{ Body: Record<string, unknown> }>("/admin/api/hub/alerts", { preHandler: requireAdmin, bodyLimit: 4096 }, async (request, reply) => {
+    let next;
+    try {
+      next = deps.alerts.update(request.body as never);
+    } catch (e) {
+      return reply.status(400).send({ error: (e as Error).message });
+    }
     hub.audit("alerts", null, `${next.enabled ? "activées" : "coupées"} · ${next.topic || "sans sujet"}`);
     return next;
   });
