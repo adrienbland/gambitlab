@@ -341,6 +341,23 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
     true,
   );
 
+  // ------------------------------------------------------------------ devices, with or without an account
+  const accountOf = (client: string) =>
+    db.prepare("SELECT u.id, u.name, u.tag FROM user_devices d JOIN users u ON u.id = d.user_id WHERE d.client = ? ORDER BY d.last_seen DESC LIMIT 1").get(client) as
+      | { id: string; name: string; tag: string }
+      | undefined;
+  app.get("/admin/api/hub/devices", pre, async () =>
+    monitor.listPlayers().map((p) => ({ ...p, account: accountOf(p.client) ?? null, blocked: blocks.find(p.client, undefined)?.id ?? null })),
+  );
+  app.get<{ Params: { client: string } }>("/admin/api/hub/devices/:client", pre, async (request, reply) => {
+    const client = request.params.client;
+    if (!/^[a-z0-9]{16,40}$/.test(client)) return reply.status(400).send({ error: "Appareil inconnu." });
+    const stat = monitor.player(client);
+    const history = monitor.clientHistory(client);
+    if (!stat && !history.events.length) return reply.status(404).send({ error: "Appareil inconnu (ou plus vu depuis 30 jours)." });
+    return { stat: stat ?? null, account: accountOf(client) ?? null, blocked: blocks.find(client, undefined) ?? null, ...history };
+  });
+
   // ------------------------------------------------------------------ journal, search
   app.get<{ Querystring: { action?: string; user?: string } }>("/admin/api/hub/audit", pre, async (request) =>
     db
@@ -353,7 +370,13 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
 
   app.get<{ Querystring: { q?: string } }>("/admin/api/hub/search", pre, async (request) => {
     const raw = String(request.query.q ?? "").trim().slice(0, 60);
-    if (!raw) return { users: [] };
+    if (!raw) return { users: [], devices: [] };
+    const needle = raw.toLowerCase();
+    const devices = monitor
+      .listPlayers()
+      .filter((p) => (p.name ?? "").toLowerCase().includes(needle) || p.client.startsWith(needle) || (p.ips ?? []).some((ip) => ip.startsWith(raw)))
+      .slice(0, 8)
+      .map((p) => ({ client: p.client, name: p.name ?? null, version: p.version ?? null, lastSeen: p.lastSeen, account: accountOf(p.client) ?? null }));
     const [name, tag] = raw.split("#");
     const like = `%${(name ?? "").toLowerCase()}%`;
     return {
@@ -364,6 +387,7 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
            ORDER BY u.last_seen DESC LIMIT 12`,
         )
         .all(like, `${raw}%`, like, tag ? tag.toUpperCase() : null, `${(tag ?? "").toUpperCase()}%`),
+      devices,
     };
   });
 

@@ -2,6 +2,14 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.37] - 2026-12-09
+
+### Ajouté
+- **Admin** : bouton Retour en haut de chaque page ; page **Appareils** avec toutes les installations vues depuis 30 jours, avec ou sans compte (nom choisi dans l'app, version, activité, parties en ligne, erreurs, adresses, blocage), et le détail de chacune ; Ctrl K cherche aussi les appareils (nom, identifiant, adresse).
+
+### Corrigé
+- **Admin** : l'effet des titres autour des avatars n'est plus coupé (affiché en grand sur la fiche, retiré des listes qui défilent).
+
 ## [0.7.36] - 2026-12-09
 
 ### Changé

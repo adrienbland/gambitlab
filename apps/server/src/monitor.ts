@@ -166,6 +166,38 @@ export class Monitor {
     return out;
   }
 
+  /**
+   * Everything kept about one installation over the retention period (newest first): its
+   * activity per day and its last events, read from the daily files (admin hub).
+   */
+  clientHistory(client: string, limit = 300): { days: Record<string, { requests: number; errors: number; games: number }>; events: MonitorEvent[] } {
+    this.flush();
+    const days: Record<string, { requests: number; errors: number; games: number }> = {};
+    const events: MonitorEvent[] = [];
+    const files = fs.readdirSync(this.dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort().reverse();
+    const needle = `"client":"${client}"`;
+    for (const f of files) {
+      const day = f.slice(0, 10);
+      const lines = fs.readFileSync(path.join(this.dir, f), "utf8").split("\n");
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i]!;
+        if (!line.includes(needle)) continue;
+        try {
+          const e = JSON.parse(line) as MonitorEvent;
+          const d = (days[day] ??= { requests: 0, errors: 0, games: 0 });
+          if (e.kind === "http") d.requests++;
+          if (isProblem(e)) d.errors++;
+          if (e.kind === "game_start") d.games++;
+          // Plain requests are counted, not listed: only what the player did
+          if (events.length < limit && (e.kind !== "http" || (e.status ?? 0) >= 400)) events.push(e);
+        } catch {
+          // half-written line
+        }
+      }
+    }
+    return { days, events };
+  }
+
   player(client: string): PlayerStat | undefined {
     return this.players.get(client);
   }
