@@ -6,8 +6,6 @@ const $ = (s, r = document) => r.querySelector(s);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const scene = $("#scene");
 const pin = $(".pin", scene);
-const say = $("#say");
-const caps = [...document.querySelectorAll(".cap")];
 
 // What the coach says about each move of the Opera Game: why, not only what
 const WHY = [
@@ -59,30 +57,95 @@ fit();
 document.fonts?.ready.then(fit);
 addEventListener("resize", fit);
 
-startScene({
-  canvas: $("#gl"),
-  scene,
-  pin,
-  onPly: (ply) => {
-    const [move, why] = ply > 0 ? WHY[ply - 1].split(" — ") : ["", ""];
-    say.innerHTML = ply > 0 ? `<small>Le coach · ${move}</small>${why}` : "";
-    say.classList.toggle("on", ply > 0);
-  },
-});
+startScene({ canvas: $("#gl"), scene, pin });
 
-// Captions follow the scroll through the scene
-let capOn = -1;
-function captions() {
-  const r = scene.getBoundingClientRect();
-  const p = Math.min(1, Math.max(0, -r.top / (scene.offsetHeight - innerHeight)));
-  const cap = p < 0.12 ? 0 : p < 0.55 ? 1 : 2;
-  if (cap !== capOn) {
-    caps.forEach((c, i) => c.classList.toggle("on", i === cap));
-    capOn = cap;
+// ----------------------------------------------------------------- one game, explained (flat board)
+const MOVES = "e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8".split(" ");
+const FILES = "abcdefgh";
+const ROW = "rook knight bishop queen king bishop knight rook".split(" ");
+const board = $("#b2d");
+const squares = {};
+for (let r = 8; r >= 1; r--)
+  for (let f = 0; f < 8; f++) {
+    const sq = document.createElement("i");
+    sq.className = `sq ${(f + r) % 2 ? "l" : "d"}`;
+    board.append(sq);
+    squares[`${FILES[f]}${r}`] = sq;
   }
+const men = [];
+FILES.split("").forEach((f, i) => {
+  for (const [rank, color, role] of [[1, "white", ROW[i]], [2, "white", "pawn"], [7, "black", "pawn"], [8, "black", ROW[i]]]) {
+    const img = document.createElement("img");
+    img.src = `/site/pieces/${color}-${role}.svg`;
+    img.alt = "";
+    board.append(img);
+    men.push({ img, home: `${f}${rank}`, sq: `${f}${rank}` });
+  }
+});
+let ply = 0;
+function show(n) {
+  ply = Math.max(0, Math.min(MOVES.length, n));
+  const at = new Map(men.map((m) => [m.home, m]));
+  for (const m of men) {
+    m.sq = m.home;
+    m.gone = false;
+  }
+  let last = null;
+  for (let i = 0; i < ply; i++) {
+    const [from, to] = [MOVES[i].slice(0, 2), MOVES[i].slice(2, 4)];
+    const m = at.get(from);
+    const victim = at.get(to);
+    if (victim) victim.gone = true;
+    at.delete(from);
+    at.set(to, m);
+    m.sq = to;
+    if (MOVES[i] === "e1c1") {
+      const rook = at.get("a1");
+      at.delete("a1");
+      at.set("d1", rook);
+      rook.sq = "d1";
+    }
+    last = [from, to];
+  }
+  for (const m of men) {
+    const f = FILES.indexOf(m.sq[0]);
+    const r = 8 - Number(m.sq[1]);
+    m.img.style.transform = `translate(${f * 100}%, ${r * 100}%)`;
+    m.img.classList.toggle("gone", !!m.gone);
+  }
+  for (const [name, el] of Object.entries(squares)) el.classList.toggle("hl", !!last && last.includes(name));
+  const [move, why] = ply ? WHY[ply - 1].split(" — ") : ["Position de départ", "Les Blancs commencent. Appuie sur → ou laisse la partie se jouer."];
+  $("#mvLabel").textContent = ply ? `Le coach · ${move}` : move;
+  $("#mvWhy").textContent = why;
+  $("#count").textContent = `${ply} / ${MOVES.length}`;
+  $("#prog").style.width = `${(ply / MOVES.length) * 100}%`;
 }
-addEventListener("scroll", captions, { passive: true });
-captions();
+let timer = null;
+const playBtn = $("#play");
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  playBtn.textContent = ply >= MOVES.length ? "Rejouer" : "Lecture";
+}
+function play() {
+  if (ply >= MOVES.length) show(0);
+  playBtn.textContent = "Pause";
+  timer = setInterval(() => {
+    show(ply + 1);
+    if (ply >= MOVES.length) stop();
+  }, 2400);
+}
+playBtn.addEventListener("click", () => (timer ? stop() : play()));
+$("#prev").addEventListener("click", () => (stop(), show(ply - 1)));
+$("#next").addEventListener("click", () => (stop(), show(ply + 1)));
+show(0);
+// Starts by itself the first time the board comes into view
+new IntersectionObserver((entries, obs) => {
+  if (entries.some((e) => e.isIntersecting)) {
+    obs.disconnect();
+    if (!reduce) play();
+  }
+}, { threshold: 0.5 }).observe(board);
 
 // ----------------------------------------------------------------- the bar follows the colour under it
 const bar = $("#bar");

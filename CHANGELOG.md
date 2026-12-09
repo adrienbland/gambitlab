@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.30] - 2026-12-09
+
+### Changé
+- **Site, ébauche /v2** : en faisant défiler, on plonge dans le fou du logo jusqu'à l'encre, au lieu de tout faire disparaître. Les chaînes pendent et se balancent, l'une porte la goutte rouge du logo. Les touches montrent toutes les pièces. La partie de l'Opéra se suit sur un échiquier plat, coup par coup, avec le coach. Logos des systèmes sur les téléchargements, et le nom en blanc et rouge comme dans l'app.
+
 ## [0.7.29] - 2026-12-09
 
 ### Changé
