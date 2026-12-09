@@ -1,0 +1,12 @@
+/* The admin is a normal page that scrolls (the app shell locks the window) */
+html,
+body,
+#root {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+body {
+  background-attachment: fixed;
+}
