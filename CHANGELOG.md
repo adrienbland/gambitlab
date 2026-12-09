@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.28] - 2026-12-09
+
+### Nouveau
+- **Site** : première ébauche du nouveau site, sur une page à part pour la tester (gambitlab.fr/v2, pas encore liée). Un anneau de cases en 3D qui devient un échiquier quand on fait défiler, la partie de l'Opéra de Morphy expliquée coup par coup, les sept adversaires, l'histoire et le téléchargement adapté à ton système.
+
 ## [0.7.27] - 2026-12-09
 
 ### Changé
