@@ -298,92 +298,128 @@ export function Visitors() {
 
 // ============================================================================ alerts
 interface AlertState {
-  settings: { enabled: boolean; url: string; publicUrl: string; topic: string; kinds: Record<string, boolean> };
+  settings: { enabled: boolean; url: string; publicUrl: string; topic: string; discord: string; telegramToken: string; telegramChat: string; kinds: Record<string, boolean> };
   kinds: Record<string, string>;
   sent: { at: number; kind: string; title: string; ok: boolean }[];
 }
+type Editable = Omit<AlertState["settings"], "discord" | "telegramToken">;
 
+/** Where the alerts go: Discord, Telegram and/or ntfy, each optional; secrets never come back here */
 export function Alerts() {
   const { data, error, reload } = useLoad<AlertState>("hub/alerts");
-  const [draft, setDraft] = useState<AlertState["settings"] | null>(null);
+  const [draft, setDraft] = useState<Editable | null>(null);
+  const [discord, setDiscord] = useState("");
+  const [token, setToken] = useState("");
   const [flash, setFlash] = useState("");
   if (!data) return <Loading error={error} />;
-  const s = draft ?? data.settings;
-  const set = (patch: Partial<AlertState["settings"]>) => setDraft({ ...s, ...patch });
-  const save = () =>
-    api("hub/alerts", s)
-      .then(() => (setDraft(null), setFlash("Enregistré."), reload()))
+  const { discord: dSet, telegramToken: tSet, ...base } = data.settings;
+  const s: Editable = draft ?? base;
+  const set = (patch: Partial<Editable>) => setDraft({ ...s, ...patch });
+  const dirty = !!draft || !!discord || !!token;
+  const save = (extra: Record<string, unknown> = {}) =>
+    api("hub/alerts", { ...s, ...(discord ? { discord } : {}), ...(token ? { telegramToken: token } : {}), ...extra })
+      .then(() => (setDraft(null), setDiscord(""), setToken(""), setFlash("Enregistré."), reload()))
       .catch((e: Error) => setFlash(e.message));
+  const anyChannel = !!data.settings.topic || !!dSet || (!!tSet && !!data.settings.telegramChat);
   return (
-    <div className="grid xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4">
-      <Panel title="Alertes sur ton téléphone (ntfy)">
-        <div className="space-y-3 text-sm">
-          <label className="flex items-center gap-3">
-            <input type="checkbox" className="w-5 h-5 accent-red-600" checked={s.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-            <span>Envoyer les alertes</span>
-          </label>
-          <label className="block">
-            <span className="text-zinc-400 text-xs">Serveur ntfy (vu depuis le serveur GambitLab)</span>
-            <input className={`${FIELD} mt-1`} value={s.url} onChange={(e) => set({ url: e.target.value })} />
-          </label>
-          <label className="block">
-            <span className="text-zinc-400 text-xs">Le même serveur, tel que ton téléphone le voit (adresse publique en https)</span>
-            <input className={`${FIELD} mt-1`} value={s.publicUrl} placeholder="https://ton-ntfy.exemple.org" onChange={(e) => set({ publicUrl: e.target.value.trim() })} />
-          </label>
-          <Button
-            kind="ghost"
-            onClick={() => set({ url: "https://ntfy.sh", publicUrl: "https://ntfy.sh" })}
-            title="Passer par le service public ntfy.sh : les notifications iPhone marchent sans réglage"
-          >
-            Passer par ntfy.sh à la place
-          </Button>
-          <label className="block">
-            <span className="text-zinc-400 text-xs">Sujet : le nom à suivre dans l'app ntfy (choisis-le long, il sert de mot de passe)</span>
-            <span className="flex gap-2 mt-1">
-              <input className={FIELD} value={s.topic} placeholder="gambitlab-…" onChange={(e) => set({ topic: e.target.value.replace(/[^A-Za-z0-9_-]/g, "") })} />
-              <Button
-                onClick={() => {
-                  const bytes = crypto.getRandomValues(new Uint8Array(9));
-                  set({ topic: `gambitlab-${[...bytes].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 14)}` });
-                }}
-                title="Tirer un sujet au hasard"
-              >
-                <Shuffle className="w-4 h-4" />
+    <div className="grid xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
+      <div className="space-y-4">
+        <Panel title="Alertes sur ton téléphone">
+          <div className="space-y-3 text-sm">
+            <label className="flex items-center gap-3">
+              <input type="checkbox" className="w-5 h-5 accent-red-600" checked={s.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+              <span>Envoyer les alertes</span>
+            </label>
+            <fieldset className="space-y-1.5">
+              <legend className="text-zinc-400 text-xs mb-1">Quand prévenir</legend>
+              {Object.entries(data.kinds).map(([k, label]) => (
+                <label key={k} className="flex items-center gap-3">
+                  <input type="checkbox" className="w-4 h-4 accent-red-600" checked={s.kinds[k] ?? true} onChange={(e) => set({ kinds: { ...s.kinds, [k]: e.target.checked } })} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button kind="primary" onClick={() => save()} disabled={!dirty}>
+                Enregistrer
               </Button>
-            </span>
-          </label>
-          <fieldset className="space-y-1.5">
-            <legend className="text-zinc-400 text-xs mb-1">Quand prévenir</legend>
-            {Object.entries(data.kinds).map(([k, label]) => (
-              <label key={k} className="flex items-center gap-3">
-                <input type="checkbox" className="w-4 h-4 accent-red-600" checked={s.kinds[k] ?? true} onChange={(e) => set({ kinds: { ...s.kinds, [k]: e.target.checked } })} />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button kind="primary" onClick={save} disabled={!draft}>
-              Enregistrer
-            </Button>
-            <Button onClick={() => api<{ ok: boolean }>("hub/alerts/test", {}).then((r) => setFlash(r.ok ? "Test envoyé : regarde ton téléphone." : "Échec de l'envoi : vérifie le serveur et le sujet (enregistre d'abord)."))} disabled={!data.settings.topic}>
-              <BellRing className="w-4 h-4" /> Envoyer un test
-            </Button>
+              <Button onClick={() => api<{ ok: boolean }>("hub/alerts/test", {}).then((r) => setFlash(r.ok ? "Test envoyé : regarde ton téléphone." : "Échec de l'envoi sur tous les canaux. Vérifie-les (et enregistre d'abord)."))} disabled={!anyChannel}>
+                <BellRing className="w-4 h-4" /> Envoyer un test
+              </Button>
+            </div>
+            {flash && <p className="text-emerald-300">{flash}</p>}
+            {data.settings.enabled && !anyChannel && <p className="text-amber-300">Les alertes sont activées mais aucun canal n'est réglé : rien ne peut partir.</p>}
           </div>
-          {flash && <p className="text-emerald-300">{flash}</p>}
-          {data.settings.enabled && !data.settings.topic && <p className="text-amber-300">Les alertes sont activées mais sans sujet : rien ne peut partir. Choisis un sujet et enregistre.</p>}
-          <div className="rounded-xl bg-white/[0.03] p-3 text-xs text-zinc-300 space-y-1">
-            <p className="font-semibold text-zinc-100">Sur l'iPhone, dans l'app ntfy :</p>
-            <p>1. Réglages de l'iPhone → Notifications → ntfy : autoriser, avec les bannières.</p>
-            <p>
-              2. « + » → sujet <b className="select-all">{s.topic || "(choisis-en un)"}</b> → activer « Use another server » → <b className="select-all">{s.publicUrl || "l'adresse publique ci-dessus"}</b>, exactement (https, sans barre à la fin).
+        </Panel>
+
+        <Panel title="Discord" right={dSet ? <span className="text-xs text-emerald-300">réglé</span> : null}>
+          <div className="space-y-2 text-sm">
+            <p className="text-xs text-zinc-400">
+              Le plus simple sur iPhone. Dans ton serveur Discord : un salon privé → Modifier le salon → Intégrations → Webhooks → Nouveau webhook → « Copier l'URL du webhook ». Colle-la ici. Les notifications de l'app Discord font le reste.
             </p>
-            <p>3. Ici : Enregistrer, puis « Envoyer un test ».</p>
-            <p className="text-zinc-500">
-              Un iPhone ne garde pas de connexion ouverte : ton serveur ntfy prévient ntfy.sh, qui réveille l'app par Apple, puis l'app vient lire le message chez toi. Il faut donc que l'adresse saisie dans l'app soit exactement celle du serveur, sinon l'iPhone ne reçoit rien app fermée. Si ça ne marche toujours pas : « Passer par ntfy.sh à la place ». Une panne complète du serveur ne peut pas être signalée par lui-même.
+            <input className={FIELD} value={discord} placeholder={dSet ? "Lien enregistré (colle un nouveau pour le changer)" : "https://discord.com/api/webhooks/…"} onChange={(e) => setDiscord(e.target.value.trim())} />
+            {dSet && (
+              <button type="button" className="text-xs text-red-300 hover:underline" onClick={() => save({ discord: "-" })}>
+                Retirer Discord
+              </button>
+            )}
+          </div>
+        </Panel>
+
+        <Panel title="Telegram" right={tSet && data.settings.telegramChat ? <span className="text-xs text-emerald-300">réglé</span> : tSet ? <span className="text-xs text-amber-300">conversation à trouver</span> : null}>
+          <div className="space-y-2 text-sm">
+            <p className="text-xs text-zinc-400">
+              Dans Telegram, écris à @BotFather → /newbot → choisis un nom : il te donne un jeton. Colle-le ici et enregistre, puis envoie n'importe quel message à ton nouveau bot et clique « Trouver la conversation ».
+            </p>
+            <input className={FIELD} value={token} placeholder={tSet ? "Jeton enregistré (colle un nouveau pour le changer)" : "123456789:AA…"} onChange={(e) => setToken(e.target.value.trim())} />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button disabled={!tSet} onClick={() => api<{ chat: string }>("hub/alerts/telegram-chat", {}).then((r) => (setFlash(`Conversation trouvée (${r.chat}).`), reload())).catch((e: Error) => setFlash(e.message))}>
+                Trouver la conversation
+              </Button>
+              {data.settings.telegramChat && <span className="text-xs text-zinc-400">conversation {data.settings.telegramChat}</span>}
+              {tSet && (
+                <button type="button" className="text-xs text-red-300 hover:underline" onClick={() => save({ telegramToken: "-", telegramChat: "" })}>
+                  Retirer Telegram
+                </button>
+              )}
+            </div>
+          </div>
+        </Panel>
+
+        <Panel title="ntfy" right={data.settings.topic ? <span className="text-xs text-emerald-300">réglé</span> : null}>
+          <div className="space-y-2 text-sm">
+            <label className="block">
+              <span className="text-zinc-400 text-xs">Serveur (vu depuis le serveur GambitLab)</span>
+              <input className={`${FIELD} mt-1`} value={s.url} onChange={(e) => set({ url: e.target.value })} />
+            </label>
+            <label className="block">
+              <span className="text-zinc-400 text-xs">Le même serveur, tel que ton téléphone le voit</span>
+              <input className={`${FIELD} mt-1`} value={s.publicUrl} placeholder="https://ntfy.sh" onChange={(e) => set({ publicUrl: e.target.value.trim() })} />
+            </label>
+            <Button kind="ghost" onClick={() => set({ url: "https://ntfy.sh", publicUrl: "https://ntfy.sh" })}>
+              Passer par ntfy.sh
+            </Button>
+            <label className="block">
+              <span className="text-zinc-400 text-xs">Sujet (vide = pas de ntfy)</span>
+              <span className="flex gap-2 mt-1">
+                <input className={FIELD} value={s.topic} placeholder="gambitlab-…" onChange={(e) => set({ topic: e.target.value.replace(/[^A-Za-z0-9_-]/g, "") })} />
+                <Button
+                  onClick={() => {
+                    const bytes = crypto.getRandomValues(new Uint8Array(12));
+                    set({ topic: `gambitlab-${[...bytes].map((b) => (b % 36).toString(36)).join("")}` });
+                  }}
+                  title="Tirer un sujet au hasard"
+                >
+                  <Shuffle className="w-4 h-4" />
+                </Button>
+              </span>
+            </label>
+            <p className="text-xs text-zinc-500">
+              Sur iPhone, ntfy ne réveille pas toujours l'app : si les messages n'arrivent que quand l'app est ouverte, préfère Discord ou Telegram. Une panne complète du serveur ne peut pas être signalée par lui-même.
             </p>
           </div>
-        </div>
-      </Panel>
+        </Panel>
+      </div>
       <Panel title="Dernières alertes">
         {data.sent.length ? (
           <ul className="text-sm space-y-1">

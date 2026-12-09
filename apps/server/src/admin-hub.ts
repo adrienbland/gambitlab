@@ -409,7 +409,13 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
   app.get<{ Querystring: { days?: string } }>("/admin/api/hub/visits", pre, async (request) => deps.visits.report(Math.max(1, Math.min(365, Number(request.query.days) || 30))));
 
   // ------------------------------------------------------------------ alerts
-  app.get("/admin/api/hub/alerts", pre, async () => ({ settings: deps.alerts.settings(), kinds: ALERT_KINDS, sent: deps.alerts.sent() }));
+  app.get("/admin/api/hub/alerts", pre, async () => ({ settings: deps.alerts.publicSettings(), kinds: ALERT_KINDS, sent: deps.alerts.sent() }));
+  app.post("/admin/api/hub/alerts/telegram-chat", pre, async (_request, reply) => {
+    const chat = await deps.alerts.findTelegramChat();
+    if (!chat) return reply.status(404).send({ error: "Aucun message trouvé : envoie d'abord un message à ton bot dans Telegram, puis réessaie." });
+    hub.audit("alerts", null, "conversation Telegram trouvée");
+    return { ok: true, chat };
+  });
   app.post<{ Body: Record<string, unknown> }>("/admin/api/hub/alerts", { preHandler: requireAdmin, bodyLimit: 4096 }, async (request, reply) => {
     let next;
     try {
@@ -417,8 +423,8 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
     } catch (e) {
       return reply.status(400).send({ error: (e as Error).message });
     }
-    hub.audit("alerts", null, `${next.enabled ? "activées" : "coupées"} · ${next.topic || "sans sujet"}`);
-    return next;
+    hub.audit("alerts", null, `${next.enabled ? "activées" : "coupées"} · ${[next.topic && "ntfy", next.discord && "Discord", next.telegramToken && "Telegram"].filter(Boolean).join(", ") || "aucun canal"}`);
+    return deps.alerts.publicSettings();
   });
   app.post("/admin/api/hub/alerts/test", pre, async () => ({ ok: await deps.alerts.test() }));
 
