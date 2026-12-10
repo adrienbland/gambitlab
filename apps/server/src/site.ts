@@ -197,6 +197,22 @@ export function registerSiteRoutes(
       .send(readAsset(name));
   });
 
+  // For search engines: what to index, and the list of public pages
+  const SITE_URL = "https://gambitlab.fr";
+  const PUBLIC_PAGES = ["/", "/aide", "/nouveautes", "/contact", "/confidentialite", "/mentions-legales", "/conditions", "/licences", "/signature-du-code"];
+  app.get("/robots.txt", async (_request, reply) =>
+    reply
+      .type("text/plain; charset=utf-8")
+      .header("Cache-Control", "public, max-age=86400")
+      .send(test ? "User-agent: *\nDisallow: /\n" : `User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /ancien\n\nSitemap: ${SITE_URL}/sitemap.xml\n`),
+  );
+  app.get("/sitemap.xml", async (_request, reply) =>
+    reply
+      .type("application/xml; charset=utf-8")
+      .header("Cache-Control", "public, max-age=86400")
+      .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PUBLIC_PAGES.map((p) => `  <url><loc>${SITE_URL}${p}</loc></url>`).join("\n")}\n</urlset>\n`),
+  );
+
   // The home page (the redesign, 0.7.43); /v2 was its address while it was a prototype
   app.get("/", async (_request, reply) =>
     reply

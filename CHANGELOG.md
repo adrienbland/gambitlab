@@ -2,6 +2,14 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.44] - 2026-12-10
+
+### Corrigé
+- **Admin, Alertes** : les robots qui scannent le site (recherche de .env, WordPress, etc.) ne déclenchent plus d'alerte « vague d'erreurs » : seules comptent les erreurs vues par l'app et les vraies pannes du serveur.
+
+### Ajouté
+- **Site** : robots.txt et sitemap.xml, pour le référencement du nouvel accueil.
+
 ## [0.7.43] - 2026-12-09
 
 ### Changé

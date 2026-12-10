@@ -386,7 +386,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.43";
+const SERVER_VERSION = "0.7.44";
 /**
  * The oldest app version that still speaks this server's protocol. Raise it ONLY when a release
  * changes what the app and the server say to each other (routes, messages, saved data): every
