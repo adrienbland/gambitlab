@@ -2,6 +2,13 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.45] - 2026-12-10
+
+### Sécurité
+- **Site** : les navigateurs gardent en mémoire qu'il faut toujours passer en HTTPS (HSTS).
+- **App installée** : une politique de sécurité du contenu (CSP) empêche tout script qui ne vient pas de l'app elle-même, comme la version web.
+- **Serveur** : sauvegarde complète et vérifiée des données chaque nuit, sur un autre disque, avec alerte Discord si elle échoue.
+
 ## [0.7.44] - 2026-12-10
 
 ### Corrigé

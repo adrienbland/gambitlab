@@ -386,7 +386,7 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.44";
+const SERVER_VERSION = "0.7.45";
 /**
  * The oldest app version that still speaks this server's protocol. Raise it ONLY when a release
  * changes what the app and the server say to each other (routes, messages, saved data): every
@@ -443,6 +443,8 @@ app.addHook("onSend", async (_request, reply, payload) => {
     .header("X-Content-Type-Options", "nosniff")
     .header("X-Frame-Options", "DENY")
     .header("Referrer-Policy", "no-referrer");
+  // HTTPS only, remembered by browsers for 180 days (not on the test server, plain HTTP on Tailscale)
+  if (SITE_ENV !== "test") reply.header("Strict-Transport-Security", "max-age=15552000");
   if (!reply.hasHeader("Content-Security-Policy")) {
     reply.header(
       "Content-Security-Policy",
