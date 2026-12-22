@@ -94,6 +94,15 @@
     rgba(148, 163, 184, 0.18) !important;
 }
 
+/* Only possible if the opponent's move allows it: a small dot, nothing on our own pieces until
+   pointed at */
+.cg-wrap cg-board square.premove-dest.unlikely:not(:hover) {
+  background: radial-gradient(rgba(148, 163, 184, 0.45) 9%, transparent 11%) !important;
+}
+.cg-wrap cg-board square.oc.premove-dest.unlikely:not(:hover) {
+  background: none !important;
+}
+
 /* Board themes: a8 (top-left of each 2x2 tile) is light, so a1 is dark */
 .board-themed cg-board {
   background-color: var(--sq-dark);

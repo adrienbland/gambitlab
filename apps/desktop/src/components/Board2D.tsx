@@ -216,30 +216,44 @@ export const Board2D = memo(function Board2D({
   orientationRef.current = orientation;
   const colorRef = useRef(effectiveColor);
   colorRef.current = effectiveColor;
+  const premovesRef = useRef(premoves);
+  premovesRef.current = premoves;
+  /** Position last given to chessground, before the waiting moves */
+  const drawnFen = useRef(fen);
+  /** Where the right button went down: a click there cancels the waiting moves, a drag draws */
+  const rightPress = useRef<{ x: number; y: number } | null>(null);
 
-  /**
-   * Squares offered for a premove, from the pieces as shown (queued moves included): rays stop at
-   * the first piece instead of crossing the whole board.
-   */
-  const refreshPremoveDests = (api: Api) => {
-    const color = colorRef.current;
-    if (!color) return;
-    const castling = fenRef.current.split(" ")[2] ?? "-";
-    const dests = premoveDests(`${writeFen(api.state.pieces)} ${color === "white" ? "w" : "b"} ${castling} - 0 1`, color);
-    api.set({ premovable: { customDests: dests as unknown as Map<Key, Key[]> } });
+  const unlikelyRef = useRef(new Map<string, Set<string>>());
+  /** Squares of the waiting moves */
+  const marksRef = useRef(new Map<Key, string>());
+
+  /** The waiting moves, and the premove squares that are only a bet (drawn more quietly) */
+  const paintMarks = (api: Api) => {
+    const marks = new Map(marksRef.current);
+    const from = api.state.selected;
+    for (const k of (from && unlikelyRef.current.get(from)) || []) marks.set(k as Key, `${marks.get(k as Key) ?? ""} unlikely`.trim());
+    api.set({ highlight: { custom: marks } });
   };
 
-  /** Shows the waiting moves on top of the real position; drops them if they no longer fit. */
-  const showQueue = (api: Api) => {
-    // From the real position each time, then only the squares that differ change (no animation)
-    const pieces = readFen(fenRef.current);
+  /** Squares offered for a premove, from the pieces as shown (waiting moves included). */
+  const refreshPremoveDests = (api: Api) => {
+    const color = colorRef.current;
+    // On our own turn only legal moves count: chessground would otherwise draw both
+    const waiting = premovesRef.current && color && api.state.turnColor !== color;
+    const castling = fenRef.current.split(" ")[2] ?? "-";
+    const found = waiting ? premoveDests(`${writeFen(api.state.pieces)} ${color === "white" ? "w" : "b"} ${castling} - 0 1`, color) : undefined;
+    unlikelyRef.current = found?.unlikely ?? new Map();
+    api.set({ premovable: { customDests: found?.dests as unknown as Map<Key, Key[]> | undefined } });
+    paintMarks(api);
+  };
+
+  /** A position with moves played on it, whatever stands on their squares; null if a piece is gone. */
+  const withMoves = (position: string, moves: Premove[]) => {
+    const pieces = readFen(position);
     const marks = new Map<Key, string>();
-    for (const { orig, dest } of queueRef.current) {
+    for (const { orig, dest } of moves) {
       const piece = pieces.get(orig);
-      if (!piece || piece.color !== colorRef.current) {
-        clearQueue(api);
-        return;
-      }
+      if (!piece || piece.color !== colorRef.current) return null;
       const castle = castling(orig, dest, piece);
       const to = castle?.king ?? dest;
       const promoted: Piece =
@@ -254,14 +268,24 @@ export const Board2D = memo(function Board2D({
       marks.set(orig, "current-premove");
       marks.set(to, "current-premove");
     }
+    return { pieces, marks };
+  };
+
+  /** Shows the waiting moves on top of the real position; drops them if they no longer fit. */
+  const showQueue = (api: Api) => {
+    let view = withMoves(fenRef.current, queueRef.current);
+    if (!view) {
+      queueRef.current = [];
+      view = withMoves(fenRef.current, [])!;
+    }
     const diff: PiecesDiff = new Map();
-    for (const k of new Set([...api.state.pieces.keys(), ...pieces.keys()])) {
+    for (const k of new Set([...api.state.pieces.keys(), ...view.pieces.keys()])) {
       const a = api.state.pieces.get(k);
-      const b = pieces.get(k);
+      const b = view.pieces.get(k);
       if (a?.role !== b?.role || a?.color !== b?.color) diff.set(k, b);
     }
     if (diff.size) api.setPieces(diff);
-    api.set({ highlight: { custom: marks } });
+    marksRef.current = view.marks;
     refreshPremoveDests(api);
     setQueued(queueRef.current.length);
   };
@@ -291,6 +315,11 @@ export const Board2D = memo(function Board2D({
       selectable: {
         enabled: true,
       },
+      events: {
+        select: () => {
+          if (cgRef.current && premovesRef.current) paintMarks(cgRef.current);
+        },
+      },
       premovable: {
         enabled: premoves,
         showDests: true,
@@ -310,6 +339,8 @@ export const Board2D = memo(function Board2D({
       drawable: {
         enabled: true,
         visible: true,
+        // The arrow goes to the square under the pointer, not to the nearest queen or knight move
+        defaultSnapToValidMove: false,
         autoShapes: autoShapes.map((sh) => knightArrow(sh, orientation)),
         // Arrows drawn by hand: a knight's move becomes an L; drawing it again removes it
         onChange: (shapes) => {
@@ -345,6 +376,9 @@ export const Board2D = memo(function Board2D({
         showDests,
         events: {
           after: (orig, dest) => {
+            // Arrows were about the move just played
+            cgRef.current?.setShapes([]);
+            handLs.current.clear();
             if (isPromotionMove(fenRef.current, orig, dest)) {
               if (autoQueenRef.current) {
                 onMoveRef.current(`${orig}${dest}q`);
@@ -376,15 +410,51 @@ export const Board2D = memo(function Board2D({
 
   // Update position & legal moves ONLY when board state actually changes
   useEffect(() => {
-    if (!cgRef.current) return;
-    cgRef.current.set({
-      fen,
+    const api = cgRef.current;
+    if (!api) return;
+    const allowed = premoves && Boolean(effectiveColor);
+    if (!allowed) queueRef.current = [];
+
+    // The opponent has moved: the first waiting move goes if it is legal now
+    let send: string | undefined;
+    if (queueRef.current.length && turnColor === effectiveColor) {
+      const next = queueRef.current[0]!;
+      const piece = readFen(fen).get(next.orig);
+      const castle = piece ? castling(next.orig, next.dest, piece) : null;
+      const targets = dests.get(next.orig) ?? [];
+      const dest = [next.dest, castle?.king, castle?.rookFrom].find((d) => d && targets.includes(d));
+      if (piece?.color === effectiveColor && dest) send = `${next.orig}${dest}${isPromotionMove(fen, next.orig, dest) ? "q" : ""}`;
+      else queueRef.current = [];
+    }
+    // Position and waiting moves go in one step: pieces never travel back to their real square
+    let view = withMoves(fen, queueRef.current);
+    if (!view) {
+      queueRef.current = [];
+      view = withMoves(fen, [])!;
+    }
+    if (send) {
+      queueRef.current = queueRef.current.slice(1);
+      view.marks = withMoves(writeFen(withMoves(fen, [{ orig: send.slice(0, 2) as Key, dest: send.slice(2, 4) as Key }])!.pieces), queueRef.current)?.marks ?? new Map();
+    }
+    marksRef.current = view.marks;
+
+    // Arrows drawn by hand: chessground wipes them with every position it is given. They stay
+    // while the game goes on (opponent's move, waiting moves), and leave when it jumps elsewhere.
+    const moveNumber = (f: string) => Number(f.split(" ")[5] ?? 0) * 2 + (f.split(" ")[1] === "b" ? 1 : 0);
+    const step = moveNumber(fen) - moveNumber(drawnFen.current);
+    const keep = fen === drawnFen.current || (allowed && step >= 0 && step <= 2);
+    if (!keep) handLs.current.clear();
+    drawnFen.current = fen;
+
+    api.set({
+      fen: writeFen(view.pieces),
       orientation,
       turnColor,
-      check: isCheck,
+      check: isCheck && !send,
       lastMove: lastMove as [Key, Key] | undefined,
       highlight: { lastMove: highlightLastMove, check: true },
       animation: { enabled: animationMs > 0, duration: animationMs },
+      drawable: { shapes: keep ? api.state.drawable.shapes : [] },
       movable: {
         free: false,
         color: effectiveColor,
@@ -393,33 +463,9 @@ export const Board2D = memo(function Board2D({
       },
       premovable: { enabled: premoves },
     });
-    const api = cgRef.current;
-    if (!premoves || !effectiveColor) {
-      if (queueRef.current.length) clearQueue(api);
-      return;
-    }
-    if (!queueRef.current.length) {
-      refreshPremoveDests(api);
-      return;
-    }
-    if (turnColor === effectiveColor) {
-      // The opponent has moved: the first waiting move goes if it is still legal
-      const [next, ...rest] = queueRef.current;
-      const piece = api.state.pieces.get(next!.orig);
-      const castle = piece ? castling(next!.orig, next!.dest, piece) : null;
-      const targets = dests.get(next!.orig) ?? [];
-      const dest = [next!.dest, castle?.king, castle?.rookFrom].find((d) => d && targets.includes(d));
-      if (!piece || !dest) {
-        clearQueue(api);
-        return;
-      }
-      queueRef.current = rest;
-      setQueued(rest.length);
-      api.set({ highlight: { custom: new Map() } });
-      onMoveRef.current(`${next!.orig}${dest}${isPromotionMove(fen, next!.orig, dest) ? "q" : ""}`);
-      return;
-    }
-    showQueue(api);
+    refreshPremoveDests(api);
+    setQueued(queueRef.current.length);
+    if (send) onMoveRef.current(send);
   }, [
     premoves,
     fen,
@@ -447,6 +493,36 @@ export const Board2D = memo(function Board2D({
     onMoveRef.current(`${orig}${dest}${piece}`);
   };
 
+  /** While a knight's move is being drawn, show the L it will become instead of a straight arrow. */
+  const previewKnightArrow = () => {
+    // Chessground creates the drawing in its own handler, just after this one
+    setTimeout(() => {
+        const cur = cgRef.current?.state.drawable.current;
+        if (!cur) return;
+        const brush = cur.brush;
+        const asL = () => (cur.dest ? knightArrow({ orig: cur.orig, dest: cur.dest, brush }, orientationRef.current).customSvg : undefined);
+        Object.defineProperty(cur, "customSvg", { configurable: true, get: asL });
+        Object.defineProperty(cur, "brush", { configurable: true, get: () => (asL() && rightPress.current ? undefined : brush) });
+    });
+  };
+
+  useEffect(() => {
+    // Before chessground's own handler, which turns the drawing into an arrow or a circle
+    const onUp = (e: MouseEvent) => {
+      const from = rightPress.current;
+      const api = cgRef.current;
+      if (e.button !== 2 || !from) return;
+      rightPress.current = null;
+      // A right click (no drag) empties the waiting moves, as on Lichess; a drag only draws
+      if (!api || !queueRef.current.length || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
+      api.state.drawable.current = undefined;
+      clearQueue(api);
+    };
+    document.addEventListener("mouseup", onUp, { capture: true });
+    return () => document.removeEventListener("mouseup", onUp, { capture: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const colors = BOARD_THEMES.find((t) => t.id === theme) ?? BOARD_THEMES[0];
 
   const handlePromotionCancel = () => {
@@ -470,18 +546,16 @@ export const Board2D = memo(function Board2D({
       // Chessground caches its bounds; layout shifts (bot bubble, banners) make them stale.
       onMouseDownCapture={(e) => {
         cgRef.current?.state.dom.bounds.clear();
+        if (e.button === 2) {
+          rightPress.current = { x: e.clientX, y: e.clientY };
+          previewKnightArrow();
+        }
         // Middle click (wheel) wipes the arrows and circles drawn by hand, without scrolling
         if (e.button === 1) {
           e.preventDefault();
           cgRef.current?.setShapes([]);
           handLs.current.clear();
         }
-      }}
-      onContextMenu={(e) => {
-        // Right click empties the waiting moves, as on Lichess
-        if (!queueRef.current.length || !cgRef.current) return;
-        e.preventDefault();
-        clearQueue(cgRef.current);
       }}
       onTouchStartCapture={() => cgRef.current?.state.dom.bounds.clear()}
     >

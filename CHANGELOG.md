@@ -2,6 +2,13 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.46] - 2026-12-22
+
+### Corrigé
+- **Coups en avance** : tous les coups que la pièce peut faire sont acceptés, pas seulement ceux déjà possibles. Tu peux prévoir une **reprise sur ta propre pièce**, une prise de pion en diagonale, ou un coup à travers une pièce qui va bouger. Les cases qui dépendent du coup adverse sont affichées plus discrètement.
+- **Coups en avance en échec** : à ton tour, seuls les vrais coups possibles sont affichés.
+- **Flèches** : elles restent quand l'adversaire joue ou écrit, visent exactement la case sous la souris, et celle du cavalier se dessine directement en L. En dessiner une n'annule plus les coups en avance (un simple clic droit, si).
+
 ## [0.7.45] - 2026-12-10
 
 ### Sécurité

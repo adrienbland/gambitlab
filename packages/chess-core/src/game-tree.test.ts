@@ -218,20 +218,33 @@ describe("game accuracy", () => {
 
 import { premoveDests } from "./premove.js";
 describe("premoveDests", () => {
-  it("n'offre la diagonale d'un pion que là où une pièce se trouve", () => {
+  const likely = (fen: string, sq: string) => {
+    const { dests, unlikely } = premoveDests(fen, "white");
+    return (dests.get(sq) ?? []).filter((t) => !unlikely.get(sq)?.has(t)).sort();
+  };
+  it("accepte les deux diagonales d'un pion, et signale celle qui est vide", () => {
     // Pion blanc e4, pièce noire en d5, f5 vide
-    const d = premoveDests("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "white");
-    expect(d.get("e4")?.sort()).toEqual(["d5", "e5"]);
+    const fen = "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1";
+    expect(premoveDests(fen, "white").dests.get("e4")?.sort()).toEqual(["d5", "e5", "f5"]);
+    expect(likely(fen, "e4")).toEqual(["d5", "e5"]);
   });
-  it("ne propose jamais une case occupée par une pièce à soi", () => {
-    // Tour a1 derrière le pion a2, fou c1 derrière le pion b2 ; pion e4 avec un pion blanc en d5
-    const d = premoveDests("4k3/8/8/3P4/4P3/8/PP6/R1B1K3 w - - 0 1", "white");
-    expect(d.get("a1")?.includes("a2")).toBe(false);
-    expect(d.get("c1")?.includes("b2")).toBe(false);
-    expect(d.get("e4")).toEqual(["e5"]);
+  it("accepte de reprendre sur une pièce à soi, sans la montrer comme à portée", () => {
+    const fen = "4k3/8/2n5/4P3/8/5N2/8/4K3 b - - 0 1";
+    expect(premoveDests(fen, "white").dests.get("f3")).toContain("e5");
+    expect(likely(fen, "f3")).not.toContain("e5");
   });
-  it("n'offre pas la case devant un pion quand elle est occupée", () => {
-    const d = premoveDests("4k3/8/8/4p3/4P3/8/8/4K3 w - - 0 1", "white");
-    expect(d.has("e4")).toBe(false);
+  it("traverse les pièces qui peuvent partir", () => {
+    const fen = "4k3/8/8/8/3n4/8/8/3QK3 b - - 0 1";
+    expect(premoveDests(fen, "white").dests.get("d1")).toContain("d8");
+    expect(likely(fen, "d1")).toContain("d4");
+    expect(likely(fen, "d1")).not.toContain("d5");
+  });
+  it("accepte d'avancer un pion bloqué, et le double pas depuis sa rangée", () => {
+    expect(premoveDests("4k3/8/8/4p3/4P3/8/8/4K3 b - - 0 1", "white").dests.get("e4")).toContain("e5");
+    expect(premoveDests("4k3/8/8/8/8/4p3/4P3/4K3 b - - 0 1", "white").dests.get("e2")).toContain("e4");
+  });
+  it("n'offre le roque que s'il est encore permis", () => {
+    expect(premoveDests("4k3/8/8/8/8/8/8/4K2R b K - 0 1", "white").dests.get("e1")).toContain("g1");
+    expect(premoveDests("4k3/8/8/8/8/8/8/4K2R b - - 0 1", "white").dests.get("e1")).not.toContain("g1");
   });
 });
