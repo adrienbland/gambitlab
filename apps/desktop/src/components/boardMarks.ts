@@ -8,6 +8,7 @@ import type { Key } from "chessground/types";
  *   right drag   an arrow (orange; Ctrl red, Shift green, Alt blue)
  *   right click  a square (red; Ctrl orange, Shift green, Alt blue)
  *   the same again removes it, another colour repaints it; a left click on the board clears all
+ *   each position keeps its own: they leave with the next move and come back with the position
  */
 export type MarkColor = "orange" | "red" | "green" | "blue";
 export interface Mark {
@@ -16,7 +17,7 @@ export interface Mark {
   color: MarkColor;
 }
 
-const ARROW: Record<MarkColor, string> = { orange: "#ffaa00", red: "#f8553f", green: "#9fcf3f", blue: "#48c1f9" };
+const ARROW: Record<MarkColor, string> = { orange: "#ffaa00", red: "#f8553f", green: "#a8cb45", blue: "#58beee" };
 
 export function markColor(e: { ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }, arrow: boolean): MarkColor {
   if (e.altKey) return "blue";
@@ -47,20 +48,5 @@ export function markArrow(m: Mark, orientation: "white" | "black"): DrawShape | 
     ? [[36, -11], [211, -11], [211, 64], [226, 64], [200, 100], [174, 64], [189, 64], [189, 11], [36, 11]]
     : [[36, -11], [len - 36, -11], [len - 36, -26], [len, 0], [len - 36, 26], [len - 36, 11], [36, 11]];
   const points = outline.map(([a, b]) => `${(50 + a! * u[0]! + b! * v[0]!).toFixed(1)},${(50 + a! * u[1]! + b! * v[1]!).toFixed(1)}`).join(" ");
-  return { orig: m.orig, customSvg: { html: `<polygon data-mark="${m.orig}${m.dest}" points="${points}" fill="${ARROW[m.color]}" opacity="0.8"/>`, center: "orig" } };
-}
-
-/** Half-moves since the start of the game, from the end of a FEN. */
-const ply = (fen: string) => Number(fen.split(" ")[5] ?? 0) * 2 + (fen.split(" ")[1] === "b" ? 1 : 0);
-const cells = (fen: string) =>
-  fen.split(" ")[0]!.replace(/\d/g, (n) => ".".repeat(+n)).replace(/\//g, "");
-/** Whether a position is the same game going on: the move just played, or that move and its answer. */
-export function goesOn(before: string, after: string): boolean {
-  const step = ply(after) - ply(before);
-  if (step < 0 || step > 2) return false;
-  const a = cells(before);
-  const b = cells(after);
-  let changed = 0;
-  for (let i = 0; i < 64; i++) if (a[i] !== b[i]) changed++;
-  return changed <= step * 4;
+  return { orig: m.orig, customSvg: { html: `<polygon data-mark="${m.orig}${m.dest}" points="${points}" fill="${ARROW[m.color]}" opacity="0.7"/>`, center: "orig" } };
 }

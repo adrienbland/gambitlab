@@ -4030,7 +4030,6 @@ export function App() {
                 highlightLastMove={settings.highlightLastMove && !storyDark}
                 animationMs={settings.animationMs}
                 autoQueen={settings.autoQueen}
-                marksByPosition={screen === "analysis"}
                 marksOwner={screen === "multiplayer_match" ? room?.gameId : tree}
                 premoves={settings.premoves && (screen === "bot_match" || screen === "multiplayer_match")}
                 autoShapes={poisonSquare ? [...shapes, { orig: poisonSquare, brush: "purple" }] : shapes}

@@ -7,7 +7,7 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ### Corrigé
 - **Coups en avance** : tous les coups que la pièce peut faire sont acceptés, pas seulement ceux déjà possibles. Tu peux prévoir une **reprise sur ta propre pièce**, une prise de pion en diagonale, ou un coup à travers une pièce qui va bouger. Les cases qui dépendent du coup adverse sont affichées plus discrètement.
 - **Coups en avance en échec** : à ton tour, seuls les vrais coups possibles sont affichés.
-- **Flèches comme sur Chess.com** : elles ne s'effacent plus toutes seules. Elles restent quand l'adversaire joue ou écrit, et partent toutes d'un clic gauche sur l'échiquier. Clic droit et glisser : une flèche orange. Clic droit : une case rouge. Le même geste l'enlève. Ctrl, Maj et Alt changent la couleur. En analyse, chaque position garde ses flèches. En dessiner une n'annule plus les coups en avance (un simple clic droit, si).
+- **Flèches comme sur Chess.com** : elles ne s'effacent plus toutes seules au bout de quelques secondes. Chaque position garde les siennes : elles se cachent quand un coup est joué et reviennent si tu recules. Un clic gauche sur l'échiquier les efface toutes. Clic droit et glisser : une flèche orange, en L pour le cavalier. Clic droit : une case rouge. Le même geste l'enlève. Ctrl, Maj et Alt changent la couleur. Avec des coups en avance, le clic droit les annule.
 
 ## [0.7.45] - 2026-12-10
 
