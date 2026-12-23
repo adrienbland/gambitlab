@@ -119,7 +119,11 @@ export function createAlerts(file: string, deps: { db: Database.Database; monito
       void send("contact", "Message de contact", contacts[0]!.text.slice(0, 200));
     }
     const recent = deps.monitor.events({ problems: true, limit: 500 }).filter((e) => now - e.t < 10 * 60_000);
-    const errors = recent.filter((e) => e.kind !== "admin_login_failed" && e.kind !== "engine_failure" && (e.status ?? 0) !== 426 && (e.status ?? 0) !== 401);
+    // Only what touches players: errors seen by the app, and real server failures (5xx). Robots
+    // probing for .env, WordPress or heap dumps get 404s by the dozen: noise, not an alert
+    const errors = recent.filter(
+      (e) => e.kind !== "admin_login_failed" && e.kind !== "engine_failure" && (e.status ?? 0) !== 426 && (e.status ?? 0) !== 401 && (!!e.client || (e.status ?? 0) >= 500),
+    );
     if (errors.length >= 20) once("errors", 60 * 60_000, "Vague d'erreurs", `${errors.length} erreurs en 10 minutes (ex. ${errors[0]!.route ?? errors[0]!.kind} ${errors[0]!.status ?? ""}).`, 4);
     if (recent.some((e) => e.kind === "engine_failure")) once("engine", 30 * 60_000, "Moteur d'échecs en panne", "Stockfish ne répond plus : les analyses et les bots peuvent échouer.", 5);
     const failed = recent.filter((e) => e.kind === "admin_login_failed").length;

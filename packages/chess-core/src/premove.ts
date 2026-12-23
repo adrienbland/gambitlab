@@ -1,52 +1,67 @@
 import { attacks, pawnAttacks } from "chessops/attacks";
 import { parseFen } from "chessops/fen";
+import { SquareSet } from "chessops/squareSet";
 import type { Color, Square } from "chessops/types";
 import { makeSquare, squareFile, squareRank } from "chessops/util";
 
+export interface PremoveDests {
+  /** Every square a premove is accepted on */
+  dests: Map<string, string[]>;
+  /** Those that need the opponent's move to become possible: behind a piece, on one of ours, an empty diagonal for a pawn */
+  unlikely: Map<string, Set<string>>;
+}
+
 /**
- * Squares a piece may be premoved to, while it is the other side's turn. Sliders stop at the
- * first piece in their way (an enemy there may be taken), instead of the whole line drawn
- * through every piece. Squares held by our own pieces are never offered (Adrien found the ring
- * on them confusing). Pawns: one step onto an empty square, two from their first rank if both are, and a
- * diagonal only where an enemy piece stands: an empty one would almost never be possible. The king: around it and castling while it still has the right.
+ * Squares a piece may be premoved to, while it is the other side's turn. Everything the piece can
+ * reach by the way it moves is accepted, whatever stands there now: the opponent's move may open
+ * the line, or take the piece of ours we want to recapture on. Whether the move is legal is only
+ * known, and checked, once the opponent has played. `unlikely` lets the board show those squares
+ * more quietly than the ones already within reach.
  */
-export function premoveDests(fen: string, color: Color): Map<string, string[]> {
-  const out = new Map<string, string[]>();
+export function premoveDests(fen: string, color: Color): PremoveDests {
+  const out: PremoveDests = { dests: new Map(), unlikely: new Map() };
   const setup = parseFen(fen);
   if (setup.isErr) return out;
   const { board, castlingRights } = setup.value;
-  const occupied = board.occupied;
-  for (const sq of board[color]) {
+  const { occupied } = board;
+  const own = board[color];
+  const enemy = board[color === "white" ? "black" : "white"];
+  for (const sq of own) {
     const piece = board.get(sq)!;
-    const to: Square[] = [];
+    const all = new Set<Square>();
+    const now = new Set<Square>();
     if (piece.role === "pawn") {
       const dir = color === "white" ? 8 : -8;
       const one = sq + dir;
-      // Straight ahead only onto empty squares (a pawn never takes forward)
-      if (one >= 0 && one < 64 && !occupied.has(one)) {
-        to.push(one);
-        const start = color === "white" ? 1 : 6;
-        if (squareRank(sq) === start && !occupied.has(one + dir)) to.push(one + dir);
+      if (one >= 0 && one < 64) {
+        all.add(one);
+        if (!occupied.has(one)) now.add(one);
+        if (squareRank(sq) === (color === "white" ? 1 : 6)) {
+          all.add(one + dir);
+          if (!occupied.has(one) && !occupied.has(one + dir)) now.add(one + dir);
+        }
       }
-      for (const t of pawnAttacks(color, sq)) if (board[color === "white" ? "black" : "white"].has(t)) to.push(t);
+      for (const t of pawnAttacks(color, sq)) {
+        all.add(t);
+        if (enemy.has(t)) now.add(t);
+      }
     } else {
-      for (const t of attacks(piece, sq, occupied)) to.push(t);
-      if (piece.role === "king") {
-        const home = color === "white" ? 4 : 60;
-        if (sq === home) {
-          // Castling: the king's two squares
-          for (const rook of castlingRights) {
-            if (board.get(rook)?.color !== color || board.get(rook)?.role !== "rook") continue;
-            if (squareRank(rook) !== squareRank(sq)) continue;
-            to.push(squareFile(rook) > squareFile(sq) ? sq + 2 : sq - 2);
-          }
+      for (const t of attacks(piece, sq, SquareSet.empty())) all.add(t);
+      for (const t of attacks(piece, sq, occupied)) if (!own.has(t)) now.add(t);
+      if (piece.role === "king" && sq === (color === "white" ? 4 : 60)) {
+        // Castling: the king's two squares
+        for (const rook of castlingRights) {
+          const r = board.get(rook);
+          if (r?.color !== color || r.role !== "rook" || squareRank(rook) !== squareRank(sq)) continue;
+          const to = squareFile(rook) > squareFile(sq) ? sq + 2 : sq - 2;
+          all.add(to);
+          now.add(to);
         }
       }
     }
-    // Never onto our own pieces (castling keeps the king's two squares)
-    const own = board[color];
-    const ok = [...new Set(to)].filter((t) => !own.has(t));
-    if (ok.length) out.set(makeSquare(sq), ok.map(makeSquare));
+    if (!all.size) continue;
+    out.dests.set(makeSquare(sq), [...all].map(makeSquare));
+    out.unlikely.set(makeSquare(sq), new Set([...all].filter((t) => !now.has(t)).map(makeSquare)));
   }
   return out;
 }

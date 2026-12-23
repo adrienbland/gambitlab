@@ -94,6 +94,15 @@
     rgba(148, 163, 184, 0.18) !important;
 }
 
+/* Only possible if the opponent's move allows it: a small dot, nothing on our own pieces until
+   pointed at */
+.cg-wrap cg-board square.premove-dest.unlikely:not(:hover) {
+  background: radial-gradient(rgba(148, 163, 184, 0.45) 9%, transparent 11%) !important;
+}
+.cg-wrap cg-board square.oc.premove-dest.unlikely:not(:hover) {
+  background: none !important;
+}
+
 /* Board themes: a8 (top-left of each 2x2 tile) is light, so a1 is dark */
 .board-themed cg-board {
   background-color: var(--sq-dark);
@@ -364,6 +373,20 @@ body {
 }
 .cg-wrap cg-board square.selected {
   background-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+/* Squares coloured with a right click (boardMarks.ts), under the pieces */
+.cg-wrap cg-board square.mark-red {
+  background: rgba(235, 97, 80, 0.8) !important;
+}
+.cg-wrap cg-board square.mark-orange {
+  background: rgba(255, 170, 0, 0.8) !important;
+}
+.cg-wrap cg-board square.mark-green {
+  background: rgba(172, 206, 89, 0.8) !important;
+}
+.cg-wrap cg-board square.mark-blue {
+  background: rgba(82, 176, 220, 0.8) !important;
 }
 
 /* ------------------------------------------------------------------------------- Titles */

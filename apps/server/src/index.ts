@@ -364,9 +364,14 @@ await app.register(rateLimit, {
   timeWindow: "1 minute",
   keyGenerator: (request) => readClient(request.headers).client ?? request.ip,
 });
+/** The matched route, not the raw address: "/%61pi/x" is "/api/x" too. Files are matched by a wildcard: their address. */
+const asked = (request: FastifyRequest) => {
+  const route = request.routeOptions.url;
+  return route && !route.includes("*") ? route : request.url;
+};
 let served = { minute: 0, count: 0 };
 app.addHook("onRequest", async (request, reply) => {
-  if (!request.url.startsWith("/api/")) return;
+  if (!asked(request).startsWith("/api/")) return;
   const minute = Math.floor(Date.now() / 60_000);
   if (served.minute !== minute) served = { minute, count: 0 };
   if (++served.count > 6000) return reply.status(503).send({ error: "Serveur saturé, réessaie dans une minute." });
@@ -386,7 +391,8 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.43";
+/** From package.json, raised with the rest: a release is refused when the server answers another number */
+const SERVER_VERSION = (JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 /**
  * The oldest app version that still speaks this server's protocol. Raise it ONLY when a release
  * changes what the app and the server say to each other (routes, messages, saved data): every
@@ -397,8 +403,8 @@ const SERVER_VERSION = "0.7.43";
 const MIN_APP_VERSION = "0.7.34";
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, MIN_APP_VERSION);
 app.addHook("onRequest", async (request, reply) => {
-  // The site stays readable (legal pages, contact); the game services do not
-  const url = request.url;
+  // The site stays readable (legal pages, contact); the game services do not.
+  const url = asked(request);
   if (!url.startsWith("/api/") && !url.startsWith("/ws") && !url.startsWith("/updates/")) return;
   if (url.startsWith("/api/contact")) return;
   const id = readClient(request.headers);
@@ -443,6 +449,8 @@ app.addHook("onSend", async (_request, reply, payload) => {
     .header("X-Content-Type-Options", "nosniff")
     .header("X-Frame-Options", "DENY")
     .header("Referrer-Policy", "no-referrer");
+  // HTTPS only, remembered by browsers for 180 days (not on the test server, plain HTTP on Tailscale)
+  if (SITE_ENV !== "test") reply.header("Strict-Transport-Security", "max-age=15552000");
   if (!reply.hasHeader("Content-Security-Policy")) {
     reply.header(
       "Content-Security-Policy",

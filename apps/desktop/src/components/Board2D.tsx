@@ -5,6 +5,7 @@ import type { Api } from "chessground/api";
 import type { DrawShape } from "chessground/draw";
 import type { Key, Piece, PiecesDiff } from "chessground/types";
 import { isPromotionMove, premoveDests } from "@gambitlab/chess-core";
+import { markArrow, markColor, toggleMark, type Mark } from "./boardMarks";
 import { PromotionModal, type PromotionPiece } from "./PromotionModal";
 
 export const BOARD_THEMES = [
@@ -46,6 +47,8 @@ export interface Board2DProps {
   /** Review: verdict of the move, drawn on its square like on Chess.com */
   badge?: { square: string; kind: string };
   autoShapes?: BoardArrowShape[];
+  /** The game these positions belong to: arrows never cross over to another one */
+  marksOwner?: unknown;
   onMove: (uci: string) => void;
 }
 
@@ -88,7 +91,7 @@ function knightArrow<S extends { orig: string; dest?: string; brush?: string; la
   const n = [-u[1]! * 21, u[0]! * 21];
   // The custom layer puts (0,0) on the square's corner: move to its centre
   const html =
-    `<g opacity="${look.opacity}" data-knight="1" transform="translate(50 50)">` +
+    `<g opacity="${look.opacity}" transform="translate(50 50)">` +
     `<polyline points="0,0 ${corner[0]},${corner[1]} ${base[0]},${base[1]}" fill="none" stroke="${look.color}" stroke-width="15.6" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<polygon points="${tip[0]},${tip[1]} ${base[0]! + n[0]!},${base[1]! + n[1]!} ${base[0]! - n[0]!},${base[1]! - n[1]!}" fill="${look.color}"/>` +
     `</g>`;
@@ -99,7 +102,6 @@ function knightArrow<S extends { orig: string; dest?: string; brush?: string; la
     customSvg: { html, center: "orig" },
   } as DrawShape;
 }
-const isKnightDrawing = (s: DrawShape) => Boolean(s.customSvg?.html.includes('data-knight="1"'));
 
 /** Chess.com style marks: colour and sign of each verdict */
 export const BADGES: Record<string, { sign: string; bg: string; label: string }> = {
@@ -192,6 +194,7 @@ export const Board2D = memo(function Board2D({
   premoves = false,
   badge,
   autoShapes = NO_SHAPES,
+  marksOwner,
   onMove,
 }: Board2DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -210,36 +213,69 @@ export const Board2D = memo(function Board2D({
 
   const effectiveColor =
     movableColor === "none" ? undefined : movableColor === "both" ? turnColor : movableColor;
-  /** Hand-drawn knight Ls on the board, with the colour they were drawn in */
-  const handLs = useRef(new Map<string, string | undefined>());
+  /** Arrows and squares drawn by hand here, and those of the other positions */
+  const drawnMarks = useRef<Mark[]>([]);
+  const marksAt = useRef(new Map<string, Mark[]>());
+  const ownerRef = useRef(marksOwner);
+  const autoShapesRef = useRef(autoShapes);
+  autoShapesRef.current = autoShapes;
   const orientationRef = useRef(orientation);
   orientationRef.current = orientation;
   const colorRef = useRef(effectiveColor);
   colorRef.current = effectiveColor;
+  const premovesRef = useRef(premoves);
+  premovesRef.current = premoves;
+  /** Position last given to chessground, before the waiting moves */
+  const drawnFen = useRef(fen);
+  /** The square where the right button went down */
+  const rightPress = useRef<{ orig: Key } | null>(null);
 
-  /**
-   * Squares offered for a premove, from the pieces as shown (queued moves included): rays stop at
-   * the first piece instead of crossing the whole board.
-   */
-  const refreshPremoveDests = (api: Api) => {
-    const color = colorRef.current;
-    if (!color) return;
-    const castling = fenRef.current.split(" ")[2] ?? "-";
-    const dests = premoveDests(`${writeFen(api.state.pieces)} ${color === "white" ? "w" : "b"} ${castling} - 0 1`, color);
-    api.set({ premovable: { customDests: dests as unknown as Map<Key, Key[]> } });
+  const unlikelyRef = useRef(new Map<string, Set<string>>());
+  /** Squares of the waiting moves */
+  const marksRef = useRef(new Map<Key, string>());
+
+  /** The waiting moves, and the premove squares that are only a bet (drawn more quietly) */
+  const paintMarks = (api: Api) => {
+    const marks = new Map(marksRef.current);
+    const from = api.state.selected;
+    const add = (k: Key, name: string) => marks.set(k, `${marks.get(k) ?? ""} ${name}`.trim());
+    for (const k of (from && unlikelyRef.current.get(from)) || []) add(k as Key, "unlikely");
+    for (const m of drawnMarks.current) if (!m.dest) add(m.orig, `mark-${m.color}`);
+    api.set({ highlight: { custom: marks } });
   };
 
-  /** Shows the waiting moves on top of the real position; drops them if they no longer fit. */
-  const showQueue = (api: Api) => {
-    // From the real position each time, then only the squares that differ change (no animation)
-    const pieces = readFen(fenRef.current);
+  const paintDrawings = (api: Api) => {
+    api.setAutoShapes([
+      ...autoShapesRef.current.map((sh) => knightArrow(sh, orientationRef.current)),
+      ...drawnMarks.current.flatMap((m) => markArrow(m, orientationRef.current) ?? []),
+    ]);
+    paintMarks(api);
+  };
+  const clearDrawings = (api: Api) => {
+    if (!drawnMarks.current.length) return;
+    drawnMarks.current = [];
+    paintDrawings(api);
+  };
+
+  /** Squares offered for a premove, from the pieces as shown (waiting moves included). */
+  const refreshPremoveDests = (api: Api) => {
+    const color = colorRef.current;
+    // On our own turn only legal moves count: chessground would otherwise draw both
+    const waiting = premovesRef.current && color && api.state.turnColor !== color;
+    const castling = fenRef.current.split(" ")[2] ?? "-";
+    const found = waiting ? premoveDests(`${writeFen(api.state.pieces)} ${color === "white" ? "w" : "b"} ${castling} - 0 1`, color) : undefined;
+    unlikelyRef.current = found?.unlikely ?? new Map();
+    api.set({ premovable: { customDests: found?.dests as unknown as Map<Key, Key[]> | undefined } });
+    paintMarks(api);
+  };
+
+  /** A position with moves played on it, whatever stands on their squares; null if a piece is gone. */
+  const withMoves = (position: string, moves: Premove[]) => {
+    const pieces = readFen(position);
     const marks = new Map<Key, string>();
-    for (const { orig, dest } of queueRef.current) {
+    for (const { orig, dest } of moves) {
       const piece = pieces.get(orig);
-      if (!piece || piece.color !== colorRef.current) {
-        clearQueue(api);
-        return;
-      }
+      if (!piece || piece.color !== colorRef.current) return null;
       const castle = castling(orig, dest, piece);
       const to = castle?.king ?? dest;
       const promoted: Piece =
@@ -254,14 +290,24 @@ export const Board2D = memo(function Board2D({
       marks.set(orig, "current-premove");
       marks.set(to, "current-premove");
     }
+    return { pieces, marks };
+  };
+
+  /** Shows the waiting moves on top of the real position; drops them if they no longer fit. */
+  const showQueue = (api: Api) => {
+    let view = withMoves(fenRef.current, queueRef.current);
+    if (!view) {
+      queueRef.current = [];
+      view = withMoves(fenRef.current, [])!;
+    }
     const diff: PiecesDiff = new Map();
-    for (const k of new Set([...api.state.pieces.keys(), ...pieces.keys()])) {
+    for (const k of new Set([...api.state.pieces.keys(), ...view.pieces.keys()])) {
       const a = api.state.pieces.get(k);
-      const b = pieces.get(k);
+      const b = view.pieces.get(k);
       if (a?.role !== b?.role || a?.color !== b?.color) diff.set(k, b);
     }
     if (diff.size) api.setPieces(diff);
-    api.set({ highlight: { custom: marks } });
+    marksRef.current = view.marks;
     refreshPremoveDests(api);
     setQueued(queueRef.current.length);
   };
@@ -291,6 +337,11 @@ export const Board2D = memo(function Board2D({
       selectable: {
         enabled: true,
       },
+      events: {
+        select: () => {
+          if (cgRef.current && premovesRef.current) paintMarks(cgRef.current);
+        },
+      },
       premovable: {
         enabled: premoves,
         showDests: true,
@@ -307,37 +358,9 @@ export const Board2D = memo(function Board2D({
           },
         },
       },
-      drawable: {
-        enabled: true,
-        visible: true,
-        autoShapes: autoShapes.map((sh) => knightArrow(sh, orientation)),
-        // Arrows drawn by hand: a knight's move becomes an L; drawing it again removes it
-        onChange: (shapes) => {
-          const api = cgRef.current;
-          if (!api) return;
-          const out: DrawShape[] = [];
-          let changed = false;
-          const drawn = handLs.current;
-          for (const sh of shapes) {
-            const key = `${sh.orig}${sh.dest ?? ""}`;
-            const asL = knightArrow(sh as never, orientationRef.current);
-            if (!asL.customSvg || isKnightDrawing(sh)) {
-              out.push(sh);
-              continue;
-            }
-            changed = true;
-            // Chessground just swapped our L (same squares) for a plain arrow of the same colour: that is "draw it again"
-            if (drawn.get(key) === sh.brush && !shapes.some((o) => isKnightDrawing(o) && `${o.orig}${o.dest ?? ""}` === key)) {
-              drawn.delete(key);
-              continue;
-            }
-            drawn.set(key, sh.brush);
-            out.push(asL);
-          }
-          for (const key of [...drawn.keys()]) if (!out.some((o) => isKnightDrawing(o) && `${o.orig}${o.dest ?? ""}` === key)) drawn.delete(key);
-          if (changed) api.setShapes(out);
-        },
-      },
+      disableContextMenu: true,
+      // Only draws: the arrows made by hand are ours (boardMarks.ts)
+      drawable: { enabled: false, visible: true, autoShapes: autoShapes.map((sh) => knightArrow(sh, orientation)) },
       movable: {
         free: false,
         color: effectiveColor,
@@ -376,12 +399,54 @@ export const Board2D = memo(function Board2D({
 
   // Update position & legal moves ONLY when board state actually changes
   useEffect(() => {
-    if (!cgRef.current) return;
-    cgRef.current.set({
-      fen,
+    const api = cgRef.current;
+    if (!api) return;
+    const allowed = premoves && Boolean(effectiveColor);
+    if (!allowed) queueRef.current = [];
+
+    // The opponent has moved: the first waiting move goes if it is legal now
+    let send: string | undefined;
+    if (queueRef.current.length && turnColor === effectiveColor) {
+      const next = queueRef.current[0]!;
+      const piece = readFen(fen).get(next.orig);
+      const castle = piece ? castling(next.orig, next.dest, piece) : null;
+      const targets = dests.get(next.orig) ?? [];
+      const dest = [next.dest, castle?.king, castle?.rookFrom].find((d) => d && targets.includes(d));
+      if (piece?.color === effectiveColor && dest) send = `${next.orig}${dest}${isPromotionMove(fen, next.orig, dest) ? "q" : ""}`;
+      else queueRef.current = [];
+    }
+    // Position and waiting moves go in one step: pieces never travel back to their real square
+    let view = withMoves(fen, queueRef.current);
+    if (!view) {
+      queueRef.current = [];
+      view = withMoves(fen, [])!;
+    }
+    if (send) {
+      queueRef.current = queueRef.current.slice(1);
+      view.marks = withMoves(writeFen(withMoves(fen, [{ orig: send.slice(0, 2) as Key, dest: send.slice(2, 4) as Key }])!.pieces), queueRef.current)?.marks ?? new Map();
+    }
+    marksRef.current = view.marks;
+
+    // Arrows drawn by hand belong to their position, as on Chess.com: hidden by the next move,
+    // back when the player steps back to it
+    if (ownerRef.current !== marksOwner) {
+      ownerRef.current = marksOwner;
+      marksAt.current.clear();
+      drawnMarks.current = [];
+      drawnFen.current = fen;
+    }
+    if (fen !== drawnFen.current) {
+      if (drawnMarks.current.length) marksAt.current.set(drawnFen.current, drawnMarks.current);
+      else marksAt.current.delete(drawnFen.current);
+      drawnMarks.current = marksAt.current.get(fen) ?? [];
+      drawnFen.current = fen;
+    }
+
+    api.set({
+      fen: writeFen(view.pieces),
       orientation,
       turnColor,
-      check: isCheck,
+      check: isCheck && !send,
       lastMove: lastMove as [Key, Key] | undefined,
       highlight: { lastMove: highlightLastMove, check: true },
       animation: { enabled: animationMs > 0, duration: animationMs },
@@ -393,33 +458,10 @@ export const Board2D = memo(function Board2D({
       },
       premovable: { enabled: premoves },
     });
-    const api = cgRef.current;
-    if (!premoves || !effectiveColor) {
-      if (queueRef.current.length) clearQueue(api);
-      return;
-    }
-    if (!queueRef.current.length) {
-      refreshPremoveDests(api);
-      return;
-    }
-    if (turnColor === effectiveColor) {
-      // The opponent has moved: the first waiting move goes if it is still legal
-      const [next, ...rest] = queueRef.current;
-      const piece = api.state.pieces.get(next!.orig);
-      const castle = piece ? castling(next!.orig, next!.dest, piece) : null;
-      const targets = dests.get(next!.orig) ?? [];
-      const dest = [next!.dest, castle?.king, castle?.rookFrom].find((d) => d && targets.includes(d));
-      if (!piece || !dest) {
-        clearQueue(api);
-        return;
-      }
-      queueRef.current = rest;
-      setQueued(rest.length);
-      api.set({ highlight: { custom: new Map() } });
-      onMoveRef.current(`${next!.orig}${dest}${isPromotionMove(fen, next!.orig, dest) ? "q" : ""}`);
-      return;
-    }
-    showQueue(api);
+    refreshPremoveDests(api);
+    paintDrawings(api);
+    setQueued(queueRef.current.length);
+    if (send) onMoveRef.current(send);
   }, [
     premoves,
     fen,
@@ -436,8 +478,8 @@ export const Board2D = memo(function Board2D({
 
   // Update engine arrows separately without interrupting piece dragging!
   useEffect(() => {
-    if (!cgRef.current) return;
-    cgRef.current.setAutoShapes(autoShapes.map((sh) => knightArrow(sh, orientation)));
+    if (cgRef.current) paintDrawings(cgRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoShapes, orientation]);
 
   const handlePromotionChoice = (piece: PromotionPiece) => {
@@ -446,6 +488,35 @@ export const Board2D = memo(function Board2D({
     setPendingPromo(null);
     onMoveRef.current(`${orig}${dest}${piece}`);
   };
+
+  useEffect(() => {
+    const at = (e: MouseEvent) => cgRef.current?.getKeyAtDomPos([e.clientX, e.clientY]);
+    // Drawn on release, as on Chess.com; released outside the board, nothing
+    const onUp = (e: MouseEvent) => {
+      const from = rightPress.current;
+      const api = cgRef.current;
+      if (e.button !== 2 || !from) return;
+      rightPress.current = null;
+      const key = at(e);
+      if (!api || !key) return;
+      const arrow = key !== from.orig;
+      drawnMarks.current = toggleMark(drawnMarks.current, { orig: from.orig, ...(arrow ? { dest: key } : {}), color: markColor(e, arrow) });
+      paintDrawings(api);
+    };
+    // Windows opens the menu where the button is released, which may be outside the board
+    let drew = 0;
+    const onDown = () => (drew = rightPress.current ? performance.now() : 0);
+    const onMenu = (e: Event) => drew && performance.now() - drew < 60_000 && (e.preventDefault(), (drew = 0));
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("mouseup", onUp, { capture: true });
+    document.addEventListener("contextmenu", onMenu);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("mouseup", onUp, { capture: true });
+      document.removeEventListener("contextmenu", onMenu);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const colors = BOARD_THEMES.find((t) => t.id === theme) ?? BOARD_THEMES[0];
 
@@ -469,19 +540,21 @@ export const Board2D = memo(function Board2D({
       onDragStart={(e) => e.preventDefault()}
       // Chessground caches its bounds; layout shifts (bot bubble, banners) make them stale.
       onMouseDownCapture={(e) => {
-        cgRef.current?.state.dom.bounds.clear();
-        // Middle click (wheel) wipes the arrows and circles drawn by hand, without scrolling
-        if (e.button === 1) {
-          e.preventDefault();
-          cgRef.current?.setShapes([]);
-          handLs.current.clear();
+        const api = cgRef.current;
+        api?.state.dom.bounds.clear();
+        if (!api || !containerRef.current?.contains(e.target as Node)) return;
+        rightPress.current = null;
+        if (e.button === 2) {
+          // With moves waiting or a piece in the hand, the right button only takes them back
+          if (queueRef.current.length) clearQueue(api);
+          else if (!api.state.draggable.current) {
+            const orig = api.getKeyAtDomPos([e.clientX, e.clientY]);
+            if (orig) rightPress.current = { orig };
+          }
         }
-      }}
-      onContextMenu={(e) => {
-        // Right click empties the waiting moves, as on Lichess
-        if (!queueRef.current.length || !cgRef.current) return;
-        e.preventDefault();
-        clearQueue(cgRef.current);
+        // A left click anywhere on the board clears the drawings, as on Chess.com; so does the wheel
+        if (e.button === 0 || e.button === 1) clearDrawings(api);
+        if (e.button === 1) e.preventDefault();
       }}
       onTouchStartCapture={() => cgRef.current?.state.dom.bounds.clear()}
     >

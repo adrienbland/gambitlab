@@ -2,6 +2,28 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.7.48] - 2026-12-23
+
+### Corrigé
+- **Coups en avance** : tous les coups que la pièce peut faire sont acceptés, pas seulement ceux déjà possibles. Tu peux prévoir une **reprise sur ta propre pièce**, une prise de pion en diagonale, ou un coup à travers une pièce qui va bouger. Les cases qui dépendent du coup adverse sont affichées plus discrètement.
+- **Coups en avance en échec** : à ton tour, seuls les vrais coups possibles sont affichés.
+- **Flèches comme sur Chess.com** : elles ne s'effacent plus toutes seules au bout de quelques secondes. Chaque position garde les siennes : elles se cachent quand un coup est joué et reviennent si tu recules. Un clic gauche sur l'échiquier les efface toutes. Clic droit et glisser : une flèche orange, en L pour le cavalier. Clic droit : une case rouge. Le même geste l'enlève. Ctrl, Maj et Alt changent la couleur. Avec des coups en avance, le clic droit les annule.
+
+## [0.7.45] - 2026-12-10
+
+### Sécurité
+- **Site** : les navigateurs gardent en mémoire qu'il faut toujours passer en HTTPS (HSTS).
+- **App installée** : une politique de sécurité du contenu (CSP) empêche tout script qui ne vient pas de l'app elle-même, comme la version web.
+- **Serveur** : sauvegarde complète et vérifiée des données chaque nuit, sur un autre disque, avec alerte Discord si elle échoue.
+
+## [0.7.44] - 2026-12-10
+
+### Corrigé
+- **Admin, Alertes** : les robots qui scannent le site (recherche de .env, WordPress, etc.) ne déclenchent plus d'alerte « vague d'erreurs » : seules comptent les erreurs vues par l'app et les vraies pannes du serveur.
+
+### Ajouté
+- **Site** : robots.txt et sitemap.xml, pour le référencement du nouvel accueil.
+
 ## [0.7.43] - 2026-12-09
 
 ### Changé
