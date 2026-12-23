@@ -364,9 +364,14 @@ await app.register(rateLimit, {
   timeWindow: "1 minute",
   keyGenerator: (request) => readClient(request.headers).client ?? request.ip,
 });
+/** The matched route, not the raw address: "/%61pi/x" is "/api/x" too. Files are matched by a wildcard: their address. */
+const asked = (request: FastifyRequest) => {
+  const route = request.routeOptions.url;
+  return route && !route.includes("*") ? route : request.url;
+};
 let served = { minute: 0, count: 0 };
 app.addHook("onRequest", async (request, reply) => {
-  if (!request.url.startsWith("/api/")) return;
+  if (!asked(request).startsWith("/api/")) return;
   const minute = Math.floor(Date.now() / 60_000);
   if (served.minute !== minute) served = { minute, count: 0 };
   if (++served.count > 6000) return reply.status(503).send({ error: "Serveur saturé, réessaie dans une minute." });
@@ -397,8 +402,8 @@ const SERVER_VERSION = "0.7.45";
 const MIN_APP_VERSION = "0.7.34";
 const outdated = (version: string | undefined) => !version || isOlderVersion(version, MIN_APP_VERSION);
 app.addHook("onRequest", async (request, reply) => {
-  // The site stays readable (legal pages, contact); the game services do not
-  const url = request.url;
+  // The site stays readable (legal pages, contact); the game services do not.
+  const url = asked(request);
   if (!url.startsWith("/api/") && !url.startsWith("/ws") && !url.startsWith("/updates/")) return;
   if (url.startsWith("/api/contact")) return;
   const id = readClient(request.headers);
