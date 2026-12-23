@@ -5,6 +5,7 @@ import type { Api } from "chessground/api";
 import type { DrawShape } from "chessground/draw";
 import type { Key, Piece, PiecesDiff } from "chessground/types";
 import { isPromotionMove, premoveDests } from "@gambitlab/chess-core";
+import { goesOn, markArrow, markColor, toggleMark, type Mark } from "./boardMarks";
 import { PromotionModal, type PromotionPiece } from "./PromotionModal";
 
 export const BOARD_THEMES = [
@@ -46,6 +47,10 @@ export interface Board2DProps {
   /** Review: verdict of the move, drawn on its square like on Chess.com */
   badge?: { square: string; kind: string };
   autoShapes?: BoardArrowShape[];
+  /** Analysis: each position keeps its own arrows, found again when coming back to it */
+  marksByPosition?: boolean;
+  /** The game these positions belong to: arrows never cross over to another one */
+  marksOwner?: unknown;
   onMove: (uci: string) => void;
 }
 
@@ -88,7 +93,7 @@ function knightArrow<S extends { orig: string; dest?: string; brush?: string; la
   const n = [-u[1]! * 21, u[0]! * 21];
   // The custom layer puts (0,0) on the square's corner: move to its centre
   const html =
-    `<g opacity="${look.opacity}" data-knight="1" transform="translate(50 50)">` +
+    `<g opacity="${look.opacity}" transform="translate(50 50)">` +
     `<polyline points="0,0 ${corner[0]},${corner[1]} ${base[0]},${base[1]}" fill="none" stroke="${look.color}" stroke-width="15.6" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<polygon points="${tip[0]},${tip[1]} ${base[0]! + n[0]!},${base[1]! + n[1]!} ${base[0]! - n[0]!},${base[1]! - n[1]!}" fill="${look.color}"/>` +
     `</g>`;
@@ -99,7 +104,6 @@ function knightArrow<S extends { orig: string; dest?: string; brush?: string; la
     customSvg: { html, center: "orig" },
   } as DrawShape;
 }
-const isKnightDrawing = (s: DrawShape) => Boolean(s.customSvg?.html.includes('data-knight="1"'));
 
 /** Chess.com style marks: colour and sign of each verdict */
 export const BADGES: Record<string, { sign: string; bg: string; label: string }> = {
@@ -192,6 +196,8 @@ export const Board2D = memo(function Board2D({
   premoves = false,
   badge,
   autoShapes = NO_SHAPES,
+  marksByPosition = false,
+  marksOwner,
   onMove,
 }: Board2DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -210,8 +216,13 @@ export const Board2D = memo(function Board2D({
 
   const effectiveColor =
     movableColor === "none" ? undefined : movableColor === "both" ? turnColor : movableColor;
-  /** Hand-drawn knight Ls on the board, with the colour they were drawn in */
-  const handLs = useRef(new Map<string, string | undefined>());
+  /** Arrows and squares drawn by hand, and the one being drawn */
+  const drawnMarks = useRef<Mark[]>([]);
+  const drawing = useRef<Mark | null>(null);
+  const marksAt = useRef(new Map<string, Mark[]>());
+  const ownerRef = useRef(marksOwner);
+  const autoShapesRef = useRef(autoShapes);
+  autoShapesRef.current = autoShapes;
   const orientationRef = useRef(orientation);
   orientationRef.current = orientation;
   const colorRef = useRef(effectiveColor);
@@ -220,8 +231,8 @@ export const Board2D = memo(function Board2D({
   premovesRef.current = premoves;
   /** Position last given to chessground, before the waiting moves */
   const drawnFen = useRef(fen);
-  /** Where the right button went down: a click there cancels the waiting moves, a drag draws */
-  const rightPress = useRef<{ x: number; y: number } | null>(null);
+  /** The square where the right button went down */
+  const rightPress = useRef<{ orig: Key } | null>(null);
 
   const unlikelyRef = useRef(new Map<string, Set<string>>());
   /** Squares of the waiting moves */
@@ -231,8 +242,29 @@ export const Board2D = memo(function Board2D({
   const paintMarks = (api: Api) => {
     const marks = new Map(marksRef.current);
     const from = api.state.selected;
-    for (const k of (from && unlikelyRef.current.get(from)) || []) marks.set(k as Key, `${marks.get(k as Key) ?? ""} unlikely`.trim());
+    const add = (k: Key, name: string) => marks.set(k, `${marks.get(k) ?? ""} ${name}`.trim());
+    for (const k of (from && unlikelyRef.current.get(from)) || []) add(k as Key, "unlikely");
+    for (const m of shownMarks()) if (!m.dest) add(m.orig, `mark-${m.color}`);
     api.set({ highlight: { custom: marks } });
+  };
+
+  /** What is drawn by hand, with the effect the current gesture will have. */
+  const shownMarks = () => {
+    const d = drawing.current;
+    return d ? [...drawnMarks.current.filter((m) => m.orig !== d.orig || m.dest !== d.dest), d] : drawnMarks.current;
+  };
+  const paintDrawings = (api: Api) => {
+    api.setAutoShapes([
+      ...autoShapesRef.current.map((sh) => knightArrow(sh, orientationRef.current)),
+      ...shownMarks().flatMap((m) => markArrow(m, orientationRef.current) ?? []),
+    ]);
+    paintMarks(api);
+  };
+  const clearDrawings = (api: Api) => {
+    drawing.current = null;
+    if (!drawnMarks.current.length) return;
+    drawnMarks.current = [];
+    paintDrawings(api);
   };
 
   /** Squares offered for a premove, from the pieces as shown (waiting moves included). */
@@ -336,39 +368,9 @@ export const Board2D = memo(function Board2D({
           },
         },
       },
-      drawable: {
-        enabled: true,
-        visible: true,
-        // The arrow goes to the square under the pointer, not to the nearest queen or knight move
-        defaultSnapToValidMove: false,
-        autoShapes: autoShapes.map((sh) => knightArrow(sh, orientation)),
-        // Arrows drawn by hand: a knight's move becomes an L; drawing it again removes it
-        onChange: (shapes) => {
-          const api = cgRef.current;
-          if (!api) return;
-          const out: DrawShape[] = [];
-          let changed = false;
-          const drawn = handLs.current;
-          for (const sh of shapes) {
-            const key = `${sh.orig}${sh.dest ?? ""}`;
-            const asL = knightArrow(sh as never, orientationRef.current);
-            if (!asL.customSvg || isKnightDrawing(sh)) {
-              out.push(sh);
-              continue;
-            }
-            changed = true;
-            // Chessground just swapped our L (same squares) for a plain arrow of the same colour: that is "draw it again"
-            if (drawn.get(key) === sh.brush && !shapes.some((o) => isKnightDrawing(o) && `${o.orig}${o.dest ?? ""}` === key)) {
-              drawn.delete(key);
-              continue;
-            }
-            drawn.set(key, sh.brush);
-            out.push(asL);
-          }
-          for (const key of [...drawn.keys()]) if (!out.some((o) => isKnightDrawing(o) && `${o.orig}${o.dest ?? ""}` === key)) drawn.delete(key);
-          if (changed) api.setShapes(out);
-        },
-      },
+      disableContextMenu: true,
+      // Only draws: the arrows made by hand are ours (boardMarks.ts)
+      drawable: { enabled: false, visible: true, autoShapes: autoShapes.map((sh) => knightArrow(sh, orientation)) },
       movable: {
         free: false,
         color: effectiveColor,
@@ -376,9 +378,6 @@ export const Board2D = memo(function Board2D({
         showDests,
         events: {
           after: (orig, dest) => {
-            // Arrows were about the move just played
-            cgRef.current?.setShapes([]);
-            handLs.current.clear();
             if (isPromotionMove(fenRef.current, orig, dest)) {
               if (autoQueenRef.current) {
                 onMoveRef.current(`${orig}${dest}q`);
@@ -438,13 +437,21 @@ export const Board2D = memo(function Board2D({
     }
     marksRef.current = view.marks;
 
-    // Arrows drawn by hand: chessground wipes them with every position it is given. They stay
-    // while the game goes on (opponent's move, waiting moves), and leave when it jumps elsewhere.
-    const moveNumber = (f: string) => Number(f.split(" ")[5] ?? 0) * 2 + (f.split(" ")[1] === "b" ? 1 : 0);
-    const step = moveNumber(fen) - moveNumber(drawnFen.current);
-    const keep = fen === drawnFen.current || (allowed && step >= 0 && step <= 2);
-    if (!keep) handLs.current.clear();
-    drawnFen.current = fen;
+    // Arrows drawn by hand stay while the game goes on, come back with the position they were
+    // drawn on, and leave when the board jumps elsewhere
+    if (ownerRef.current !== marksOwner) {
+      ownerRef.current = marksOwner;
+      marksAt.current.clear();
+      drawnMarks.current = [];
+      drawnFen.current = fen;
+    }
+    if (fen !== drawnFen.current) {
+      if (drawnMarks.current.length) marksAt.current.set(drawnFen.current, drawnMarks.current);
+      else marksAt.current.delete(drawnFen.current);
+      const kept = !marksByPosition && goesOn(drawnFen.current, fen) ? drawnMarks.current : [];
+      drawnMarks.current = marksAt.current.get(fen) ?? kept;
+      drawnFen.current = fen;
+    }
 
     api.set({
       fen: writeFen(view.pieces),
@@ -454,7 +461,6 @@ export const Board2D = memo(function Board2D({
       lastMove: lastMove as [Key, Key] | undefined,
       highlight: { lastMove: highlightLastMove, check: true },
       animation: { enabled: animationMs > 0, duration: animationMs },
-      drawable: { shapes: keep ? api.state.drawable.shapes : [] },
       movable: {
         free: false,
         color: effectiveColor,
@@ -464,6 +470,7 @@ export const Board2D = memo(function Board2D({
       premovable: { enabled: premoves },
     });
     refreshPremoveDests(api);
+    paintDrawings(api);
     setQueued(queueRef.current.length);
     if (send) onMoveRef.current(send);
   }, [
@@ -482,8 +489,8 @@ export const Board2D = memo(function Board2D({
 
   // Update engine arrows separately without interrupting piece dragging!
   useEffect(() => {
-    if (!cgRef.current) return;
-    cgRef.current.setAutoShapes(autoShapes.map((sh) => knightArrow(sh, orientation)));
+    if (cgRef.current) paintDrawings(cgRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoShapes, orientation]);
 
   const handlePromotionChoice = (piece: PromotionPiece) => {
@@ -493,33 +500,52 @@ export const Board2D = memo(function Board2D({
     onMoveRef.current(`${orig}${dest}${piece}`);
   };
 
-  /** While a knight's move is being drawn, show the L it will become instead of a straight arrow. */
-  const previewKnightArrow = () => {
-    // Chessground creates the drawing in its own handler, just after this one
-    setTimeout(() => {
-        const cur = cgRef.current?.state.drawable.current;
-        if (!cur) return;
-        const brush = cur.brush;
-        const asL = () => (cur.dest ? knightArrow({ orig: cur.orig, dest: cur.dest, brush }, orientationRef.current).customSvg : undefined);
-        Object.defineProperty(cur, "customSvg", { configurable: true, get: asL });
-        Object.defineProperty(cur, "brush", { configurable: true, get: () => (asL() && rightPress.current ? undefined : brush) });
-    });
-  };
-
   useEffect(() => {
-    // Before chessground's own handler, which turns the drawing into an arrow or a circle
+    const at = (e: MouseEvent) => cgRef.current?.getKeyAtDomPos([e.clientX, e.clientY]);
+    /** The gesture as it stands under the pointer; nothing once it leaves the board */
+    const follow = (e: MouseEvent, orig: Key): Mark | null => {
+      const key = at(e);
+      if (!key) return null;
+      return key === orig ? { orig, color: markColor(e, false) } : { orig, dest: key, color: markColor(e, true) };
+    };
+    const onMove = (e: MouseEvent) => {
+      const from = rightPress.current;
+      const api = cgRef.current;
+      if (!from || !api) return;
+      const now = follow(e, from.orig);
+      const old = drawing.current;
+      if (now?.dest === old?.dest && now?.color === old?.color && !now === !old) return;
+      // A square lights up on release only: a waiting move may be what the click is about
+      drawing.current = now?.dest ? now : null;
+      paintDrawings(api);
+    };
     const onUp = (e: MouseEvent) => {
       const from = rightPress.current;
       const api = cgRef.current;
       if (e.button !== 2 || !from) return;
       rightPress.current = null;
-      // A right click (no drag) empties the waiting moves, as on Lichess; a drag only draws
-      if (!api || !queueRef.current.length || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
-      api.state.drawable.current = undefined;
-      clearQueue(api);
+      drawing.current = null;
+      if (!api) return;
+      const mark = follow(e, from.orig);
+      // With moves waiting, a right click takes them back; a drag still draws
+      if (mark && !mark.dest && queueRef.current.length) return clearQueue(api);
+      if (mark) drawnMarks.current = toggleMark(drawnMarks.current, mark);
+      paintDrawings(api);
     };
+    // Windows opens the menu where the button is released, which may be outside the board
+    let drew = 0;
+    const onDown = () => (drew = rightPress.current ? performance.now() : 0);
+    const onMenu = (e: Event) => drew && performance.now() - drew < 60_000 && (e.preventDefault(), (drew = 0));
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp, { capture: true });
-    return () => document.removeEventListener("mouseup", onUp, { capture: true });
+    document.addEventListener("contextmenu", onMenu);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp, { capture: true });
+      document.removeEventListener("contextmenu", onMenu);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -545,17 +571,22 @@ export const Board2D = memo(function Board2D({
       onDragStart={(e) => e.preventDefault()}
       // Chessground caches its bounds; layout shifts (bot bubble, banners) make them stale.
       onMouseDownCapture={(e) => {
-        cgRef.current?.state.dom.bounds.clear();
+        const api = cgRef.current;
+        api?.state.dom.bounds.clear();
+        if (!api || !containerRef.current?.contains(e.target as Node)) return;
+        const drawingNow = rightPress.current;
+        rightPress.current = null;
         if (e.button === 2) {
-          rightPress.current = { x: e.clientX, y: e.clientY };
-          previewKnightArrow();
+          // A piece in the hand: the right button only puts it back
+          const orig = !api.state.draggable.current && api.getKeyAtDomPos([e.clientX, e.clientY]);
+          if (orig) rightPress.current = { orig };
+        } else if (drawingNow) {
+          drawing.current = null;
+          paintDrawings(api);
         }
-        // Middle click (wheel) wipes the arrows and circles drawn by hand, without scrolling
-        if (e.button === 1) {
-          e.preventDefault();
-          cgRef.current?.setShapes([]);
-          handLs.current.clear();
-        }
+        // A left click anywhere on the board clears the drawings, as on Chess.com; so does the wheel
+        if (e.button === 0 || e.button === 1) clearDrawings(api);
+        if (e.button === 1) e.preventDefault();
       }}
       onTouchStartCapture={() => cgRef.current?.state.dom.bounds.clear()}
     >

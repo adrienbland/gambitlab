@@ -155,8 +155,8 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
             list: [
               "Glisse une pièce, ou clique-la puis clique la case d'arrivée.",
               "Coups en avance : joue pendant le tour de l'adversaire, ton coup part dès qu'il a joué. Tu peux en enchaîner plusieurs. Un clic droit, ou le bouton « Annuler » sous l'échiquier, les efface.",
-              "Clic droit et glisser : dessine une flèche. Clic droit sur une case : un cercle.",
-              "Clic molette : efface tes flèches et cercles.",
+              "Clic droit et glisser : dessine une flèche. Clic droit sur une case : la colore. Refais le même geste pour l'enlever. Ctrl, Maj et Alt changent la couleur.",
+              "Tes flèches restent quand l'adversaire joue. Un clic gauche sur l'échiquier les efface toutes.",
               "Promotion : choisis la pièce, ou active « Promotion automatique en dame » dans les paramètres.",
             ],
           },

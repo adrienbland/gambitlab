@@ -375,6 +375,20 @@ body {
   background-color: rgba(16, 185, 129, 0.35) !important;
 }
 
+/* Squares coloured with a right click (boardMarks.ts), under the pieces */
+.cg-wrap cg-board square.mark-red {
+  background: rgba(235, 97, 80, 0.8) !important;
+}
+.cg-wrap cg-board square.mark-orange {
+  background: rgba(255, 170, 0, 0.8) !important;
+}
+.cg-wrap cg-board square.mark-green {
+  background: rgba(172, 206, 89, 0.8) !important;
+}
+.cg-wrap cg-board square.mark-blue {
+  background: rgba(82, 176, 220, 0.8) !important;
+}
+
 /* ------------------------------------------------------------------------------- Titles */
 /* Colours by rarity; the rarest ones move. Animations stop for people who ask for less motion. */
 @property --aura-a {
