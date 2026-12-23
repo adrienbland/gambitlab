@@ -62,7 +62,8 @@ jobs:
           mkdir -p "$bin" sf
           if [ "$RUNNER_OS" = Windows ]; then
             gh release download -R official-stockfish/Stockfish -p stockfish-windows-x86-64-universal.zip -O sf.zip
-            unzip -q sf.zip -d sf
+            # Windows own tar opens zip files; unzip left the runner images
+            /c/Windows/System32/tar.exe -xf sf.zip -C sf
             cp "$(find sf -type f -name 'stockfish*.exe' | head -n 1)" "$bin/stockfish-${{ matrix.target }}.exe"
           else
             gh release download -R official-stockfish/Stockfish -p stockfish-linux-x86-64-universal.tar.gz -O sf.tar.gz

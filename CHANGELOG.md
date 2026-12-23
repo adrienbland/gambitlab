@@ -2,7 +2,7 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [0.7.46] - 2026-12-22
+## [0.7.47] - 2026-12-23
 
 ### Corrigé
 - **Coups en avance** : tous les coups que la pièce peut faire sont acceptés, pas seulement ceux déjà possibles. Tu peux prévoir une **reprise sur ta propre pièce**, une prise de pion en diagonale, ou un coup à travers une pièce qui va bouger. Les cases qui dépendent du coup adverse sont affichées plus discrètement.
