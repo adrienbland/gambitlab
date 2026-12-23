@@ -391,7 +391,8 @@ const messages = new Messages(path.join(DATA_DIR, "messages.json"));
 const connections = new Set<{ socket: WebSocket; ip?: string; client?: string }>();
 
 const BLOCKED_TEXT = "Ton accès à ce serveur a été bloqué.";
-const SERVER_VERSION = "0.7.45";
+/** From package.json, raised with the rest: a release is refused when the server answers another number */
+const SERVER_VERSION = (JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 /**
  * The oldest app version that still speaks this server's protocol. Raise it ONLY when a release
  * changes what the app and the server say to each other (routes, messages, saved data): every
