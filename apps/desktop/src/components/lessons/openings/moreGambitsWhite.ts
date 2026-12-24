@@ -1722,4 +1722,272 @@ q Contre qui jouer le Nakhmanson ? | 6...Cxc3 suivi de ...d5, ou 6...dxc3 et le 
 `,
 );
 
-export const GAMBITS_WHITE = [scotchGambit, sicilianWing, staunton, tennison, kingsGambitWild, viennaGambit, cochraneHalloween, frenchGambits, goringGambit, urusovNakhmanson];
+const gellerGambit = opening(
+  {
+    id: "geller-gambit",
+    title: "Gambit Geller (slave)",
+    description: "5.e4 contre la slave : il garde le pion c4, tu prends tout le centre et tu avances sur son roi.",
+    level: "advanced",
+    side: "white",
+    group: "gambits",
+    moves: "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5",
+  },
+  `
+# geller-gambit-idee | Le centre contre le pion c4 | Tu ne cours pas après ton pion : tu prends l'espace.
+? d4 | Une partie de pion dame. | Le pion d. | Le jeu fermé... pour quelques coups.
+> d5 | Il répond pareil.
+? c4 | Attaque d5. | Le pion c. | Le gambit dame.
+> c6 | La slave : solide comme une cave voûtée.
+? Nf3 | Développe. | Le cavalier roi. | On ne se presse pas.
+> Nf6 | Lui aussi.
+? Nc3 | L'autre cavalier. | Vers le centre. | Tu l'invites à prendre c4.
+> dxc4 | Il prend.
+? e4/a4 | Prends tout le centre ! | Le pion e. | a4 est le coup sage, il récupère c4. Ici, on joue pour l'attaque : le gambit Geller.
+> b5 | Il garde son pion.
+? e5 | Chasse le cavalier. | Le pion e. | f6 était son meilleur défenseur. Son roi se sentira seul.
+> Nd5 | Au centre.
+? a4 | Attaque la chaîne. | Le pion a. | Il doit choisir : rendre du terrain, ou passer dix coups à défendre b5 et c4.
+* r:a4b5
+> e6 | La réponse solide.
+? Be2/Ne4 | Développe calmement. | Le fou roi. | Roque, Ce4, Dg4 si possible. La case d6 et l'aile roi sont à toi.
+* g:f3g5 r:c3e4 r:e4d6
+q Quelle case faible son armée laisse-t-elle ? | Le pion e5 interdit ...d6 et ...f6 sans dégâts. Un cavalier en d6 vaut largement un pion.
++ d6
+- a6
+- h6
+
+# geller-gambit-attaque | L'attaque directe : Cg5 et Dg4 | La version classique, plus tranchante, et un peu plus risquée.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nd5 a4 e6 | Il est solide. Tu veux du sang ?
+? axb5/Be2 | Ouvre. | Le pion a. | La colonne a s'ouvre pour ta tour, et ton cavalier f3 aura le champ libre.
+> Nxc3 | L'échange qu'il faut faire avant de reprendre.
+? bxc3 | Reprends. | Le pion b. | d4 est soutenu : ton centre ne bougera plus.
+> cxb5 | Il a un pion de plus : b5 et c4 se tiennent.
+? Ng5 | Vise f7 et libère ta dame. | Le cavalier. | Df3 ou Dh5 menacent mat ou la tour a8.
+* r:d1f3 r:d1h5
+> Bb7 | Il pare le coup en f3.
+? Qg4/Qh5 | Vers son roi. | La dame. | e6 et g7 sont surveillés. Son roi ne sait pas où dormir.
+> Bd5 | Un fou superbe : tout repose sur lui.
+? Be2 | Prépare Ff3. | Le fou roi. | Échange ce fou d5, et sa position perd son pilier.
+q Que vaut cette attaque ? | La machine préfère un peu les noirs : leurs pions b et c sont forts en finale. Attaque, ne simplifie pas !
++ Un peu moins bien, il faut garder les dames
+- Gagnante par force
+- Meilleure en finale
+
+# geller-gambit-erreurs | Après 7.a4 : ses défenses fautives | ...b4, ...Ff5, ...Fe6, ...Fb7 et la prise trop rapide en c3.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nd5 a4 b4 | Il fuit la tension.
+? Ne4 | Au centre. | Le cavalier. | c4 n'a plus de soutien. Tu le reprendras quand tu voudras.
+> c3 | Il le rend au meilleur prix.
+? bxc3 | Prends. | Le pion b. | Matériel égal, et tu gardes l'espace. Fd3, roque.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nd5 a4 Bf5 | Il sort son fou, l'air de rien.
+? axb5 | Prends. | Le pion a. | ...Cb4 menace en c2, mais ton fou prend c4 et tu es développé.
+> Nb4 | Il menace une fourchette.
+? Bxc4 | Laisse-le faire. | Le fou roi. | S'il prend la tour en a1, son cavalier n'en sort plus et e6 te donne l'attaque.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nd5 a4 Bb7 | Il protège c6 mais oublie e6.
+? e6 | Un coup de tonnerre. | Le pion e. | S'il prend, son fou f8 est enterré et Cg5 attaque tout.
+* r:f3g5 surprised
+> f6 | Il refuse.
+? Be2 | Développe. | Le fou roi. | Ton pion e6 est une arête : il ne sortira pas ses pièces de l'aile roi avant longtemps.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nd5 a4 Be6 | Le fou bouche son propre pion.
+? axb5/Ng5 | Ouvre. | Le pion a. | Après les échanges, Cg5 attaque ce fou.
+> Nxc3 | Il échange.
+? bxc3 | Reprends. | Le pion b. | Cg5 arrive avec gain de temps.
+> cxb5 | Il reprend.
+? Ng5 | Attaque le fou. | Le cavalier. | Il devra le bouger : alors e6, et sa structure explose.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nd5 a4 Nxc3 | Il échange trop tôt : sans ...e6, la case f7 est nue.
+? bxc3 | Reprends. | Le pion b. | La case d5 est vide : e6 et Cg5 gagnent en force.
+> e6 | Il se ferme.
+? Ng5 | Tout de suite. | Le cavalier. | Df3 ou Dh5 suivent. Ici, tu es un peu mieux.
+
+# geller-gambit-cavalier | 6...Cg4, 6...Cfd7, 6...Cg8 | Si le cavalier ne va pas en d5, tu es mieux. Voici pourquoi.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Ng4 | Il cherche f2.
+? Be2/h3 | Développe. | Le fou roi. | Le cavalier g4 n'a qu'une retraite : h6. Rien ne presse.
+> e6 | Il ouvre f8.
+? O-O | Roque. | Le petit roque. | Puis h3 : au bord, ton fou c1 mange le cavalier et ses pions g et h se dédoublent.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Nfd7 | Il recule prudemment.
+? e6 | Donne un pion ! | Le pion e. | Son cavalier ne peut pas prendre. Il doit abîmer ses pions.
+> fxe6 | Forcé, ou presque.
+? a4 | Attaque la chaîne. | Le pion a. | Deux pions pour un roi sans abri : Cg5 et Fd3 visent e6 et h7.
+* r:f3g5 r:f1d3
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 b5 e5 Ng8 | Retour à l'écurie.
+? a4 | Attaque b5. | Le pion a. | Il a perdu deux coups. Tu vas récupérer c4 avec un développement royal.
+> b4 | Il pousse.
+? Ne4 | Au centre. | Le cavalier. | La case d6 est sous ses yeux. Fxc4 suit.
+
+# geller-gambit-autre | S'il ne garde pas le pion | 5...Fg4, 5...e6, 5...Fe6 : tu reprends c4 et le centre est à toi.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 Bg4 | Un amateur sur cinq. Il cloue.
+? Bxc4 | Reprends ton pion. | Le fou roi. | Matériel égal et deux pions au centre. L'ouverture est gagnée.
+> e6 | Il se ferme.
+? Be3/O-O | Soutiens d4. | Le fou dame. | Roque, h3, De2 et les tours en d1 et c1 : le plan classique du grand centre.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 Bg4 Bxc4 Bxf3 | Il échange pour attaquer d4.
+? gxf3 | Du pion. | Le pion g. | Dxf3 laisserait ...Dxd4. Du pion, ton centre est large et la colonne g s'ouvre.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 e6 | Il rend le pion.
+? Bxc4/e5 | Reprends. | Le fou roi. | Centre idéal. Il n'a ni fou libre ni espace.
+> b5 | Il gagne un temps.
+? Bd3 | Recule vers h7. | Le fou. | e5 et Ce4 arriveront. Ses pions c6 et b5 sont des cibles.
+@ d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4 Be6 | Il défend avec le fou.
+? Ng5 | Attaque ce fou. | Le cavalier. | Il le perd ou le recule. Dans les deux cas, c4 te revient.
+> Bg4 | Il contre-attaque ta dame.
+? f3 | Chasse-le. | Le pion f. | Il recule, tu prends c4 et f7 est attaqué deux fois.
+q Il répond 5...b5 et 7...e6 : contre qui jouer 5.e4 ? | La théorie tient pour les noirs, mais il faut la connaître. Contre un spécialiste de la slave, préfère 5.a4.
++ Contre ceux qui n'ont jamais étudié 5.e4
+- Contre les grands théoriciens
+- Contre personne : le gambit perd
+`,
+);
+
+const petitsGambitsBlancs = opening(
+  {
+    id: "petits-gambits-blancs",
+    title: "Petits gambits blancs",
+    description: "Jerome, Krejcik et Grob : trois curiosités, dites honnêtement. À connaître pour rire, pour surprendre, et pour savoir les punir.",
+    level: "intermediate",
+    side: "white",
+    group: "gambits",
+    moves: "e4 e5 Nf3 Nc6 Bc4 Bc5 Bxf7+",
+  },
+  `
+# petits-gambits-blancs-jerome | Le gambit Jerome | Deux pièces pour un roi dehors. Objectivement perdu, et pourtant.
+> e4 e5 | Une partie ouverte.
+? Nf3 | Attaque e5. | Le cavalier roi. | Tout est normal.
+> Nc6 | Il défend.
+? Bc4 | Vise f7. | Le fou roi. | L'italienne.
+> Bc5 | Il fait de même.
+? Bxf7+/c3/O-O | Le coup déraisonnable. | Le fou, avec échec. | Le gambit Jerome. Soyons francs : c'est mauvais. Mais il faut savoir le réfuter.
+* surprised
+> Kxf7 | Il prend.
+? Nxe5+ | Et encore ! | Le cavalier, avec échec. | Une deuxième pièce. Tu en regagneras une seule.
+> Nxe5 | Il prend tout.
+? Qh5+ | Double attaque. | La dame. | Échec, et le cavalier e5 pend. C'est là que beaucoup s'affolent.
+* r:h5f7 g:h5e5
+> Ng6 | Une des bonnes réponses.
+? Qd5+ | Attaque l'autre pièce. | La dame au centre. | Le fou c5 tombe.
+> Ke8 | Il se cache.
+? Qxc5 | Reprends. | La dame. | Une pièce contre deux pions, et son roi ne roquera plus. Joue d4, roque, f4.
+q Combien coûte le gambit Jerome ? | Il te manque plus de deux pions de valeur. Contre quelqu'un de calme, tu perds. Une blague de blitz.
++ Trop cher : à garder pour le blitz
+- Rien : c'est égal
+- Il gagne par force
+
+# petits-gambits-blancs-jerome-roi | Jerome : où va son roi ? | 6...g6, 6...Re6, 6...Rf8 et les refus.
+@ e4 e5 Nf3 Nc6 Bc4 Bc5 Bxf7+ Kxf7 Nxe5+ Nxe5 Qh5+ g6 | Il laisse le cavalier, avec une idée.
+? Qxe5 | Prends. | La dame. | Tour h8 et fou c5 sont attaqués. Le meilleur pour lui : ...De7.
+> d6 | Un vrai sacrifice : Blackburne a joué cela.
+? Qxh8 | Prends la tour. | La dame. | Il faut oser, mais avec les yeux ouverts : ta dame est loin.
+> Qh4 | Il menace mat en f2.
+? d4 | Coupe le fou. | Le pion d. | Le fou c5 ne voit plus f2, et ton fou dame respire. Tu es mieux !
+! O-O | ...Cf6 ! menace ...Cg4 et mat en h2, et ta dame h8 regarde de loin. C'est ainsi que Blackburne gagnait.
+@ e4 e5 Nf3 Nc6 Bc4 Bc5 Bxf7+ Kxf7 Nxe5+ Nxe5 Qh5+ Ke6 | Le roi marche vers toi !
+? Qf5+ | Encore échec. | La dame. | Il n'a qu'une case.
+> Kd6 | La voilà.
+? f4 | Attaque le cavalier. | Le pion f. | Il garde l'avantage, mais il joue sur un fil. C'est tout ce qu'on peut espérer.
+@ e4 e5 Nf3 Nc6 Bc4 Bc5 Bxf7+ Kxf7 Nxe5+ Ke8 | Il refuse le cavalier. Aïe.
+? Nxc6 | Prends une pièce. | Le cavalier. | Deux pions et une pièce rendue : le gambit est remboursé. La partie est égale.
+! Qh5+ | Tentant : ...Rf8 serait mat en f7. Mais ...g6 ! puis ...Fxf2+ te laisse perdant.
+> Qh4 | Il attaque e4 et f2 au lieu de reprendre.
+? d4 | Coupe la diagonale. | Le pion d. | f2 est sauvé, et ton cavalier c6 mange encore. De2 répondra à ...Dxe4+.
+@ e4 e5 Nf3 Nc6 Bc4 Bc5 Bxf7+ Kf8 | Il ne prend pas : il a peur.
+? Bb3/Bd5/Bc4 | Recule. | Le fou. | Un pion de plus et son roi ne roquera pas. Joue tranquillement : le bluff a payé.
+
+# petits-gambits-blancs-krejcik | Le gambit Krejcik : 1.d4 f5 2.g4 | Contre la hollandaise, frapper f5 avant qu'il ne roque.
+? d4 | Une partie de pion dame. | Le pion d. | Tu attends de voir s'il joue la hollandaise.
+> f5 | La voici. Elle affaiblit la diagonale e8-h5.
+? g4/c4/Nc3 | Attaque ce pion. | Le pion g, deux cases. | Le gambit Krejcik. Tu veux la colonne g ou la colonne h.
+> fxg4 | Il prend.
+? h3/e4 | Demande-lui son pion. | Le petit pion h. | S'il prend encore, tu ouvres tout pour une tour et un cavalier.
+> gxh3 | Trop gourmand.
+? Nxh3/Nc3/Qd3 | Développe en prenant. | Le cavalier roi. | Cg5 ou Cf4, puis e4. Son roque a perdu son premier rempart.
+* r:h3g5 r:h1h7
+> d5 | Il prend le centre.
+? Ng5 | Vise h7 et e6. | Le cavalier. | Tour h1, cavalier g5, dame en d3 : trois pièces convergent sur h7.
+@ d4 f5 g4 fxg4 h3 d5 | Il ne prend pas et occupe e4.
+? hxg4/Nc3 | Reprends. | Le pion h. | Le pion est rendu et la colonne h est ouverte.
+> Bxg4 | Il reprend.
+? f3/Nc3 | Chasse le fou. | Le pion f. | Puis Cc3 et e4. Un pion de moins, un grand centre.
+@ d4 f5 g4 fxg4 h3 g3 | Le meilleur refus : il ferme.
+? fxg3 | Reprends. | Le pion f. | Matériel égal, et e4 viendra avec la colonne f ouverte pour toi.
+q Que cherche 2.g4 ? | Le pion f5 a quitté f7. Si f5 disparaît, e4 est à toi et son roi manque d'air.
++ Supprimer f5 pour pouvoir jouer e4
+- Mater en quatre coups
+- Gagner la tour a8
+
+# petits-gambits-blancs-krejcik-refus | S'il refuse le Krejcik | 2...e6, 2...Cf6, 2...d6, 2...d5.
+@ d4 f5 g4 e6 | Un sur deux : il protège.
+? gxf5 | Prends. | Le pion g. | Tu ouvres la colonne g et son pion f5 reste isolé devant.
+> exf5 | Il reprend.
+? Nc3/h4/Bf4 | Développe. | Le cavalier dame. | Fg2, e3, Fd3 ou Dh5+ : f5 est ta cible, la colonne g ton chemin.
+@ d4 f5 g4 Nf6 | Il contre-attaque g4.
+? gxf5/g5 | Prends encore. | Le pion g. | Il reprendra avec du retard : Dd3 garde le pion.
+> d5 | Il ouvre son fou.
+? Qd3 | Garde le pion. | La dame. | Son fou c8 ne peut pas reprendre. Tu as vraiment un pion de plus.
+@ d4 f5 g4 d6 | Solide et passif.
+? gxf5 | Ouvre. | Le pion g. | Il reprend du fou, que tu chasseras avec e4.
+> Bxf5 | Il reprend.
+? Nc3 | Prépare e4. | Le cavalier dame. | Le pion e4 gagnera un temps sur ce fou.
+@ d4 f5 g4 d5 | Il bloque e4 : la réponse la plus sûre.
+? Bg2/g5/Nc3 | Développe. | Le fou roi. | Il vise d5. Le jeu est égal, avec c4 dans l'air.
+
+# petits-gambits-blancs-grob | Le gambit Grob : 1.g4 d5 2.Fg2 | Un pion g pour la grande diagonale. Tout tourne autour de b7.
+? g4/e4/d4 | Un premier coup étrange. | Le pion g, deux cases. | L'attaque Grob. Elle affaiblit ton roi : tu pars un peu moins bien, sache-le.
+> d5 | Il attaque g4.
+? Bg2 | Laisse-le ! | Le fou, à la place du pion. | Le pion g4 est l'appât. La diagonale h1-a8 est le piège.
+* r:g2b7 r:g2a8
+> Bxg4 | Une fois sur deux, il mord.
+? c4 | Attaque d5. | Le pion c. | Son fou c8 est parti : b7 n'est plus gardé. Db3 et le fou g2 y convergent.
+* r:d1b3 r:b3b7
+> c6 | Le plus joué.
+? cxd5/Qb3 | Ouvre la diagonale. | Le pion c. | Plus il reprend, plus ton fou voit loin.
+> cxd5 | Il reprend.
+? Qb3 | Vise b7 et d5. | La dame. | Deux cibles. ...Cf6 défend d5, pas b7.
+> Nf6 | Il défend d5.
+? Qxb7 | Prends. | La dame. | Pion regagné, tour a8 attaquée. Il doit jouer ...Cbd7 et garde un petit avantage de temps.
+q Que regarde le fou g2 dans ce gambit ? | b7 et la tour a8 derrière. C'est pour cela que ...Fxg4 est risqué : le fou quitte la garde de b7.
++ b7 et la tour a8
+- f7
+- h7
+
+# petits-gambits-blancs-grob-pieges | Grob : les erreurs après 3.c4 | 3...dxc4, 3...e6, 3...Fe6, 4...Db6, 5...Fc8, 5...Db6.
+@ g4 d5 Bg2 Bxg4 c4 dxc4 | Il prend un pion et ouvre ta diagonale.
+? Bxb7 | Prends. | Le fou. | La tour a8 n'a plus de sortie.
+> Nd7 | Il bouge la seule pièce utile : la tour tombe.
+? Bxa8 | Prends la tour. | Le fou. | Il reprendra, et sa dame visera ta tour h1.
+> Qxa8 | Il reprend. Attention à h1 !
+? f3 | Ferme la diagonale. | Le pion f, une case. | Le seul coup : la tour et le fou g4 sont en jeu. Il a de l'activité, tu as la qualité.
+* y:h1
+@ g4 d5 Bg2 Bxg4 c4 e6 | Il soutient d5.
+? Qa4+ | Échec et clé de la porte. | La dame. | Son fou est parti de c8 : il n'a plus de bonne parade à l'aile dame.
+> b5 | Il gagne un temps... non, il donne un pion.
+? Qxb5+ | Prends. | La dame. | Matériel égal, et son aile dame est nue.
+@ g4 d5 Bg2 Bxg4 c4 Be6 | Il recule pour défendre d5.
+? Qb3 | Vise b7. | La dame. | b7 et d5 ensemble : il ne peut tenir les deux.
+> Nf6 | Il défend d5.
+? Qxb7 | Sers-toi. | La dame. | Pion regagné et tu es même un peu mieux.
+@ g4 d5 Bg2 Bxg4 c4 c6 cxd5 cxd5 Qb3 Nf6 Qxb7 Qb6 | Il croit forcer l'échange.
+? Qxa8 | Prends la tour. | La dame. | Il espère l'enfermer, mais Cc3 et Fxd5 la libèrent.
+* happy
+@ g4 d5 Bg2 Bxg4 c4 e6 Qb3 b6 | Il défend b7 du pion : la diagonale s'ouvre.
+? cxd5 | Ouvre. | Le pion c. | S'il reprend en d5, ton fou prend et la tour a8 est perdue.
+
+# petits-gambits-blancs-grob-refus | Il ne prend pas g4 | 2...c6, 2...e5, 2...h5, 2...Cf6 et 1...e5.
+@ g4 d5 Bg2 c6 | Il ferme ta diagonale : la bonne idée.
+? h3/g5 | Protège g4. | Le petit pion h. | Plus rien à gagner en b7 : tu joues une partie d'espace. d3, Cf3, c4.
+> e5 | Il prend le centre.
+? d4 | Conteste. | Le pion d. | Sans cela, il t'étouffe. Après ...e4, c4 attaque sa chaîne.
+@ g4 d5 Bg2 e5 | Un grand centre.
+? d4 | Frappe tout de suite. | Le pion d. | c4 serait puni par ...dxc4. Ici, tu ouvres pendant que d5 est faible.
+> exd4 | Il prend.
+? Qxd4 | Reprends. | La dame. | d5 est attaqué par la dame et le fou. Cc3 ajoute une pièce.
+* r:g2d5 r:d4d5
+@ g4 d5 Bg2 h5 | Il attaque le pion.
+? g5/gxh5 | Passe. | Le pion g. | La chaîne g5 gêne son cavalier. Protège-la avec h4.
+@ g4 d5 Bg2 Nf6 | Il attaque g4 avec un cavalier.
+? g5 | Chasse-le. | Le pion g. | Il doit bouger encore, et d5 n'a plus de gardien.
+> Nfd7 | Il recule.
+? Bxd5 | Prends. | Le fou. | Il prendra g5 en échange. Une partie égale : dans une Grob, c'est une fête.
+@ g4 e5 | L'autre premier coup.
+? Bg2 | Développe. | Le fou. | Sa réponse la plus gênante est ...h5 : il ouvre la colonne h.
+> h5 | La voici.
+? gxh5 | Prends. | Le pion g. | Tu gardes un pion de plus un moment. Puis d4 et Cf3 : il faut du centre, vite.
+`,
+);
+
+export const GAMBITS_WHITE = [scotchGambit, sicilianWing, staunton, tennison, kingsGambitWild, viennaGambit, cochraneHalloween, frenchGambits, goringGambit, urusovNakhmanson, gellerGambit, petitsGambitsBlancs];
