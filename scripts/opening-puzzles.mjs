@@ -120,6 +120,14 @@ const COURSES = {
   "sicilian-wing": "w Sicilian_Defense_Wing Sicilian_Defense_Morphy",
   staunton: "w Dutch_Defense_Staunton Dutch_Defense",
   tennison: "w Zukertort_Opening_Tennison",
+  "goring-gambit": "w Scotch_Game_Goring",
+  "urusov-nakhmanson": "w Bishops_Opening_Urusov Bishops_Opening_Ponziani_Gambit",
+  "geller-gambit": "w Slav_Defense_Geller",
+  "petits-gambits-blancs": "w Italian_Game_Jerome Alekhine_Defense_Krejcik Dutch_Defense_Krejcik Grob_Opening_Grob_Gambit",
+  "schara-hennig": "b Tarrasch_Defense_Schara Tarrasch_Defense",
+  blumenfeld: "b Blumenfeld_Countergambit",
+  "fajarowicz-gambit": "b Indian_Defense_Budapest",
+  "petits-gambits-noirs": "b Duras_Gambit Bishops_Opening_Calabrese",
 };
 const want = Object.entries(COURSES).map(([id, s]) => {
   const [side, ...tags] = s.split(" ");
