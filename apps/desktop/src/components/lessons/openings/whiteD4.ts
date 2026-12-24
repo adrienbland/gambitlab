@@ -1371,6 +1371,13 @@ q Quelle est la menace typique du Jobava ? | Cb5 attaque c7 avec l'aide du fou f
 + Cb5 suivi de Cxc7+
 - Dh5 et mat en f7
 - Fxh7+
+> O-O | Il roque sans avoir encore joué ...c5.
+? Bd3/Nf3 | Vise h7. | Le fou f1. | Ton fou regarde h7, l'autre surveille c7 et e5. Son roi est entouré.
+> b6 | Il prépare ...Fb7 ou ...Fa6.
+? Nf3/Nb5 | Finis ton développement. | Le cavalier roi. | Ce5, puis f4 ou h4 : tes pièces sont toutes tournées vers son roi.
+q Où roque ton roi dans le Jobava, et pourquoi ? | Le cavalier c3 et la dame libèrent vite l'aile dame. S'il attaque là-bas le premier, choisis le petit roque.
++ Souvent à l'aile dame, pour lancer h4 et g4
+- Jamais, il reste au centre | Au centre, ...c5 finira par ouvrir une colonne sur lui.
 
 # jobava-c5 | Jobava contre ...c5 | Les noirs frappent d4.
 @ d4 d5 Nc3 Nf6 Bf4 c5 | La réaction la plus critique.
@@ -1380,8 +1387,14 @@ q Quelle est la menace typique du Jobava ? | Cb5 attaque c7 avec l'aide du fou f
 > Nc6 | Il se développe.
 ? Nb5 | Saute ! c7 est attaqué deux fois. | Le cavalier c3. | La menace Cc7+ gagne une tour.
 > e5 | La seule parade : il rend un pion pour fermer la diagonale.
-? Bxe5 | Prends. | Le fou. | Un pion de plus, et son centre s'est ouvert.
-> Nxe5 dxe5 Ne4 | Il a de l'activité. Toi, tu as un pion et Dxd5 en vue : garde ton roi à l'abri.
+? dxe5 | Prends du pion. | Le pion d capture. | Un pion de plus, et son cavalier f6 est attaqué.
+> Ne4 | Il le sauve, et te laisse d5.
+? Qxd5 | Prends encore. | La dame, au centre. | Elle semble perdue ? Regarde ton cavalier b5.
+> Qxd5 | Il l'échange, plein d'espoir.
+? Nc7+ | La fourchette. | Le cavalier donne échec. | Roi, dame et tour ensemble. La dame revient à la maison.
+* g:c7e8 g:c7d5 g:c7a8
+> Kd8 | Le roi bouge.
+? Nxd5 | Reprends la dame. | Le cavalier revient au centre. | Deux pions de plus et ton cavalier au milieu. Développe, puis O-O-O : son roi est resté en d8.
 
 # tromp | L'attaque Trompowsky | 1.d4 Cf6 2.Fg5.
 @ d4 Nf6 | Avant même qu'il choisisse son ouverture...
@@ -1392,6 +1405,15 @@ q Quelle est la menace typique du Jobava ? | Cb5 attaque c7 avec l'aide du fou f
 ? e3/f3 | Développe, ou chasse. | Un petit pion. | f3 suivra : le cavalier devra repartir.
 > c5 | Il attaque d4.
 ? Bd3 | Attaque le cavalier. | Le fou f1. | S'il prend en d4, tu échanges en e4 : jeu vivant.
+> cxd4 | Il échange.
+? Bxe4/exd4 | Prends le cavalier. | Le fou capture. | Il avait posé sa meilleure pièce là. Il va devoir reprendre du pion.
+> dxe4 | Un pion avancé, loin des siens.
+? exd4 | Reprends. | Le pion e. | Tu as un pion d4 au centre, et une cible en e4.
+> Nc6 | Il attaque d4.
+? Ne2/c3/d5/Nc3 | Soutiens d4 sans gêner personne. | Le cavalier roi, devant ton roi. | Cbc3 suivra : e4 sera attaqué deux fois. Puis O-O et Dd2.
+q Tu as donné ton fou f1. Quel est ton jeu en échange ? | Son pion e4 est faible et tes cavaliers y vont tout droit. Lui a la paire de fous : ne traîne pas.
++ Presser e4 et finir avant lui le développement
+- Attaquer h7 | Sans le fou de cases blanches, h7 ne craint plus grand-chose.
 
 # tromp-e6 | Trompowsky contre 2...e6 | Prendre tout le centre.
 @ d4 Nf6 Bg5 e6 | Il évite les pions doublés.
@@ -1402,6 +1424,15 @@ q Quelle est la menace typique du Jobava ? | Cb5 attaque c7 avec l'aide du fou f
 ? Nf3/c3/Nc3 | Développe. | Un cavalier. | Deux pions au centre, du temps d'avance. Il a la paire de fous.
 > d6 | Il prépare ...e5.
 ? Nc3/Qd2/Bd3 | Continue. | L'autre cavalier. | Dd2 et O-O-O : une attaque se dessine.
+> g6 | Il prépare un fou en g7.
+? Qd2/Bd3/Qe2/Be2/h4 | Prépare le grand roque. | La dame monte d'une case. | La dame quitte la première rangée : la voie est libre pour ton roi.
+> Bg7 | Il est solide, mais tassé.
+? O-O-O | Roque côté dame. | Grand roque. | Tour en d1 derrière d4, roi à l'abri. L'aile roi est libre pour tes pions.
+> a6 | Il pense à ...b5.
+? h4/Kb1/e5/Bd3/Bc4 | Lance l'attaque. | Le pion h avance de deux cases. | h5 va gratter g6. Son roi ne sait plus où aller.
+q Il a deux fous, toi deux cavaliers. Comment dois-tu jouer ? | Les fous aiment les positions ouvertes et le temps long. Ton avance de développement ne se garde pas en cave.
++ Vite, en gardant un centre solide
+- En échangeant les dames | Dans une finale ouverte, ses deux fous seraient ravis.
 
 # tromp-d5 | Trompowsky contre 2...d5 | Des pions doublés tout de suite.
 @ d4 Nf6 Bg5 d5 | Il ignore la menace.
@@ -1411,6 +1442,183 @@ q Quelle est la menace typique du Jobava ? | Cb5 attaque c7 avec l'aide du fou f
 > Bd6 | Il vise h2.
 ? c4/g3/Bd3/Ne2 | Attaque d5, ou freine son fou. | Un pion à l'aile. | c4 joue sur d5 : c'est son point faible.
 > dxc4 Bxc4 O-O | Tu as une majorité au centre. Cc3, Cge2-f4 : ton jeu est agréable.
+? Nc3/Nf3/Ne2/Bd3 | Développe vers d5. | Le cavalier dame. | La case d5 est à toi pour toujours : plus de pion e, plus de pion d pour la garder.
+> Nd7 | Il vise b6, pour chasser ton fou.
+? Nf3/Nge2/Qf3/Qh5/Bd3/Bb3 | L'autre cavalier. | La case f3. | O-O, Tc1, puis Fb3 et e4 au bon moment. Ton pion d peut devenir un pion passé.
+@ d4 Nf6 Bg5 d5 Bxf6 gxf6 | L'autre reprise : vers le centre, mais son roque est ouvert.
+? c4/e3/Nf3/Nc3 | Attaque d5 aussitôt. | Le pion c avance de deux cases. | Il a la paire de fous et un centre. Toi, un roi noir qui n'aura pas de bon roque.
+q Tu as donné un fou contre un cavalier. Quelle position veux-tu ? | Sans lignes ouvertes, ses fous regardent des pions. Tes cavaliers sautent en d5 et f4.
++ Une position plutôt fermée, avec des cases fortes
+- Une position ouverte sur les deux ailes | C'est ce que veulent ses deux fous.
+
+# jobava-pieges | S'il oublie Cb5 | Les parties qui se gagnent en huit coups, et comment il s'en sort.
+@ d4 d5 Nc3 Nf6 Bf4 Nc6 | Un joueur sur cinq joue ce coup naturel.
+? Nb5/e3/Nf3 | Saute sur l'occasion. | Le cavalier c3 vise c7. | Son cavalier c6 bloque ...c6 : la case b5 est à toi. Il menace Cxc7+ et la tour.
+* g:b5c7 g:f4c7
+> Nh5 | Il attaque ton fou et ne voit pas le danger.
+? Nxc7+ | Encaisse. | Le cavalier donne échec. | Roi et tour, la fourchette la plus vieille du monde.
+* g:c7e8 g:c7a8
+> Kd7 | Son roi sort, un peu perdu.
+? Nxa8 | Prends la tour. | Dans le coin. | Il prendra ton fou f4. Même si le cavalier a8 ne ressort jamais, tu as gagné largement.
+@ d4 d5 Nc3 Nf6 Bf4 Nc6 Nb5 e5 | La bonne défense : il coupe la diagonale en donnant un pion.
+? dxe5/Bxe5 | Accepte. | Le pion d capture. | Ton pion attaque aussi le cavalier f6.
+> a6 | Il chasse ton cavalier au lieu de sauver le sien.
+? Nc3 | Recule, tranquillement. | Retour à la case de départ. | Son cavalier f6 est toujours attaqué, et d5 aussi. Tu gardes un pion de plus.
+@ d4 d5 Nc3 Nf6 Bf4 c5 e3 Nc6 | Même faute, avec ...c5 en plus.
+? Nb5 | Encore lui. | Le cavalier c3. | c7 est attaqué deux fois et la case a6 ne l'aide plus.
+> cxd4 | Il croit gagner du temps en prenant.
+? Nxc7+ | Échec. | Le cavalier. | Toujours la même case.
+> Kd7 | Le roi monte.
+? Nf3 | La tour ne s'enfuira pas. Un coup utile d'abord ! | L'autre cavalier : il arrête ...e5 et regarde d4. | Son roi en d7 gêne tout le monde, la tour a8 reste attaquée, et Ce5+ arrive.
+! Nxa8 | Trop pressé : ...e5 attaque ton fou, et ton cavalier ne ressortira jamais du coin.
+> e6 | Il se dépêche d'ouvrir une porte.
+? Nxd4 | Reprends ton pion. | Le cavalier f3. | Tout est attaqué chez lui, rien chez toi. La différence avec la première partie : ici, son centre pouvait encore avancer.
+@ d4 d5 Nc3 Nf6 Bf4 c5 e3 Qb6 | La dame garde c7 et vise b2. Mieux, mais elle va courir.
+? dxc5/Nb5 | Dévie-la. | Le pion d capture. | Elle doit reprendre, et perdre du temps.
+> Qxc5 | Elle reprend.
+? Nb5 | Saute. | Le cavalier. | Tu menaces Fc7 et Cc7+. La dame noire n'a pas une minute de repos.
+> Na6 | Il couvre c7.
+? a4 | Soutiens ton cavalier. | Le pion a avance de deux cases. | Plus de ...a6 qui chasse : si le pion prenait, ta tour prendrait. Puis Fe5, Cf3, c3.
+q Quels coups noirs suffisent contre Cb5 ? | ...Ca6 garde c7, ...a6 empêche le saut. Attends-toi à les voir chez les joueurs avertis.
++ ...Ca6 après le saut, ou ...a6 avant
+- ...Cc6 | C'est lui qui rend Cb5 si fort : le pion c ne peut plus aider.
+- ...Ch5 pour attaquer le fou | Trop lent : Cxc7+ arrive avec échec.
+
+# jobava-autrement | S'il joue autre chose contre 3.Ff4 | ...a6, ...Ff5, ...c6, ...g6 et ...Fb4.
+@ d4 d5 Nc3 Nf6 Bf4 a6 | Il a lu la même page que toi : plus de Cb5.
+? e3/Nf3/Qd3/Qd2/h3 | Continue simplement. | Un petit pion. | Son coup ...a6 n'aide pas ses pièces. Développe-toi, c'est ta réponse.
+> e6 | Il s'enferme un peu.
+? Nf3/g4/Bd3/Nge2/h4 | Développe, ou attaque. | Le cavalier roi. | Fd3, Ce5, O-O. Les joueurs pressés aiment g4 : avec un centre fermé, l'idée se défend.
+@ d4 d5 Nc3 Nf6 Bf4 Bf5 | Il t'imite.
+? f3/e3/Nf3 | Prépare g4 et e4. | Un petit pas du pion f. | Son fou f5 devient une cible pour tes pions.
+> e6 | Il ouvre l'autre fou.
+? g4/e3/Qd2 | Chasse-le. | Le pion g avance de deux cases. | Du terrain et des temps. Le prix : ton aile roi est ouverte, ton roi ira à l'aile dame.
+> Bg6 | Il recule.
+? h4 | Menace d'enfermer ce fou. | Le pion h avance de deux cases. | h5 est une vraie menace.
+> h5 | Il arrête le pion.
+? g5 | Passe à côté. | Le pion g continue. | Son cavalier doit partir et e4 arrive. Partie tranchante, à peu près égale : le plus actif gagne.
+@ d4 d5 Nc3 Nf6 Bf4 c6 | Solide : ...c6 prend b5 à ton cavalier.
+? e3/f3/Nf3/h3 | Développe. | Un petit pion. | Le cavalier c3 ne saute plus : il soutiendra e4.
+> Bf5 | Il sort son fou.
+? f3/Bd3/Nf3 | La même chasse. | Un petit pas du pion f. | g4, h4 et Fd3 : tu connais la recette. Fd3 et Cf3 si tu préfères le calme.
+@ d4 d5 Nc3 Nf6 Bf4 g6 | Il met son fou en g7.
+? e3/Nf3/Qd2/h4/Nb5 | Construis. | Un petit pion. | Cb5 ne donne rien ici : il répond ...Ca6 et tu devras revenir.
+> Bg7 | Comme prévu.
+? h4/Nf3/Be2/h3/Qd2 | Vise son futur roque. | Le pion h avance de deux cases. | h5 ouvrira ta colonne. S'il répond ...h5, la case g5 est pour ton cavalier.
+@ d4 d5 Nc3 Nf6 Bf4 e6 e3 Bb4 | Il cloue ton cavalier c3.
+? Nge2/Bd3/Nf3/a3 | Garde c3 sans abîmer tes pions. | Le cavalier roi, à la case devant ton roi. | S'il prend en c3, tu reprends du cavalier. Puis a3, Fd3 et O-O.
+q Il a paré Cb5. Ton ouverture a-t-elle échoué ? | La menace n'est qu'un bonus. Ton fou f4 et tes pièces dehors restent.
++ Non : il a dépensé un coup, je développe
+- Oui, il faut vite attaquer autrement | Une attaque sans raison se retourne contre toi.
+
+# jobava-autrement-2 | S'il joue autre chose après 2.Cc3 | ...e6, ...c6, ...Cc6, ...Ff5 : la réponse est e4 !
+@ d4 d5 Nc3 e6 | Sans ...Cf6, personne n'empêche e4.
+? e4/Nf3 | Prends tout le centre. | Le pion e avance de deux cases. | Une vraie Française. Tes leçons contre elle servent ici, avec Cc3 déjà en place.
+> dxe4 | L'échange le plus simple.
+? Nxe4 | Reprends. | Le cavalier. | Il a cédé le centre. Cf3, Fd3, O-O : tu as plus d'espace, sans risque.
+@ d4 d5 Nc3 e6 e4 Bb4 | Ou il cloue.
+? e5/exd5 | Gagne de l'espace. | Le pion e avance. | Son cavalier perd f6. Après ...c5, joue a3 : il devra échanger son bon fou.
+@ d4 d5 Nc3 c6 | Le mur slave.
+? e4/Nf3/Bf4 | Frappe avant ...Cf6. | Le pion e avance de deux cases. | Te voilà dans une Caro-Kann, sans avoir prévenu personne.
+> dxe4 | Il prend.
+? Nxe4 | Reprends. | Le cavalier. | Un cavalier au centre, des lignes ouvertes.
+> Bf5 | Trois sur cinq jouent ce coup.
+? Ng3/Nc5 | Attaque ce fou. | Le cavalier recule d'une rangée. | Il recule, tu joues Cf3 et h4 : le fou g6 devra trouver une porte de sortie.
+@ d4 d5 Nc3 Nc6 | Deux cavaliers face à face.
+? e4/Bf4/Nf3/e3 | Ouvre. | Le pion e avance de deux cases. | Il ne peut pas soutenir d5 avec ...c6.
+> dxe4 | Il prend.
+? d5 | Pousse sur le cavalier. | Le pion d. | Un temps gagné, et le pion e4 tombera ensuite.
+> Nb4 | Sept sur dix vont là. Mauvais choix.
+? a3 | Mets-le à la porte. | Un petit pas du pion a. | La seule case qui reste est au bord.
+! Nxe4 | Pas encore : ...Dxd5 mange ton pion d5. Chasse d'abord le cavalier.
+> Na6 | Au bord, il ne sert à rien.
+? Nxe4/Bxa6 | Reprends ton pion. | Le cavalier. | Tu as l'espace, le temps, le centre. Cf3, Fc4, O-O pour finir.
+@ d4 d5 Nc3 Bf5 | Il empêche e4... pour un coup.
+? f3/Bf4/Nf3 | Prépare e4 malgré tout. | Un petit pas du pion f. | Tu gagneras un temps sur le fou en arrivant en e4.
+> e6 | Il ouvre l'autre fou.
+? e4 | Vas-y. | Le pion e avance de deux cases. | Le fou est attaqué.
+> dxe4 | Il échange.
+? fxe4 | Reprends. | Le pion f. | Deux pions côte à côte, d4 et e4. Le fou f5 doit bouger encore.
+q Pourquoi 2.Cc3 menace-t-il d'abord e4 ? | Avant ...Cf6, un seul gardien surveille e4 : son pion d5. Si le cavalier noir tarde, avance.
++ Parce que c'est le vrai centre, et que rien ne l'arrête sans ...Cf6
+- Parce que mon fou f1 a besoin d'air | C'est vrai aussi, mais e3 suffirait.
+
+# tromp-ne4 | S'il joue autre chose après 2...Ce4 3.Ff4 | ...g5, ...d6, ...c5 : f3 et e4 presque toujours.
+@ d4 Nf6 Bg5 Ne4 Bf4 g5 | Un joueur sur trois se jette sur ton fou !
+? Bc1/Be3/Be5 | Recule. Il a affaibli son roi pour toujours. | Retour à la maison, tout simplement. | Reculer n'est pas une honte : son pion g5 est une cible, et son cavalier e4 va devoir partir.
+> h6 | Il soutient g5.
+? f3/e3/h4 | Chasse le cavalier. | Un petit pas du pion f. | Le pion f prépare e4.
+> Nf6 | Il revient.
+? h4/e4/Nc3 | Attaque g5. | Le pion h avance de deux cases. | Son aile roi se fissure. e4 vient ensuite avec un grand centre.
+@ d4 Nf6 Bg5 Ne4 Bf4 g5 Bc1 d5 | S'il oublie son pion g5...
+? f3/Nd2 | Chasse d'abord. | Un petit pas du pion f. | Le cavalier e4 doit partir, et la diagonale c1-g5 est ouverte.
+> Nd6 | Il se retire.
+? Bxg5/Nc3 | Cueille. | Le fou c1. | Un pion entier, et un roi noir sans abri. Voilà pourquoi on reculait en souriant.
+@ d4 Nf6 Bg5 Ne4 Bf4 d6 | Il laisse son cavalier sans soutien.
+? f3/Nd2 | Chasse-le. | Un petit pas du pion f. | Tu gagnes un temps, et e4 avec.
+> Nf6 | Il revient à la case d'où il venait.
+? e4 | Prends tout. | Le pion e avance de deux cases. | Il a joué trois coups de cavalier pour rien. Fe3, Dd2, Cc3, O-O-O, puis g4 et h4.
+@ d4 Nf6 Bg5 Ne4 Bf4 c5 | Le coup le plus vif : la dame veut a5.
+? f3/d5 | Chasse. | Un petit pas du pion f. | Ne crains pas l'échec, il est prévu.
+> Qa5+ | Il te force à fermer c3.
+? c3 | Couvre. | Un petit pas du pion c. | Le seul défaut : ton cavalier b1 n'a plus c3. Il ira en d2.
+> Nf6 | Le cavalier rentre.
+? d5/dxc5/Nd2 | Prends de l'espace. | Le pion d avance. | Tu fermes, puis e4. Sa dame a5 est bien loin de son roi.
+> e6 | Il attaque ton centre.
+? e4 | Soutiens. | Le pion e avance de deux cases. | d5 et e4 tiennent. Dd2, Cd2, Fd3 : tu gardes un bel avantage d'espace.
+q Contre 2...Ce4, quelle est ta question à chaque coup ? | Un cavalier en e4 sans pion d5 pour le tenir se fait chasser. S'il est tenu, e3 et Fd3.
++ « Puis-je le chasser par f3 et jouer e4 ? »
+- « Puis-je prendre en e7 ? » | Aucune de tes pièces ne regarde e7 après Ff4.
+
+# tromp-e6-autrement | S'il joue autre chose après 2...e6 3.e4 | ...Fe7, ...d5, ...c5 et l'échec en b4.
+@ d4 Nf6 Bg5 e6 e4 Be7 | Deux joueurs sur trois. Il se décloue...
+? e5 | ... et tu en profites. | Le pion e avance. | Le cavalier doit bouger, et les fous de cases noires s'échangent.
+> Nd5 | La case centrale, pour l'instant.
+? Bxe7 | Échange. | Prends le fou. | Ton fou n'avait plus de rôle. Le sien gardait ses cases noires.
+> Qxe7 | Il reprend.
+? c4/Nf3/Nd2 | Chasse le cavalier. | Le pion c avance de deux cases. | Un temps de plus, un pion de plus au centre.
+> Nb6 | Il recule.
+? Nf3/Bd3/Nc3/Nd2 | Développe. | Le cavalier roi. | S'il joue ...d6, tu échanges ou tu soutiens e5. Fd3, O-O, Cc3 : l'espace est à toi.
+@ d4 Nf6 Bg5 e6 e4 d5 | Une Française, avec ton fou déjà en g5.
+? e5/Nc3 | Avance sur le cavalier cloué. | Le pion e. | Il est cloué à la dame : il devra passer par ...h6.
+> h6 | Il attaque le cloueur.
+? Be3/Bf4/Bc1 | Range ton fou, le cavalier reste attaqué. | Sur la case e3, derrière d4. | Le fou ne gêne plus et soutiendra d4 quand ...c5 viendra. f4 et Cf3 suivent.
+@ d4 Nf6 Bg5 e6 e4 c5 | Il attaque ton centre par le côté.
+? d5/e5/Nc3 | Avance. | Le pion d. | Tu gardes le centre et tu gênes son développement. Cc3 et Fb5+ viennent.
+@ d4 Nf6 Bg5 e6 e4 h6 Bxf6 Qxf6 Nf3 Bb4+ | Il cherche un échange.
+? c3/Nbd2 | Couvre en gagnant du temps. | Un petit pas du pion c. | Son fou doit repartir.
+> Ba5 | Il recule.
+? Bd3/Qa4/b4/Be2/a4/Na3/Nbd2 | Développe. | Le fou f1. | Roque, puis e5 qui chasse la dame f6. Son fou a5 est hors du jeu.
+q Après 3.e4, pourquoi ne peut-il pas prendre e4 du cavalier ? | Le cavalier parti, Fxd8 prend la dame. C'est le vrai clouage.
++ Ton fou g5 prendrait la dame
+- Le pion e4 est gardé par ton cavalier | Il n'est pas encore sorti ! C'est le clouage qui garde e4.
+
+# tromp-autrement | S'il joue autre chose au 2e coup | ...g6, ...h6, ...c5, ...d6.
+@ d4 Nf6 Bg5 g6 | Il laisse abîmer ses pions.
+? Bxf6/Nd2/Nf3/Nc3/e3 | Prends-le au mot. | Le fou capture. | La structure change, et c'est lui qui devra vivre avec.
+> exf6 | Il reprend.
+? e3/c4/Nf3/g3 | Construis sans te presser. | Un petit pion. | Ses pions f doublés ne font pas de pion passé. En finale, tu auras un pion de plus au centre.
+> Bg7 | Son fou regarde un pion f6 qui le bouche.
+? c4/Nf3/Nc3/h4/g3 | Prends de l'espace à gauche. | Le pion c avance de deux cases. | Cc3, g3, Fg2, Cge2 : tu tiens d5, et tu avanceras b4-b5.
+@ d4 Nf6 Bg5 h6 | Il demande tout de suite.
+? Bxf6/Bh4 | Réponds par l'échange. | Le fou capture. | Il a joué ...h6 pour rien, et ses pions sont doublés.
+> exf6 | Il reprend.
+? e3/c4/g3/Nf3/Nc3 | Construis. | Un petit pion. | c4 vient après, contre ...d5.
+> d5 | Il bloque.
+? c4/Ne2/Nd2/Nc3/g3/Bd3 | Attaque d5. | Le pion c avance de deux cases. | Le pion e noir ne garde plus d5 : toute la partie tourne autour de cette case.
+@ d4 Nf6 Bg5 c5 | La réponse la plus vive : il vise b2 avec ...Db6.
+? d5/Bxf6/Nc3 | Pousse. | Le pion d avance. | L'espace d'abord. Il va attaquer b2.
+> Qb6 | La dame sort pour un pion.
+? Nc3 | Laisse-le ! | Le cavalier dame. | b2 est l'appât. Compte les temps qu'elle va perdre.
+> Qxb2 | Elle croque.
+? Bd2 | Ferme derrière elle. | Le fou revient d'une diagonale. | Ton cavalier c3 est gardé, et Tb1 menace de l'enfermer.
+> Qb6 | Elle s'enfuit.
+? e4/f4/Rb1 | Prends le centre. | Le pion e avance de deux cases. | Un pion contre trois coups de développement, un centre et une colonne b. À toi d'attaquer.
+@ d4 Nf6 Bg5 d6 | Passif.
+? Nc3/Nd2/Bxf6/Nf3/e3 | Prépare e4. | Le cavalier dame. | e4, f4 ou Dd2 et O-O-O : tu joues contre une Pirc, le fou déjà dehors.
+q Quand prends-tu le cavalier f6 ? | Le fou vaut un peu plus qu'un cavalier : on le donne contre quelque chose de durable.
++ Quand il doit doubler ses pions
+- Dès que je peux, toujours | S'il reprend de la dame sans dommage, tu lui offres la paire de fous. Il te faut une compensation.
 `,
 );
 
