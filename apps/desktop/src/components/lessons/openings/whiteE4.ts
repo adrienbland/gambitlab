@@ -672,6 +672,8 @@ q Pourquoi jouer Cc3 avant f4 ? | Avec e4 défendu, ...Cf6 et ...d5 frappent moi
 ? Nf3 | Développe et empêche ...Dh4+. | L'autre cavalier sort. | L'échec en h4 est la seule vraie menace noire. Elle est écartée.
 > d6 | Les noirs attaquent ta pointe.
 ? d4 | Prends tout le centre. | Le pion d avance de deux cases. | Deux pions au centre, deux pièces sorties, et le fou c1 reprendra en f4.
+> dxe5 | Ils prennent pour respirer.
+? Qe2/Bb5+/Nxe5 | Récupère e5 sans te presser. | La dame peut viser ce pion. | De2 puis Dxe5+ : les pions reviennent, et ton fou c1 vise f4.
 
 # vienna-d5 | La bonne défense : 3...d5 | Frapper au centre plutôt que prendre.
 @ e4 e5 Nc3 Nf6 f4 d5 | La réponse des connaisseurs : le centre contre l'aile.
@@ -681,6 +683,14 @@ q Pourquoi jouer Cc3 avant f4 ? | Avec e4 défendu, ...Cf6 et ...d5 frappent moi
 ! Nxd5 | Et ton pion e5 ? Regarde d'abord ...Dh4+ : ton roi serait nu.
 > Be7 d4 O-O | Le centre se fige. La colonne f est à toi.
 ? Bd3 | Attaque e4 et vise h7. | Le fou f1 sort sur la diagonale du roque. | Roque, puis la colonne f : ton jeu est facile.
+> f5 | Ils soutiennent leur cavalier. Beaucoup laissent faire... mais il y a la prise en passant.
+? exf6 | Ouvre la colonne f. | Le pion e5 prend en passant. | La colonne f s'ouvre des deux côtés : ta tour y arrivera au prochain coup.
+> Bxf6 | Leur fou vise d4.
+? O-O | Roque avant tout. | Petit roque. | Jeu égal et vivant. Ton idée : Cxe4 dxe4 Fxe4, et ce fou vise h7. Surveille ton pion d4.
+q Contre 3...d5, qui a l'avantage ? | C'est la meilleure défense : la position est équilibrée. Mais peu d'adversaires la connaissent, et la colonne f t'appartient.
++ Personne : c'est égal, avec du jeu pour les deux
+- Les blancs, avec un pion de plus
+- Les noirs, qui gagnent une pièce
 
 # vienna-nc6 | Contre 2...Cc6 : Fc4 et Dg4 | Une sortie de dame qui surprend.
 @ e4 e5 Nc3 Nc6 Bc4 Bc5 | Les noirs jouent symétrique. g7 n'est pas défendu.
@@ -708,6 +718,78 @@ q Quel choix est le plus sage si tu ne connais pas cette folie ? | Dxe5+ échang
 + 5.Dxe5+ avec un jeu égal
 - 5.Dxf7+
 - 5.d4
+
+# vienna-bishop | La viennoise calme : 3.Fc4 et d3 | Contre 2...Cf6 ou 2...Cc6, puis f4 au bon moment.
+@ e4 e5 Nc3 Nf6 Bc4 Bc5 | Toutes les viennoises ne sont pas des feux d'artifice. Ici, on prépare f4 sans se presser.
+? d3/Nf3 | Solidifie e4 et ouvre ton fou c1. | Un petit pion. | Le cavalier g1 attend : s'il sortait en f3, ton pion f serait bloqué.
+> d6 | Ils font pareil.
+? Nf3/f4/Na4 | Deux chemins : f4 tout de suite, ou le développement tranquille. | Un cavalier, ou le pion f. | f4 donne une attaque de colonne f. Ca4 échange le fou c5, ton pire ennemi quand f2 est ouvert.
+> O-O O-O h6 | Position paisible.
+? Na4/h3/Re1/a3/a4 | Que faire de leur fou c5, qui vise ton roi ? | Le cavalier c3 peut aller le chercher. | Ca4 : s'il est échangé, tu as la paire de fous. Ensuite c3 et d4, comme dans l'italienne.
+q Pourquoi garder le cavalier en g1 quelques coups, parfois ? | Le pion f est l'âme de la viennoise. Une fois f4 joué, le cavalier sort en f3 et tout s'enchaîne.
++ Pour laisser passer le pion f
+- Pour protéger h2
+- Pour roquer du côté dame
+@ e4 e5 Nc3 Nc6 Bc4 Nf6 | Une fois sur deux, voici la suite de 2...Cc6. ...Cxe4 est dans l'air, à cause de la fourchette ...d5.
+? d3/Bb3/Nf3 | Coupe court à ...Cxe4. | Un petit pion garde e4. | Après d3, ...Cxe4 perdrait une pièce pour de bon.
+> Na5 | Ils veulent échanger ton fou.
+? Nge2/Bb3/a3 | Laisse-les faire, et développe. | Un cavalier, sans bloquer le pion f. | Après ...Cxc4 dxc4, ta colonne d s'ouvre et ton cavalier c3 domine d5.
+
+# vienna-autrement | S'il joue autre chose au 2e coup | 2...d6, 2...Fc5, 2...c6 et 2...Fb4.
+@ e4 e5 Nc3 d6 | Solide mais étroit : le fou f8 est enfermé derrière.
+? Nf3/Bc4/d4 | Développe : f4 n'est pas pressé ici. | Un cavalier ou un fou. | Contre ...d6, e5 est bien gardé : le jeu classique rapporte plus que le gambit.
+! f4 | Jouable, mais ...exf4 est bon pour eux : pas de cavalier f6 à chasser par e5, et ...Dh4+ menace.
+> Nf6 | Naturel.
+? d4/Bc4 | Prends la place qu'ils te laissent. | Le pion d avance de deux cases. | S'ils prennent, tes pièces occupent le centre. Fc4, O-O, Te1 : une position de rêve pour attaquer.
+@ e4 e5 Nc3 Bc5 | Le fou empêche ton roque après f4. Alors on change de plan.
+? Nf3/Bc4/d3 | Attaque e5. | Le cavalier roi. | e5 n'est défendu par personne : ils doivent réagir.
+> Nc6 | La défense la plus naturelle, et la petite combinaison que tu connais.
+? Nxe5 | Prends, tu regagneras la pièce. | Le cavalier capture en e5. | Le faux sacrifice : la fourchette arrive.
+> Nxe5 | Ils prennent.
+? d4 | Un pion, deux cibles. | Le centre. | Fou et cavalier attaqués : tu reprends ta pièce avec un centre superbe.
+> Bd6 dxe5 Bxe5 | Leur fou est actif mais un peu seul.
+? Bd3/Qd3/Bc4/f4 | Développe derrière ton pion e4. | Le fou f1, vers h7. | Roque puis f4 : ce coup gagnera un temps sur leur fou. L'esprit de la viennoise revient.
+@ e4 e5 Nc3 Bc5 Nf3 d6 | S'ils soutiennent e5 au lieu de développer...
+? Na4/d4/Be2 | Demande des comptes au fou. | Le cavalier c3 peut aller l'attaquer. | Ca4 échange un cavalier contre leur meilleur fou. La paire de fous vieillit bien.
+@ e4 e5 Nc3 c6 | Ils préparent ...d5. Il faut agir avant.
+? Nf3/d4 | Attaque e5 tout de suite. | Le cavalier roi. | Si ...d5 malgré tout, e5 tombe.
+> d6 | Ils défendent.
+? d4 | Ouvre le centre. | Le pion d avance de deux cases. | Tes cavaliers sont dehors, les leurs à l'écurie. S'ils prennent, Dxd4 est très fort : ...Cc6 est impossible !
+@ e4 e5 Nc3 Bb4 | Une espagnole à l'envers : ils pressent ton cavalier.
+? Nd5/Nf3/a3/d4 | Évite l'échange avec un temps. | Le cavalier saute au centre. | Le fou est attaqué, et ton cavalier trône en d5.
+> Bc5 | Il se retire.
+? Nf3/c3/b4/d4 | Développe en attaquant e5. | Le cavalier roi. | Ensuite c3 et d4 : le fou bougera une troisième fois.
+
+# vienna-autrement-2 | S'il joue autre chose contre 3.f4 | 3...d6, 3...Cc6, 3...Fb4 et 4...De7.
+@ e4 e5 Nc3 Nf6 f4 d6 | Plus d'un joueur sur cinq défend e5 sans se mouiller.
+? Nf3 | Développe et ajoute un attaquant. | Le cavalier roi. | e5 est attaqué deux fois. Leur position reste serrée.
+> Bg4 | Le clouage habituel.
+? Be2/h3/d3 | Sors du clouage sans créer de faiblesse. | Un fou tout près. | Roque, d3, puis f5 enferme leur jeu : ton aile roi avance, la leur étouffe.
+! Bc4 | Le plus joué, mais ...exf4 ou ...Cc6 leur donne un jeu facile. Décloue d'abord.
+> Nc6 O-O Be7 | Tout le monde se range.
+? d3/Kh1/Qe1/Bb5 | Libère ton dernier fou. | Un petit pion. | Plan : f5 ou fxe5, De1-g3, et leur roi verra du monde arriver.
+@ e4 e5 Nc3 Nf6 f4 d6 Nf3 exf4 | S'ils prennent en retard...
+? d4 | Prends tout le centre avant de reprendre le pion. | Le pion d avance de deux cases. | Ton centre est magnifique, et Fxf4 suit.
+> Bg4 Bxf4 | Pion récupéré, deux pions au centre, colonne f à demi ouverte : une viennoise réussie.
+@ e4 e5 Nc3 Nf6 f4 Nc6 | Ils défendent e5 avec le cavalier. C'est une erreur.
+? fxe5 | Ouvre la colonne f. | Prends en e5. | Le cavalier va reprendre, et devenir une cible.
+> Nxe5 | Voilà la cible.
+? d4 | Chasse-le. | Le pion d avance de deux cases. | Un premier cavalier recule...
+> Ng6 | Il se cache en g6.
+? e5 | Au suivant ! | L'autre pion. | ...et le deuxième aussi : il doit rentrer en g8. Deux pions ont repoussé deux cavaliers.
+> Ng8 | Tout est à refaire pour eux.
+? Nf3/Bd3/h4 | Développe avant qu'ils ne se relèvent. | Le cavalier roi. | Fd3, O-O, et la colonne f : une avance pareille, ça se consomme vite.
+@ e4 e5 Nc3 Nf6 f4 Bb4 | Ils veulent prendre ton cavalier pour gagner e4.
+? fxe5 | Laisse-les faire. | Prends en e5. | Le cavalier f6 est attaqué : ils n'ont pas le temps.
+> Bxc3 | Ils échangent d'abord.
+? dxc3 | Reprends vers le centre, pour ouvrir ta dame. | Le pion d2. | Le fou c1 et la dame sont libérés en un coup.
+> Nxe4 | Ils ont repris leur pion, mais leur aile roi est vide.
+? Qg4 | Attaque deux choses. | La dame vise le cavalier e4 et g7. | e4 et g7 ensemble : quelque chose tombe, et leur roi reste au milieu.
+* g:g4e4 g:g4g7 happy
+@ e4 e5 Nc3 Nf6 f4 exf4 e5 Qe7 | Un tiers des joueurs clouent ton pion e5 plutôt que de reculer.
+? Qe2 | Fais comme dans l'écossaise. | La dame se met derrière le pion. | Le pion est décloué : le cavalier est vraiment attaqué.
+> Ng8 | Il doit rentrer quand même.
+? d4 | Prends le centre. | Le pion d avance de deux cases. | Leur dame bouche leur propre fou f8. Cd5 et Fxf4 arrivent : c7 tremble.
 `,
 );
 
