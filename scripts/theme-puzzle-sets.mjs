@@ -226,3 +226,48 @@ Object.assign(SETS, {
     idea: "La gourmandise est punie.",
   },
 });
+
+/** An enemy pawn, from its fifth rank on, right in front of `square` */
+const stops = (p, square) => {
+  const d = p.me === "w" ? 1 : -1;
+  const rank = Number(square[1]) + d;
+  return p.foe(square[0] + rank) === "p" && (p.me === "w" ? rank <= 4 : rank >= 5);
+};
+/** Enemy pawns already near my king */
+const stormers = (p) => {
+  const f = "abcdefgh".indexOf(p.myKing[0]);
+  let n = 0;
+  for (const file of "abcdefgh".slice(Math.max(0, f - 2), f + 3)) for (const r of p.me === "w" ? [2, 3, 4] : [7, 6, 5]) if (p.foe(file + r) === "p") n++;
+  return n;
+};
+
+Object.assign(SETS, {
+  "exch-real": {
+    themes: "defensiveMove", from: 1050, to: 1850,
+    quick: (p) => p.pieces > 13 && p.uci.length >= 4,
+    keep: (p) => queens(p.start) === 2 && queens(p.end) === 0 && !/^Q.*x|xQ/.test(p.san[0]),
+    say: ["Son attaque vit de sa dame. Peux-tu la faire disparaître ?", "Cherche le coup qui oblige à échanger.", "Moins de pièces, moins de danger. Mais dans quel ordre ?"],
+    idea: "Plus de dames, plus d'attaque.",
+  },
+  "ctr-real": {
+    themes: "defensiveMove|intermezzo", from: 1100, to: 1850,
+    quick: (p) => p.pieces > 14 && p.uci.length >= 4 && !p.has("mate"),
+    keep: (p) => !inCheck(p) && !p.san[0].includes("x") && (p.san[0].includes("+") || /^[cde][45]/.test(p.san[0])) && p.gain >= 1,
+    say: ["Il menace. As-tu plus gros à menacer ?", "Avant de défendre : un échec, ou une frappe au centre ?", "Réponds à sa menace par une autre, plus forte."],
+    idea: "Ta menace passait avant la sienne.",
+  },
+  "blk-real": {
+    themes: "defensiveMove|advancedPawn|endgame", from: 1000, to: 1800,
+    quick: (p) => p.uci.length >= 4 && p.pieces < 18 && p.has("endgame") && stops(p, p.to),
+    keep: (p) => !p.san[0].includes("x") && /^[KNBR]/.test(p.san[0]) && !mate(p),
+    say: ["Un pion file vers la dame. Qui se met devant ?", "Bloque d'abord. Tu compteras tes gains après.", "Une pièce doit occuper la bonne case, juste devant ce pion."],
+    idea: "Le pion est arrêté net.",
+  },
+  "storm-real": {
+    themes: "defensiveMove", from: 1200, to: 2000,
+    quick: (p) => p.pieces > 16 && p.uci.length >= 4,
+    keep: (p) => stormers(p) >= 1 && castled(p.myKing) && queens(p.start) === 2 && !inCheck(p),
+    say: ["Ses pions sont devant ta porte. Reste calme et compte.", "L'avalanche arrive. Ferme, échange, ou frappe ailleurs ?", "Quelle est sa menace exacte ? Pare celle-là, pas les autres."],
+    idea: "L'avalanche s'est arrêtée.",
+  },
+});

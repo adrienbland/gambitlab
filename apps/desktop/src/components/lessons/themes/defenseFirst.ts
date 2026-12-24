@@ -54,7 +54,7 @@ q Que se passe-t-il après hxg3 ? | Le pion h2 bouchait la colonne h. Dès qu'il
 # threat-fake | La fausse menace | Toutes les menaces ne méritent pas une réponse.
 ~ b r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3 | Son fou attaque le cavalier qui garde e5. Menace-t-il vraiment de gagner le pion ?
 * r:b5c6 b:c6e5
-? a6/Nf6 | Demande-lui ses intentions, ou développe. | Un petit pion, ou le cavalier roi. | Tu ignores la « menace » : il faut d'abord vérifier qu'elle existe.
+? a6/Nf6/Bc5/Be7 | Demande-lui ses intentions, ou développe. | Un petit pion, ou le cavalier roi. | Tu ignores la « menace » : il faut d'abord vérifier qu'elle existe.
 > Bxc6 | Il la met à exécution.
 ? dxc6 | Reprends en ouvrant ta dame. | Le pion d. | La colonne d est ouverte pour ta dame. Retiens ce détail.
 > Nxe5 | Il prend le pion. Est-il gagné ?
@@ -318,7 +318,7 @@ q Quel pion affaiblit le plus ton roi en début de partie ? | Il ouvre e1-h4 et 
 ~ b rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 | Tu cloues son cavalier f3 sur sa dame. Croit-on.
 > e4 e5 Nf3 d6 Bc4 Bg4 Nc3 | Le piège est tendu : si le cavalier part, tu prends la dame... et tu es mat.
 * b:g4d1 r:c4f7
-? Nc6/Nf6/Bxf3 | Développe en gardant e5. | Un cavalier vers le centre. | Avec ...Cc6, si Cxe5 le tien reprend : une pièce entière. Le piège ne marche plus.
+? Nc6/Nf6/Bxf3/Be7 | Développe en gardant e5. | Un cavalier vers le centre. | Avec ...Cc6, si Cxe5 le tien reprend : une pièce entière. Le piège ne marche plus.
 ! g6 | Cxe5 ! Si ...Fxd1, Fxf7+ Re7 Cd5 mat.
 > h3 | Il demande à ton fou de choisir. C'est la seconde moitié du piège.
 ? Bxf3/Be6 | Prends, ou rentre. | L'échange règle tout. | Reculer en h5 perdait un pion : Cxe5 ! Cxe5, Dxh5.
@@ -364,7 +364,7 @@ q Quand un fou en b3 est-il en danger ? | Les pions a6, b5 et c5 avancent ensemb
 ~ w rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 | Un gambit des noirs contre 1.d4 : ils rendent la vie piquante.
 > d4 Nf6 c4 e5 dxe5 Ng4 Bf4 Nc6 Nf3 Bb4+ Nbd2 Qe7 a3 Ngxe5 | Ton pion a3 attaque leur fou b4. Ils l'ont laissé là. Pourquoi ?
 * r:e5d3 r:e7e2 worried
-? Nxe5/e3 | Pare d'abord. | Échange un cavalier, ou libère ton roi. | La menace disparaît, et le fou b4 doit se décider.
+? Nxe5/e3/Bxe5 | Pare d'abord. | Échange un cavalier, ou libère ton roi. | La menace disparaît, et le fou b4 doit se décider.
 ! axb4 | ...Cd3 mat ! Ton pion e2 est cloué par la dame e7.
 > Nxe5 | Il reprend, et la même menace revient !
 ? e3 | Encore la même question. | Donne une case à ton roi. | e2 est libre, le pion n'est plus cloué. Maintenant le fou b4 est vraiment attaqué.
