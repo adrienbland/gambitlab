@@ -25,15 +25,25 @@ const london = opening(
 ? Bg3 | Garde ton bon fou. | Recule d'une case. | S'il échange, hxg3 ouvre ta colonne h vers son roi.
 > O-O | Il roque.
 ? Bd3 | Vise h7. | Le fou f1. | La batterie se prépare. Ensuite : Ce5 et f4.
+> Qe7 | Il soutient ...e5, le coup qui le libérerait.
+? Ne5 | Empêche-le. | Un cavalier s'installe devant. | Tout le Londres tient là-dedans : ...e5 interdit, ton cavalier au milieu de la salle.
+q Une fois la pyramide en place, que fait-on ? | Deux plans : Ce5 et f4 pour attaquer le roi, ou e4 pour ouvrir le centre quand tes pièces sont mieux placées.
++ Ce5 et l'aile roi, ou la poussée e4 au centre
+- On attend, le système joue tout seul | Un système te donne le début, pas la suite.
+- On pousse a4-a5 par principe | Rien à attaquer là-bas pour l'instant.
 
 # london-attack | L'attaque : Ce5, f4 et h7 | Transformer un système calme en attaque.
 @ d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O Bd3 b6 | Il se développe tranquillement. À toi l'aile roi.
 ? Ne5 | Plante un cavalier. | La case la plus avancée du centre. | Un cavalier en e5 est la base de l'attaque.
 > Bb7 | Il finit son développement.
 ? f4 | Soutiens ton cavalier. | Le pion f avance de deux cases. | Le mur Stonewall : ce cavalier ne partira plus.
-> Ne7 | Il veut le chasser ou aller en f5.
-? Qf3/Bh4/Qb1/Qc2 | Amène ta dame. | Vers l'aile roi. | Puis Dh3, et h7 tremble.
+> a6 | Il prépare ...b5 et regarde de l'autre côté.
+? Qf3/Bh4/Bf2 | Amène ta dame. | Vers l'aile roi. | Puis Dh3, et h7 tremble.
 * g:d3h7
+> b5 | Chacun son aile. La tienne est celle de son roi.
+? Bh4/O-O/Bf2 | Cloue le gardien de h7. | Le fou g3 passe de l'autre côté. | Le cavalier f6 est le seul à défendre h7. Cloué, il ne défend plus grand-chose.
+> Be7 | Il se décloue.
+? O-O/Bxf6 | Mets la tour f derrière le pion f. | Le petit roque. | f5 est la rupture suivante : elle ouvre la colonne f et la diagonale du fou d3.
 q Quelle case attaque-t-on dans cette structure ? | Le fou d3, la dame, le cavalier e5, parfois la tour f3-h3 : tout converge vers h7.
 + h7
 - c5
@@ -52,6 +62,16 @@ q Pourquoi Dxf5 est-il dangereux ici ? | ...Dxb2 attaque la tour a1 et le pion c
 + ...Dxb2 attaque a1 et c3
 - La dame serait enfermée en f5
 - C'est mat en un
+@ d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Qb6 | L'autre version : son fou c8 est encore enfermé derrière e6.
+? Qb3/Rb1/Qc2 | Même recette. | La dame en face de la sienne. | S'il échange, axb3 t'ouvre la colonne a. S'il avance, il ferme le centre.
+> c4 | Il gagne de la place, mais lâche la pression sur d4.
+? Qc2 | Regarde e4. | La dame recule d'une case. | Plus personne n'attaque d4. La poussée e4 devient ton grand projet.
+> Be7 | Il va roquer.
+? h3/Be2/h4 | Garde ton fou en vie avant d'agir. | Un petit pion. | Contre ...Ch5, il ira en h2. Ensuite Fe2, O-O, Ce5 ou e4.
+q Son centre c4-d5 est fermé. Comment l'attaquer ? | e4 frappe la base d5, b3 frappe la pointe c4. On attaque une chaîne par les deux bouts, au bon moment.
++ Par e4 au centre, ou b3 à l'aile dame
+- Par g4 et h4 seulement | L'aile roi peut venir, mais le centre d'abord.
+- On ne peut pas, il est trop solide | Une chaîne a toujours une base.
 
 # london-bf5 | Contre ...Ff5 | Le miroir : c4 et Db3.
 @ d4 d5 Bf4 Bf5 | Il te copie. Mais c'est toi qui joues le premier.
@@ -63,6 +83,14 @@ q Pourquoi Dxf5 est-il dangereux ici ? | ...Dxb2 attaque la tour a1 et le pion c
 > c6 | Il soutient.
 ? Qb3 | Attaque b7. | La dame sort. | La même idée que dans la Slave : b7 est le point faible.
 > Qb6 c5 Qxb3 axb3 | Ta colonne a est ouverte et b4-b5 arrive : un plan clair pour toute la partie.
+> Nbd7 | Les dames sont parties, le plan reste.
+? b4/f3/h3 | Démarre l'aile dame. | Le pion b avance de deux cases. | Trois pions contre trois, mais tes pions sont avancés et ta tour a1 est déjà sur une colonne ouverte.
+> a6 | Il freine.
+? b5/h3 | Pas d'hésitation ! | Le pion b encore. | Son pion a6 est cloué devant la tour a8. Et si c6 cède, d5 perd son soutien.
+q Pourquoi axb3 n'était-il pas une faiblesse ? | Les pions doublés gênent quand ils sont immobiles. Ici, ils avancent et ouvrent une colonne à ta tour.
++ La colonne a est ouverte et le pion b peut avancer
+- Les pions doublés sont toujours bons | Non, souvent ils pèsent.
+- Parce que les dames sont échangées | Cela aide, mais ce n'est pas la raison.
 
 # london-kid | Contre ...g6 | La formation est-indienne.
 @ d4 Nf6 Bf4 g6 | Son fou va en g7. Ta pyramide bloque sa diagonale.
@@ -72,6 +100,14 @@ q Pourquoi Dxf5 est-il dangereux ici ? | ...Dxb2 attaque la tour a1 et le pion c
 > d6 | Il veut ...e5 ou ...Ch5.
 ? h3 | Donne une cachette à ton fou. | Un petit pion au bord. | Contre ...Ch5, il ira en h2.
 > Nbd7 O-O | Il pousse ...e5 : ton fou part en h2, et tu joues c4 et l'aile dame.
+> Qe8 | Il prépare ...e5 pour de bon.
+? c4/Nbd2/Nc3/c3 | Prends de la place à gauche. | Le pion c avance de deux cases. | Son jeu est à l'aile roi, le tien à l'aile dame. Le premier arrivé boit.
+> e5 | Le voilà.
+? dxe5 | Échange, puis range ton fou. | Prends en e5. | Son fou g7 se retrouve derrière son propre pion.
+> dxe5 | Ton fou est attaqué.
+? Bh2 | Sa cachette t'attend. | Une case tout au bout de la diagonale. | Voilà à quoi servait h3 : le fou continue de regarder e5.
+> Qe7 | Il se regroupe.
+? Nc3/Qc2 | Vise d5. | Le cavalier dame. | Plan : b4, c5, une tour en d1 et un cavalier en d5. Contre une est-indienne, l'aile dame est à toi.
 
 # london-c7 | Le tir en c7 | Quand il prend trop vite en d4 et b2.
 @ d4 Nf6 Bf4 c5 e3 Qb6 | Il court vers b2.
@@ -82,6 +118,189 @@ q Pourquoi Dxf5 est-il dangereux ici ? | ...Dxb2 attaque la tour a1 et le pion c
 * g:b5c7
 > Nd5 | Il défend c7 et attaque ton fou.
 ? Rb1 | Punis la dame. | Ta tour l'attaque. | Sa dame est loin de chez elle. Tu as une énorme avance.
+q Quel est le vrai prix du pion b2 ? | La dame mange, mais pendant ce temps la case c7, le roi en e8 et la tour a8 restent sans gardien.
++ La dame s'éloigne et c7 n'est plus défendu
+- Il n'y a pas de prix, un pion est un pion | Demande à la tour a8 ce qu'elle en pense.
+- Ta structure de pions est meilleure | Vrai, mais ce n'est pas ce qui gagne ici.
+
+# london-bd6 | Contre ...Fd6 : la colonne h | S'il échange les fous en g3, ta tour h1 se réveille.
+@ d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 | La réponse la plus sage : il veut échanger ton meilleur fou.
+? Bg3/Bd3/Bxd6 | Laisse-le décider. | Le fou recule d'une case. | S'il prend, tu reprends du pion h. S'il attend, ton fou garde la diagonale.
+> O-O | Il a déjà choisi où loger son roi.
+? Bd3/c4/Nbd2 | Vise h7. | Le fou f1. | Une première pièce sur le roque.
+> Bxg3 | Il échange. Avec quel pion reprends-tu ?
+? hxg3 | Vers le centre, et avec un cadeau. | Le pion h. | La tour h1 regarde h7 sans avoir bougé. Le roque attendra !
+! fxg3 | Tu laisserais un pion e3 faible et ta tour h1 dormirait. L'autre pion est bien meilleur.
+* g:h1h7 g:d3h7
+> Nbd7 | Un coup normal.
+? Ne5/Nbd2 | Installe la troisième pièce. | Le cavalier au centre. | Tour, fou, cavalier : trois pièces regardent son roi, et ta dame peut venir en h5.
+> Nxe5 dxe5 Nd7 | Le cavalier s'écarte de h7. C'est le moment.
+? Bxh7+ | Tout de suite ! | Le fou prend. | La tour h1 protège ton fou : le roi ne peut pas reprendre.
+* happy r:h7
+> Kh8 | Obligé. Et maintenant ?
+? Bd3+/Bg6+ | Ouvre la colonne avec échec. | Le fou recule, la tour parle. | Un échec à la découverte. La suite est forcée.
+> Qh4 | Il donne sa dame pour ne pas être mat.
+? Rxh4+ | Prends, avec échec. | La tour capture. | Et ta dame arrive en h5. Une cave ouverte des deux côtés, ça ne se défend pas.
+
+# london-h7 | La même attaque, deux erreurs de plus | Il recule le cavalier f6, ou il joue ...Cc6 trop vite.
+@ d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Bd3 Bxg3 hxg3 c5 | Il attaque ton centre, comme on le lui a appris.
+? Ne5/c3/dxc5/Nbd2 | Cavalier au centre. | La case avancée. | c5 peut attendre. Compte plutôt les gardiens de h7 : un cavalier et le roi.
+> Nc6 | Naturel... et perdant ! Il fallait ...h6.
+? Bxh7+ | Le tir. | Le fou prend le pion. | Le cavalier f6 pourrait reprendre, mais la tour h1 reprendrait à son tour.
+> Kh8 | Le roi s'écarte.
+? Bg6+ | Recule en ouvrant la colonne. | Le fou attaque aussi f7. | Échec de la tour ! Puis Fxf7+ : tout s'écroule.
+> Kg8 | Il revient.
+? Bxf7+ | Encore une couche. | Le fou prend un deuxième pion. | Sur ...Txf7, Th8+ ! attire le roi, et Cxf7+ gagne la dame par une fourchette.
+* happy r:f7
+@ d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Bd3 Bxg3 hxg3 h6 | Voilà la bonne défense. h7 est couvert, mais le pion h6 devient un crochet.
+? Nbd2/Ne5/c4/Nc3 | Développe, puis prépare g4-g5. | Un cavalier entre en jeu. | Quand g5 arrive, la colonne h ou la colonne g s'ouvre. Il devra se défendre longtemps.
+q Pourquoi ne pas roquer tout de suite dans cette structure ? | La tour h1 est ta meilleure attaquante. Le roi peut rester en e1, ou partir en c1.
++ Parce que la tour h1 travaille déjà sur la colonne h
+- Parce que le roque est interdit | Il est permis, il est juste moins bon.
+- Parce que ton roi est en danger à droite | Il y serait bien : c'est la tour qui y perdrait.
+
+# london-be7 | Contre ...Fe7 : la salle d'attente | Il évite l'échange. Ce5, Df3, Dh3.
+@ d4 d5 Bf4 Nf6 e3 e6 Nf3 Be7 | Un fou modeste, une position solide.
+? Bd3/Nbd2/h3/c4 | Développe comme prévu. | Le fou f1. | Rien ne te presse : il n'a aucune menace.
+> O-O | Il roque.
+? Nbd2/h3/c3/O-O | Fais venir l'autre cavalier. | Vers d2. | Il soutient Ce5 et prépare e4.
+> b6 | Il veut sortir son fou enfermé.
+? Ne5/Qe2/c3 | Profite de l'instant. | Le cavalier avance. | c6 et d7 sont affaiblis, et la case f3 se libère pour ta dame.
+> Bb7 | Il finit sa mise en place.
+? Qf3/O-O/c3/h4 | Amène la dame. | Elle passe derrière le cavalier. | Prochaine étape h3. h7 aura deux ennemis de plus.
+> Nbd7 | Il conteste e5.
+? Qh3 | Continue. | La dame à côté. | Menace : Cxd7, puis Fg5 et h7 tombe. Il va devoir affaiblir quelque chose.
+* g:h3h7 g:d3h7
+> g6 | Le pion avance, les cases noires s'ouvrent.
+? Bh6 | Entre par la porte. | Le fou f4 va s'asseoir devant son roi. | La tour f8 est attaquée. Ensuite f4 : ton cavalier ne bougera plus.
+q Il a joué ...g6. Quelles cases sont devenues faibles ? | Quand le pion g avance d'une case, f6 et h6 perdent leur gardien.
++ f6 et h6
+- f5 et h5 | Celles-là, il les surveille mieux qu'avant.
+- a6 et c6 | Tu regardes la mauvaise aile.
+
+# london-echange | S'il échange en d4 : la structure | ...cxd4 exd4 : colonne e pour toi, colonne c pour lui.
+@ d4 d5 Bf4 Nf6 e3 c5 c3 cxd4 | Il échange les pions très tôt.
+? exd4 | Ouvre ta colonne e. | Le pion e reprend. | Ta tour ira en e1 et ton cavalier en e5. C'est un bon échange pour toi.
+! cxd4 | Jouable, mais plate : la colonne c s'ouvre pour lui aussi. Avec exd4, tu gardes un plan.
+> Nc6 | Il se développe.
+? Nf3/Bd3/Nd2 | Un cavalier. | Vers le centre. | Puis Cbd2, Fd3, O-O, Te1 : tu connais la maison.
+> Bg4 | Il cloue le cavalier.
+? Nbd2/Qb3/h3 | Soutiens et prépare Db3. | Le cavalier dame vient aider. | Son fou a quitté l'aile dame : b7 est tout seul.
+> e6 | Un coup de développement.
+? Qb3/h3/Be2/Bd3 | Attaque b7. | La dame sort. | Chaque fois que le fou c8 part, pense à b7. Le réflexe Db3 !
+> Qd7 | Il défend b7 avec la dame. Elle est mal placée, regarde bien.
+? Ne5 | Fourchette de demandes. | Le cavalier saute. | La dame d7 et le fou g4 sont attaqués. Il perd du matériel.
+* happy r:d7 r:g4
+q Quel plan de fond dans la structure exd4 contre d5-e6 ? | Tu as la colonne e et la case e5. Lui a la colonne c et l'attaque de minorité ...b5-b4.
++ Ce5, Te1 et l'aile roi
+- Pousser c4 immédiatement | Tu te retrouves avec un pion isolé.
+- Échanger toutes les pièces mineures | Tu perdrais l'atout du cavalier en e5.
+
+# london-autrement | S'il joue autre chose : 2...Cc6 | Un joueur sur quatre bloque son propre pion c.
+@ d4 d5 Bf4 Nc6 | Le cavalier sort, mais ...c5 ne viendra plus.
+? e3/Nf3 | Continue la maison. | Un petit pion. | Pas de pression sur d4 : tu pourras te permettre c4 au lieu de c3 !
+> Nf6 | Développement normal.
+? Nf3/c4 | Développe. | Le cavalier roi. | e5 est surveillé, ton fou f4 en est ravi.
+> Bg4 | Il cloue. Un sur trois fait cela ici.
+? Nbd2/h3/Bb5/c4 | Dénoue tranquillement. | Le cavalier dame. | Sur h3 et ...Fxf3, tu reprendras avec la dame ou avec ce cavalier.
+> e6 | Son fou f8 sort à son tour.
+? h3/Bb5/c3/Be2 | Demande au fou de choisir. | Un petit pion. | S'il prend, tu as la paire de fous. S'il recule, g4 pourra suivre.
+@ d4 d5 Bf4 Nc6 e3 Bf5 | L'autre sortie du fou.
+? c4 | Frappe là où il ne peut plus soutenir. | Le pion c avance de deux cases. | Le cavalier c6 bouche le pion c7 : d5 n'aura jamais l'aide de ...c6.
+> e6 | Il tient d5 avec un seul pion.
+? Nc3/cxd5/Nf3/a3 | Ajoute de la pression. | Le cavalier dame. | d5, b7, la colonne c : tout se passe sur sa gauche. Tc1 viendra.
+@ d4 d5 Bf4 Nc6 e3 e5 | Un pion lancé pour attaquer ton fou.
+? dxe5 | Prends. | Le pion d capture. | Il espérait que tu aies peur. Regarde s'il peut reprendre.
+> Nxe5 | Il reprend... et ne voit pas la suite.
+? Bxe5 | Rien ne défendait ce cavalier. | Le fou prend. | Une pièce nette. Sa dame est en d8, son fou en f8 : personne ne regardait e5.
+* happy
+q Contre ...Cc6, quel coup remplace c3 dans ton système ? | Sans ...c5 possible, d4 n'a pas besoin de c3. Le pion c peut attaquer d5 directement.
++ c4, car il ne peut plus soutenir d5 par ...c6
+- g4, pour attaquer tout de suite | Trop tôt : ton centre d'abord.
+- a4, pour gagner de l'espace | Ce n'est pas là que ça se passe.
+
+# london-autrement-2 | S'il joue autre chose avec ...d5 | ...c6, ...Ff5, ...Fg4, ...g6 et le petit ...f6.
+@ d4 d5 Bf4 Nf6 e3 c6 | Un mur en d5 et c6. Solide, un peu lent.
+? c4/Nf3/Bd3/Nd2 | Puisqu'il n'attaque pas d4, prends de l'espace. | Le pion c avance de deux cases. | Tu entres dans une Slave où ton fou est déjà sorti. Très agréable.
+> Bf5 | Son fou suit le tien.
+? Nc3/Qb3 | Développe et vise b5. | Le cavalier dame. | Db3 est dans l'air : le fou a quitté b7.
+> e6 | La Slave classique.
+? Qb3/Nf3 | Voilà le moment. | La dame regarde b7. | Il répond ...Db6 ou ...Dc8. Dans les deux cas, c5 ou Cf3 te laisse plus à l'aise.
+@ d4 d5 Bf4 Nf6 e3 Bf5 | Le miroir, avec le cavalier déjà en f6.
+? c4/Nf3/Bd3 | Deux idées : la bagarre ou la simplicité. | Le pion c, ou le cavalier. | c4 puis Db3 vise b7. Fd3 échange les fous et te laisse une partie calme.
+> e6 | Il ferme.
+? Nf3/Nc3/Qb3 | Développe. | Un cavalier. | Méfie-toi de ...Fxb1 suivi de ...Fb4+ : garde une pièce capable de couvrir.
+@ d4 d5 Bf4 Bg4 | Il cloue... du vide.
+? h3/f3/c4/Nd2 | Chasse-le, c'est gratuit. | Un petit pion. | Et tu gagnes au passage une case de fuite pour ton fou en h2.
+> Bh5 | Il s'éloigne.
+? c4/Nd2/c3 | Joue à gauche, il n'y est plus. | Le pion c. | Même loi que toujours : fou parti, b7 et d5 fragiles. Db3 arrive.
+@ d4 d5 Bf4 Nf6 e3 g6 | Un fianchetto avec le pion en d5 : le fou g7 mord sur du granit.
+? Nf3/c4/h3 | Développe. | Le cavalier roi. | Ton pion d4 bouche sa diagonale. Il cherchera ...c5.
+> Bg7 | Comme prévu.
+? h3/Be2/c3 | Sauve ton fou de ...Ch5. | Un petit pion. | Fe2, O-O, c3 : contre ...c5, tu tiens la barre. Puis Ce5.
+@ d4 d5 Bf4 f6 | Il prépare ...e5, au prix d'un roi affaibli.
+? e3/c4/Nc3 | Reste calme. | Un petit pion. | La diagonale h5-e8 s'est ouverte : note-le.
+> g5 | Il chasse ton fou. Regarde son roi !
+? Qh5+ | La diagonale. | La dame sort avec échec. | Il ne peut pas interposer un pion : le roi doit marcher.
+* happy r:e8
+
+# london-autrement-3 | S'il joue autre chose après 1...Cf6 | ...d6, ...e6 et ...b6, ...Cc6, ...Ch5.
+@ d4 Nf6 Bf4 d6 | Il prépare ...e5 ou ...Cbd7. Et ...d5 ne vient pas !
+? Nf3/Nc3/e3 | Empêche ...e5. | Le cavalier roi surveille la case. | S'il ne met pas de pion en d5, tu pourras un jour jouer e4 en un seul coup.
+> Nbd7 | Il insiste.
+? Nc3/h3/e3 | Alors prends tout le centre. | Le cavalier dame prépare e4. | Tu quittes le Londres pour une Pirc où ton fou est actif. Un système, ce n'est pas une prison.
+> c6 | Il attend.
+? e4/h3/Qd2 | Grand centre ! | Le pion e avance de deux cases. | Dd2, O-O-O, et Fh6 si son fou va en g7.
+@ d4 Nf6 Bf4 d6 Nf3 Nh5 | Il court après ton fou.
+? Bd2/Bg5/Bc1 | Refuse l'échange. | Recule d'où il ne peut plus te chasser. | Son cavalier au bord devra revenir. Personne n'a perdu de temps.
+> Nf6 | Il revient en effet.
+? Nc3/c4/Bf4/g3 | Développe, tu as gagné ta tranquillité. | Un cavalier, ou le pion c. | Tu as sorti un fou pour rien, lui un cavalier. Match nul, et c'est à toi de jouer.
+q Quand vaut-il mieux avoir déjà joué h3 ? | Le coup h3 donne la case h2 au fou. S'il peut jouer ...Ch5 quand ton cavalier est en f3, h3 devient utile.
++ Dès que ...Ch5 menace vraiment d'échanger ton fou
+- Toujours au deuxième coup | Tu perdrais un temps si le cavalier n'y va jamais.
+- Jamais, c'est un coup faible | C'est un petit coup très utile.
+@ d4 Nf6 Bf4 e6 e3 b6 | Son fou va en b7 pour surveiller e4.
+? Nf3/Bd3/c4/h3 | Développe. | Le cavalier roi. | Et prépare-toi à rendre ce fou b7 aveugle.
+> Bb7 | Le voilà.
+? Bd3/h3/Nbd2/Be2 | Oppose-toi à la case e4. | Le fou f1. | Cbd2, O-O, De2, puis e4 : ton centre fermera sa diagonale.
+> Be7 Nbd2 O-O | Il est prêt. Toi aussi.
+? h3/h4/e4/c3/Qe2 | Garde ton fou, puis joue e4. | Un petit pion, ou un grand au centre. | Il n'a pas de pion en d5 : e4 est ta poussée naturelle ici, meilleure que Ce5.
+@ d4 Nf6 Bf4 Nc6 | Un cavalier devant le pion c, encore.
+? Nf3/e3/Nc3 | Développe. | Le cavalier garde e5. | Sans ...c5, ton centre est tranquille.
+> d5 | On retrouve la leçon sur 2...Cc6.
+? e3/Nbd2/a3/h3 | Reviens à la maison. | Un petit pion. | c4 suivra : le pion c7 est bouché, et d5 manque d'aide.
+
+# london-autrement-4 | S'il joue autre chose au premier coup | 1...f5, 1...c5, 1...e6, 1...d6 et 1...b6.
+@ d4 f5 | La Hollandaise. Ton fou est justement très bien en f4.
+? Bf4/Nc3/g3/c4/Bg5 | Même système. | Le fou c1. | e5 est affaibli par ...f5 : c'est la case que ton fou regarde.
+> Nf6 e3 e6 | Il choisit la version classique.
+? Nf3/Be2/c4/Bd3 | Développe. | Le cavalier vise e5. | Tu peux jouer Fe2, O-O, c4. Et Ce5 s'il met un pion en d5.
+> d5 | Le mur de pierre, avec un trou en e5.
+? c4/Bd3/Be2 | Attaque sa base. | Le pion c avance de deux cases. | Il a donné la case e5 pour toujours. Cc3, Tc1, Ce5 : trois coups qui se jouent tout seuls.
+@ d4 f5 Bf4 Nf6 e3 g6 | L'autre Hollandaise : le roi ira derrière un seul pion.
+? h4/Nf3/c4 | Attaque ce pion. | Le pion h avance de deux cases. | La tour h1 pousse derrière. Avec ...f5 et ...g6, h5 est toujours une menace.
+> Bg7 | Il laisse faire.
+? h5 | Va jusqu'au bout. | Encore une case. | S'il prend, sa structure est en morceaux. S'il laisse, hxg6 ouvre ta tour.
+@ d4 c5 | Il attaque d4 avant que tu aies joué Ff4.
+? d5 | Pas de Londres ici : prends l'espace. | Le pion d avance. | e3 resterait jouable et garde ton système. Mais d5 est plus fort : un coin dans son camp.
+> d6 | La Benoni.
+? e4/Nc3/c4 | Agrandis. | Le pion e avance de deux cases. | Cc3, Cf3, a4 pour freiner ...b5 : tu as plus de place partout.
+@ d4 e6 | Le caméléon : il peut aller vers tout.
+? Bf4/e4/c4/Nf3 | Reste fidèle au système. | Le fou c1. | 2.e4 mènerait à la française, si tu l'aimes.
+> c5 | Tout de suite.
+? e3/d5/c3 | Soutiens. | Un petit pion. | Et c3 ou Cf3 ensuite : tu retrouves la pyramide.
+> cxd4 | Il échange.
+? exd4 | Même réflexe qu'ailleurs. | Le pion e reprend. | Colonne e ouverte, case e5 libre. Cf3, c3, Fd3.
+@ d4 d6 | Une invitation à ...e5.
+? Bf4/Nf3/e4/c4 | Dis non à ...e5. | Le fou regarde la case. | e4 est également excellent : ce serait une Pirc.
+> e5 | Il le joue quand même !
+? dxe5 | Prends et regarde la diagonale. | Le pion d. | Sur ...dxe5, tu échanges les dames, puis e5 tombe.
+> dxe5 | Voilà.
+? Qxd8+ | Échange d'abord. | La dame prend. | Un échec : il n'a pas le temps de sauver e5.
+> Kxd8 | Le roi doit reprendre.
+? Bxe5 | Et le pion. | Le fou se sert. | Un pion net et un roi noir déplacé. Range ton fou s'il est attaqué, sors tes cavaliers, et la finale est gagnante.
+@ d4 b6 | Une est-indienne de l'aile dame, sans cavalier.
+? e4/c4 | Rien ne surveille e4. | Le pion e avance de deux cases. | Deux pions au centre : quand on te les offre, tu les prends. Puis Fd3 et Cf3.
 `,
 );
 
