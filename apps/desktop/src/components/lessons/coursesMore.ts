@@ -3,6 +3,9 @@
  * rook endgames and prophylaxis. Tactical exercises are real Lichess puzzles (CC0, ids noted);
  * every move is checked by the validation test and against Stockfish.
  */
+import { openingCourses } from "./openings";
+import { ATTACK } from "./themes/attack";
+import { DEFENSE } from "./themes/defense";
 import type { Course, Lesson, MoveStep } from "./types";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -1263,14 +1266,9 @@ export const MORE_COURSES: Course[] = [
     category: "endgames",
     lessons: [queenMate, rookMate, square, kingInFront],
   },
-  {
-    id: "italian",
-    title: "L'italienne et la française",
-    description: "Les deux ouvertures préférées de Maître Aurèle, coup par coup.",
-    level: "intermediate",
-    category: "openings",
-    lessons: [italian, italianPlan, defendF7, french],
-  },
+  ...openingCourses([italian, italianPlan, defendF7], [french]),
+  ...ATTACK,
+  ...DEFENSE,
   {
     id: "middlegame-plans",
     title: "Trouver un plan",

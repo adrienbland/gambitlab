@@ -2,7 +2,7 @@ import type { AureleMood } from "./aureleArt";
 import type { FreeRole } from "./freeBoard";
 
 export type LessonLevel = "learn" | "beginner" | "intermediate" | "advanced" | "expert";
-export type LessonCategory = "rules" | "openings" | "middlegame" | "endgames" | "tactics" | "strategy";
+export type LessonCategory = "rules" | "openings" | "middlegame" | "endgames" | "tactics" | "attack" | "defense" | "strategy";
 
 export const LEVELS: Array<{ id: LessonLevel; label: string }> = [
   { id: "learn", label: "Apprendre à jouer" },
@@ -18,6 +18,8 @@ export const CATEGORIES: Array<{ id: LessonCategory; label: string }> = [
   { id: "middlegame", label: "Milieu de partie" },
   { id: "endgames", label: "Finales" },
   { id: "tactics", label: "Tactique" },
+  { id: "attack", label: "Attaque" },
+  { id: "defense", label: "Défense" },
   { id: "strategy", label: "Stratégie" },
 ];
 
@@ -61,6 +63,8 @@ export interface MoveStep extends StepBase {
   hint: string;
   /** Aurèle's answer to a given wrong move (uci) */
   wrong?: Record<string, string>;
+  /** Aurèle's answer to every other wrong move (a random line of his when left out) */
+  miss?: string;
   /** Line when the step is solved */
   success?: string;
 }
@@ -105,6 +109,16 @@ export interface Lesson {
   steps: LessonStep[];
 }
 
+/** What an opening course answers: the way they are sorted in the catalogue */
+export type OpeningGroup = "white-e4" | "white-d4" | "black-e4" | "black-d4" | "gambits";
+export const OPENING_GROUPS: Array<{ id: OpeningGroup; label: string }> = [
+  { id: "white-e4", label: "Blancs, 1.e4" },
+  { id: "white-d4", label: "Blancs, 1.d4 et autres" },
+  { id: "black-e4", label: "Noirs contre 1.e4" },
+  { id: "black-d4", label: "Noirs contre 1.d4 et autres" },
+  { id: "gambits", label: "Gambits" },
+];
+
 export interface Course {
   id: string;
   title: string;
@@ -114,4 +128,11 @@ export interface Course {
   lessons: Lesson[];
   /** Shown in the catalogue as coming soon */
   soon?: boolean;
+  /** Openings only */
+  group?: OpeningGroup;
+  side?: "white" | "black";
+  /** Moves (SAN) of the position on its card */
+  moves?: string;
+  /** Position (FEN) on its card, when it does not come from the first move */
+  card?: string;
 }

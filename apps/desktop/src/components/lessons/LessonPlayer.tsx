@@ -187,7 +187,7 @@ export function LessonPlayer({
     const used = misses + 1;
     setMisses(used);
     setHintLevel((h) => Math.max(h, used >= 2 ? 2 : 1));
-    const own = step.wrong?.[uci];
+    const own = step.wrong?.[uci] ?? (used < 2 ? step.miss : undefined);
     setLine(own ? { mood: "worried", text: own } : aureleLine(used >= 2 ? "hint2" : step.accept === "mate" ? "wrongMate" : "wrong"));
     if (tree.current.playUci(uci)) {
       setPhase("reply");
