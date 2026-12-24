@@ -637,7 +637,7 @@ q Et s'il joue 2...c6 ? | C'est une Caro-Kann : Cc3, exd5 ou e5 sont bons. Mais 
 const kingsGambitWild = opening(
   {
     id: "kings-gambit-wild",
-    title: "Gambit du roi sauvage : Muzio, Kieseritzky, Allgaier, Fou",
+    title: "Le gambit du roi sauvage",
     description: "Donner un cavalier pour une attaque : les grandes variantes romantiques, ce qu'elles valent, et le gambit du Fou 3.Fc4.",
     level: "advanced",
     side: "white",

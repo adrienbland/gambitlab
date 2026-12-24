@@ -51,7 +51,7 @@ export const CourseCard = memo(function CourseCard(props: CardProps) {
   const [near, setNear] = useState(false);
   useEffect(() => (ref.current ? whenNear(ref.current, () => setNear(true)) : undefined), []);
   return (
-    <li ref={ref} className="h-[8.25rem]">
+    <li ref={ref} className="h-[8.25rem] min-w-0">
       {near ? <Card {...props} /> : <span className="sr-only">{props.course.title}</span>}
     </li>
   );
