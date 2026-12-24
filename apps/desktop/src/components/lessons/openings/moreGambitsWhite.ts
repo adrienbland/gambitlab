@@ -634,4 +634,189 @@ q Et s'il joue 2...c6 ? | C'est une Caro-Kann : Cc3, exd5 ou e5 sont bons. Mais 
 `,
 );
 
-export const GAMBITS_WHITE = [scotchGambit, sicilianWing, staunton, tennison];
+const kingsGambitWild = opening(
+  {
+    id: "kings-gambit-wild",
+    title: "Gambit du roi sauvage : Muzio, Kieseritzky, Allgaier, Fou",
+    description: "Donner un cavalier pour une attaque : les grandes variantes romantiques, ce qu'elles valent, et le gambit du Fou 3.Fc4.",
+    level: "advanced",
+    side: "white",
+    group: "gambits",
+    moves: "e4 e5 f4 exf4 Nf3 g5 Bc4 g4 O-O",
+  },
+  `
+# kings-gambit-wild-muzio | Le gambit Muzio | 4.Fc4 g4 5.O-O : un cavalier entier contre la colonne f.
+@ e4 e5 f4 exf4 Nf3 g5 | Il garde son pion avec ...g5. La cave s'ouvre : voici les bouteilles du dix-neuvième siècle.
+? Bc4/h4 | Développe en visant f7, sans craindre ...g4. | Le fou f1. | S'il avance en g4, ton cavalier est attaqué. Et tu ne vas pas le bouger.
+> g4 | Il attaque ton cavalier.
+? O-O | Laisse-le ! | Petit roque. | Le gambit Muzio. Une pièce contre la colonne f ouverte et trois temps d'avance.
+> gxf3 | Tout le monde prend.
+? Qxf3 | Reprends. | La dame. | Dame, tour et fou regardent f7. En face, aucune pièce n'est sortie.
+* g:f3f7 g:c4f7 g:f1f4
+> Qf6 | La meilleure défense : la dame bloque la colonne et rêve de ...Dd4+.
+? d3 | Prépare Fxf4 calmement. | Le petit pion d. | Il couvre e4 et ouvre la route du fou c1. L'attaque a besoin de toutes ses pièces.
+! e5 | La grande ligne historique. Elle a sa leçon, mais elle donne encore un pion : d3 est plus sain.
+> Bh6 | Il s'accroche à f4.
+? Nc3 | Amène le cavalier vers d5. | Le cavalier dame. | Cd5 attaquera la dame f6 et c7 en même temps.
+> Ne7 | Il couvre d5.
+? Bxf4 | Fais sauter le bouchon. | Le fou c1 prend. | La colonne f est ouverte : f7 tombe après les échanges. Deux pions et un roi errant pour la pièce.
+q Que vaut le Muzio ? | Une défense parfaite garde l'avantage aux noirs, environ un pion. Mais il faut la trouver, coup après coup, avec un roi au centre.
++ Douteux en théorie, terrible en partie rapide
+- Gagnant par force
+- Perdant tout de suite
+
+# kings-gambit-wild-double | Le double Muzio | 7.e5 et 8.Fxf7+ : la folie complète, pour savoir ce que c'est.
+@ e4 e5 f4 exf4 Nf3 g5 Bc4 g4 O-O gxf3 Qxf3 Qf6 | La ligne qu'on jouait les soirs de fête. Ouvre une bonne bouteille avant.
+? e5/d3 | Offre un pion pour dévier la dame. | Le pion e avance. | La colonne e s'ouvre aussi. Le moteur fait la grimace : il compte presque deux pions de retard de plus.
+> Qxe5 | Il prend.
+? Bxf7+/d3 | Jette un deuxième morceau au feu. | f7. | Une deuxième pièce ! Le roi est arraché de son coin et f4 va tomber avec gain de temps.
+> Kxf7 | Il prend.
+? d4 | Ouvre encore. | Le pion d, deux cases. | La dame doit choisir. La plupart des joueurs prennent ce pion avec échec... et c'est moins bon.
+> Qxd4+ | L'échec gourmand. Le recul en f5 était le plus solide.
+? Be3 | Pare en gagnant du temps. | Le fou s'interpose. | La dame est attaquée, et ta dernière pièce entre au bal.
+> Qf6 | Elle revient couvrir son roi.
+? Nc3 | Amène le cavalier. | Le cavalier dame. | Cd5 ou Ce4 frappent la dame. Deux pièces de moins, et pourtant la position tient !
+q Quand jouer cela ? | Deux pièces de moins contre un adversaire calme, c'est perdu. En partie d'une minute ou pour le plaisir, c'est inoubliable.
++ Pour s'amuser, ou contre un joueur qui panique
+- Dans chaque partie de tournoi
+- Quand tu mènes d'une pièce
+
+# kings-gambit-wild-muzio-errors | Le Muzio : quand il se trompe | Un joueur sur deux ne trouve pas 6...Df6.
+@ e4 e5 f4 exf4 Nf3 g5 Bc4 g4 O-O gxf3 Qxf3 Bh6 | Il protège f4 avec le fou. Un peu mou.
+? d4/Nc3 | Prends tout le centre. | Le pion d, deux cases. | Le fou c1 et la dame menacent f4 ensemble : le pion va tomber.
+> d6 | Il se développe lentement.
+? Bxf7+ | Frappe ! | f7. | La colonne f est mûre : trois pièces blanches derrière ce sacrifice.
+> Kxf7 | Il prend.
+? Bxf4 | Ouvre la colonne avec un échec à la découverte. | Le fou c1. | La tour et la dame parlent. Deux pièces de moins, égalité selon le moteur, et une peur bleue en face.
+@ e4 e5 f4 exf4 Nf3 g5 Bc4 g4 O-O gxf3 Qxf3 Bc5+ | Un échec qui paraît gagner un temps.
+? Kh1 | Range ton roi. | Au coin. | Le fou c5 ne défend plus ni f4 ni g7. Il a perdu son temps, pas toi.
+> Qf6 | Il bouche.
+? Nc3 | Vise d5. | Le cavalier dame. | Cd5 est une vraie menace, sur la dame et sur c7.
+> Ne7 | Il couvre.
+? e5 | Maintenant, chasse la dame. | Le pion e. | Prendre ouvre la colonne e à ta tour. Tu es mieux, avec une pièce de moins.
+@ e4 e5 f4 exf4 Nf3 g5 Bc4 g4 O-O gxf3 Qxf3 Bd6 | Ce fou garde f4, mais bouche tout son camp.
+? d4 | Prends le centre. | Le pion d. | e5 arrive et attaque ce fou.
+> Qh4 | Il cherche un contre-jeu.
+? e5 | Avance. | Le pion e. | Le fou recule, Fxf4 suit : ton attaque se joue toute seule.
+
+# kings-gambit-wild-kieseritzky | Le Kieseritzky : ce qu'ils jouent vraiment | 5...h5, 5...d6 et 5...g3.
+@ e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 h5 | Le cours du gambit du roi montre 5...Cf6. Mais le coup le plus joué est celui-ci : il s'accroche à g4.
+? Bc4 | Frappe f7. | Le fou f1. | Deux attaquants. Il n'a qu'une façon correcte de couvrir.
+* g:e5f7 g:c4f7
+> Nh6 | Le cavalier au bord défend f7.
+? d4 | Ouvre la route du fou c1. | Le pion d. | Le cavalier h6 est visé de loin et f4 est attaqué.
+> d6 | Il chasse ton cavalier.
+? Nd3 | Recule en attaquant f4. | Une case à côté du fou. | Fxf4 suit. Le pion rendu, il reste une aile roi noire en gruyère.
+> f3 | Il préfère le rendre en abîmant ton roque.
+? gxf3 | Prends. | Le pion g. | Ton roi ira en d2 si besoin : le centre fermé le protège. Tu es légèrement mieux.
+@ e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 d6 | Il chasse le cavalier et rend g4. Un choix sain.
+? Nxg4 | Prends. | Le cavalier recule en mangeant. | Matériel égal.
+> Be7 | Il vise h4.
+? d4/Nf2 | Laisse-le prendre h4 et développe-toi. | Le pion d. | Fxf4 arrive et l'échec en h4 se pare par Cf2.
+> Bxh4+ | Il prend avec échec.
+? Nf2 | Pare. | Le cavalier rentre. | f4 tombera. Jeu équilibré, son roi n'a plus d'abri du côté roi.
+@ e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 g3 | Il pousse pour fermer.
+? Nxf7 | Punis. | f7. | Le roi doit prendre, et ta dame a la diagonale h5.
+> Kxf7 | Il prend.
+? Qh5+ | Donne échec. | La dame au bord. | Dg4+ puis Fc4+ suivent : le roi noir n'a pas de porte.
+
+# kings-gambit-wild-allgaier | Le gambit Allgaier | 5.Cg5 h6 6.Cxf7 : le cousin honnêtement mauvais du Muzio.
+@ e4 e5 f4 exf4 Nf3 g5 h4 g4 | Au lieu de Ce5, il existe une case où ton cavalier va mourir.
+? Ng5/Ne5 | Va en g5. | Juste devant le pion h4. | Il sera enfermé après ...h6. C'est voulu : il visera f7.
+> h6 | Il l'enferme.
+? Nxf7 | Donne-le le plus cher possible. | f7. | Le gambit Allgaier : une pièce contre un roi en f7 et tout le centre.
+> Kxf7 | Forcé.
+? d4/Bc4+ | Construis d'abord. | Le pion d, deux cases. | Fxf4 et Fc4+ arrivent. Prendre g4 trop vite ferait sortir ses pièces gratuitement.
+! Qxg4 | ...Cf6 gagne un temps sur ta dame, puis ...d5 : son développement va plus vite que ton attaque.
+> d5 | La réponse des forts : il rend un pion et ouvre son fou c8.
+? Bxf4 | Développe. | Le fou c1. | Ne cours pas après le roi : amène des pièces.
+> Nf6 | Il se développe.
+? Nc3 | Encore une. | Le cavalier dame. | Fe2, O-O et la tour f1 face au roi. Il est mieux, mais il marche sur des œufs.
+q Lequel choisir contre 3...g5 ? | Le Kieseritzky ne perd rien et reste équilibré. Le Muzio et l'Allgaier coûtent une pièce : ce sont des armes d'une soirée.
++ Le Kieseritzky pour gagner, le Muzio pour le frisson
+- L'Allgaier, toujours
+- Aucun : 3...g5 réfute le gambit
+@ e4 e5 f4 exf4 Nf3 g5 h4 g4 Ng5 f6 | S'il attaque le cavalier avec le mauvais pion...
+? Qxg4 | Laisse le cavalier ! | La dame prend g4. | Dh5+ menace, et le cavalier est intouchable : fxg5 Dh5+ mène son roi à la boucherie.
+
+# kings-gambit-wild-bishop | Le gambit du Fou : 3.Fc4 | Laisser venir l'échec en h4, et perdre le roque en souriant.
+> e4 e5 | Et si l'on ne craignait pas ...Dh4+ ?
+? f4 | Le gambit du roi. | Le pion f. | Comme d'habitude.
+> exf4 | Il accepte.
+? Bc4/Nf3 | Développe le fou avant le cavalier. | Il vise f7 et laisse f1 au roi. | Le gambit du Fou, aimé de Fischer. ...g5 ne gagne plus de temps sur un cavalier f3.
+> Qh4+ | Le coup que tout le monde rêve de jouer.
+? Kf1 | Déplace ton roi sans peur. | Une case à droite. | Tu perds le roque, mais Cf3 va chasser cette dame avec gain de temps.
+> Bc5 | Un joueur sur deux menace mat en f2 !
+* r:h4f2 r:c5f2 worried
+? d4 | Ferme et attaque. | Le pion d. | Le fou recule, et tu as déjà tout le centre.
+> Bb6 | Il garde la diagonale.
+? Nf3 | Voilà le temps gagné. | Le cavalier roi. | La dame doit fuir. Fxf4 suit : tu es déjà mieux.
+> Qg4 | Elle veut rester près de ton roi. Erreur !
+? Bxf7+ | Déloge le défenseur. | f7. | Si Rxf7, alors Ce5+ : fourchette sur le roi et la dame !
+* g:f3e5 happy
+
+# kings-gambit-wild-bishop-main | Le gambit du Fou : les bonnes défenses | 3...Cf6 et 3...d5, puis la case f1 de ton roi.
+@ e4 e5 f4 exf4 Bc4 Nf6 | La meilleure réponse : il attaque e4 et prépare ...c6, ...d5.
+? Nc3 | Défends en développant. | Le cavalier dame. | d5 est aussi surveillé.
+> c6 | Il prépare la rupture.
+? d4 | Prends le centre. | Le pion d. | Le fou c1 regarde f4.
+> d5 | Le voilà.
+? exd5 | Échange. | Le pion e4. | Il va reprendre avec un temps sur ton fou.
+> cxd5 | Il reprend.
+? Bb5+ | Pose-toi avec échec. | Le fou change de diagonale. | Tu as sauvé le fou sans perdre de temps.
+> Nc6 | Il pare.
+? Bxf4 | Récupère le pion. | Le fou c1. | Égalité de matériel, structure symétrique, jeu de pièces. Cf3 et O-O suivent.
+@ e4 e5 f4 exf4 Bc4 d5 | Il rend le pion pour ouvrir ses lignes.
+? Bxd5 | Prends avec le fou. | Le fou c4. | Le pion e5 pourra encore avancer, et d5 est contrôlé.
+> Nf6 | Il attaque ton fou.
+? Nc3 | Soutiens-le. | Le cavalier dame. | S'il échange en d5, ton cavalier y sera superbe.
+> Nxd5 | Il prend la paire de fous.
+? Nxd5 | Reprends. | Le cavalier. | Df3 et d4 visent f4. Position équilibrée, avec un beau cavalier.
+q Dans le gambit du Fou, où va ton roi ? | Souvent en f1, puis g1 après h3, ou f2. Le centre est à toi, donc l'échec en h4 ne lui fait pas grand mal.
++ Il reste en f1, puis se range en g1 ou f2
+- Il doit roquer à tout prix
+- Il va au centre en e3
+
+# kings-gambit-wild-autrement | S'il joue autre chose : 3...d6, 3...Fe7, 3...f6 après ...g5 | Les réponses les plus fréquentes.
+@ e4 e5 f4 exf4 Nf3 d6 | La défense Fischer : il attend avant ...g5.
+? d4/Nc3 | Prends le centre. | Le pion d. | Contre ...g5, tu auras le choix entre h4 et g3.
+> g5 | Comme prévu.
+? h4/g3 | Attaque la chaîne tout de suite. | Le pion h. | Avant qu'il ne joue ...h6, elle est encore fragile.
+> g4 | Il chasse ton cavalier.
+? Ng1/Ng5 | Recule à la maison ! | Le cavalier rentre en g1. | Étrange et bon : Fxf4 et Ce2 suivent. Ses pions avancés sont devenus des cibles.
+@ e4 e5 f4 exf4 Nf3 Be7 | La Cunningham : il prépare un échec en h4.
+? Bc4/Nc3 | Développe quand même. | Le fou f1. | Le roi ira en f1 et n'y sera pas mal.
+> Bh4+ | Huit joueurs sur dix donnent l'échec.
+? Kf1 | Déplace ton roi. | Une case à droite. | Ce fou h4 n'a plus rien à faire là : il gêne même sa dame.
+> d6 | Il se développe.
+? d4 | Prends le centre. | Le pion d. | Fxf4 arrive. Une pièce noire est mal placée, toutes les tiennes ont un avenir.
+@ e4 e5 f4 exf4 Nf3 g5 Bc4 f6 | Il soutient g5 avec le pion f. La faute la plus grave.
+? Nxg5 | Sacrifie. | Le cavalier prend g5. | La diagonale h5-e8 est ouverte.
+> fxg5 | Il prend.
+? Qh5+ | Donne échec. | La dame au bord. | Le roi n'a qu'une case.
+> Ke7 | Forcé.
+? Qxg5+/Qf7+ | Poursuis. | La dame prend avec échec. | Rd6, Dd5+, Re7, De5 mat. Le roi noir est cuit.
+
+# kings-gambit-wild-autrement-2 | S'il joue autre chose : 3...Cc6, 4...d6, 3...Cf6 | Les développements naturels.
+@ e4 e5 f4 exf4 Nf3 Nc6 | Un cavalier qui sort trop tôt : d5 va le chasser.
+? d4 | Prends le centre. | Le pion d. | Fxf4 et d5 sont prêts.
+> d5 | Il cherche la bagarre.
+? exd5 | Prends. | Le pion e4. | Sa dame va sortir trop tôt.
+> Qxd5 | Voilà.
+? Nc3 | Gagne un temps. | Le cavalier dame. | Puis Fxf4 et d5 : ton centre avance avec des menaces. Tu es mieux.
+@ e4 e5 f4 exf4 Nf3 g5 Bc4 d6 | Le coup le plus joué contre 4.Fc4 : il laisse g4 pour plus tard.
+? h4 | Attaque la chaîne. | Le pion h. | Sur ...h6, tu prends en g5 et le jeu reste égal. Beaucoup préfèrent avancer, et c'est une faute.
+> g4 | Il avance.
+? Ng5 | Saute vers f7. | Le cavalier. | Ici c'est très bon : ...h6 ne vient plus à temps contre f7.
+> Nh6 | Il défend f7 au bord.
+? d4 | Ouvre le fou c1. | Le pion d. | Fxf4 suit et tout ton camp est dehors. Net avantage, sans rien sacrifier.
+@ e4 e5 f4 exf4 Nf3 Nf6 | Il attaque e4, à la Schallopp.
+? e5 | Chasse-le. | Le pion e. | Il ira au bord pour garder f4.
+> Nh5 | Comme prévu.
+? d4/Qe2 | Consolide e5. | Le pion d. | Le cavalier h5 est coincé derrière g4. Prépare Fe2, O-O puis g4.
+> d6 | Il attaque ta pointe.
+? Qe2 | Soutiens et regarde son roi. | La dame derrière le pion. | exd6 avec échec est dans l'air. Il devra rendre du temps.
+`,
+);
+
+export const GAMBITS_WHITE = [scotchGambit, sicilianWing, staunton, tennison, kingsGambitWild];
