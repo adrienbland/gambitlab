@@ -164,7 +164,8 @@ const masters = themeCourse(
 > Rxd5 | Il reprend un pion par une astuce : e6 est cloué.
 ? Nd4 | Centralise avec menace. | Le cavalier attaque la dame. | Et ...Cf3+ se prépare : le pion g2 serait cloué ou forcé.
 > Qh5 | Elle part vers ton roi.
-? Ref8/Rf5 | Double sur la colonne f. | L'autre tour. | f2 est attaqué trois fois.
+? Ref8 | Double sur la colonne f. | L'autre tour. | f2 est attaqué trois fois.
+! Rf5 | Dxe8+ ! Ta tour e8 n'était gardée par personne.
 > Re5 | Il attaque e6.
 ? Rh6 | Attaque sa dame, et le fou h3 derrière. | La tour glisse sur la sixième rangée. | Une enfilade sur la colonne h.
 > Qg5 | Elle s'écarte.
