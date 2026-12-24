@@ -76,7 +76,9 @@ import { ChessComScannerView } from "./components/ChessComScannerView";
 import { CoachPanel, type CoachMessage } from "./components/CoachPanel";
 import { GameOver } from "./components/GameOver";
 import { EvalBar } from "./components/EvalBar";
-import { GameRow, GamesScreen, NameAvatar, OpponentAvatar } from "./components/GamesScreen";
+import { GameRow, GamesScreen, NameAvatar, OpponentAvatar, playedWhen, showOpenings } from "./components/GamesScreen";
+import { CourseOfGame } from "./components/CourseOfGame";
+import { TodayStrip } from "./components/lessons/TodayPanel";
 import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions";
 import { MiniBoard } from "./components/MiniBoard";
 import { PlayerBar } from "./components/PlayerBar";
@@ -122,7 +124,7 @@ import { GameSummary, playedLevel } from "./components/GameSummary";
 import { cacheReview, cachedReview } from "./bridge/reviewCache";
 import { hasUnread, loadSeenVersion, markSeen, RELEASES, unreadReleases, WhatsNew } from "./components/WhatsNew";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { Avatar, Btn, Card, INPUT, SideDot, Toggle } from "./components/ui";
+import { Avatar, Btn, Card, INPUT, SideDot, Slider, Toggle } from "./components/ui";
 import { soundEngine } from "./audio/sounds";
 import { APP_VERSION, apiFetch, clientHeaders, clientId } from "./bridge/identity";
 import { channel } from "./bridge/channel";
@@ -260,6 +262,8 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   help: "Aide",
   settings: "Paramètres",
 };
+/** "rnbqkbnr/pppppppp/8/8/...": eight ranks of pieces, the rest may be missing */
+const looksLikeFen = (text: string) => /^\s*([pnbrqkPNBRQK1-8]+\/){7}[pnbrqkPNBRQK1-8]+(\s|$)/.test(text);
 const opposite = (c: Side): Side => (c === "white" ? "black" : "white");
 const sideLabel = (c: Side) => (c === "white" ? "Blancs" : "Noirs");
 const sansOf = (nodes: Array<{ san: string | null }>) =>
@@ -1419,7 +1423,13 @@ export function App() {
         bumpTree();
       } catch (err) {
         if (analysisTree.current === fresh) {
-          setReviewError(`Bilan impossible : ${err instanceof Error ? err.message : "erreur serveur"}`);
+          // The browser's own words ("Failed to fetch") say nothing to a player
+          const offline = err instanceof TypeError || !navigator.onLine;
+          setReviewError(
+            offline
+              ? "Le serveur GambitLab ne répond pas. Vérifie ta connexion ; en attendant, tu peux revoir la partie coup par coup."
+              : `Stockfish n'a pas pu lire cette partie (${err instanceof Error ? err.message : "erreur du serveur"}). Tu peux la revoir coup par coup.`,
+          );
         }
       } finally {
         if (analysisTree.current === fresh) setReviewLoading(false);
@@ -2425,6 +2435,24 @@ export function App() {
   const boardScreen =
     screen === "bot_match" || (screen === "multiplayer_match" && !roomFailed) || (screen === "analysis" && !analysisHome);
 
+  /** A pasted game opens its review; a pasted position, the free board from there */
+  const [pasteError, setPasteError] = useState<string | null>(null);
+  const openPasted = (text: string) => {
+    const pasted = text.trim();
+    if (!looksLikeFen(pasted)) {
+      if (new GameTree().loadPgnMoves(pasted) === 0 && !/\[(FEN|Variant) /i.test(pasted)) return setPasteError("Aucun coup lisible ici. Un PGN ressemble à « 1. e4 e5 2. Nf3 Nc6 ».");
+      return void openReview(pasted);
+    }
+    // Chess sites cut the counters off: they only matter for the fifty-move rule
+    const fen = pasted.split(/\s+/).concat(["w", "-", "-", "0", "1"].slice(pasted.split(/\s+/).length - 1)).slice(0, 6).join(" ");
+    if (!isValidFen(fen)) return setPasteError("Position impossible à jouer : il faut un roi de chaque côté, et au moins un coup légal.");
+    freshBoard();
+    analysisTree.current = new GameTree(fen);
+    setOrientation(fen.split(" ")[1] === "b" ? "black" : "white");
+    bumpTree();
+    leaveAnalysisHome();
+  };
+  const analysable = games.filter((g) => !g.inProgress && !(settings.hideBotGames && g.mode === "bot"));
   const openLessons = (view: LessonsView) => {
     setLessonsStart(view);
     navigate("lessons");
@@ -2696,14 +2724,14 @@ export function App() {
       },
     },
     {
-      title: "Des idées de modes",
-      text: "Des variantes connues pour changer : Chess960, Révolte paysanne, parties à avantage... Contre le bot ou avec un ami, et tu peux les garder dans « Mes modes ».",
-      target: '[data-tour="ideas"] > div:first-child',
-    },
-    {
       title: "Tes dernières parties",
       text: "Un clic sur une partie ouvre son résumé : ton niveau joué, tes meilleurs moments, et tes erreurs à rejouer comme des exercices.",
       target: '[data-tour="recent"]',
+    },
+    {
+      title: "Des idées de modes",
+      text: "Des variantes connues pour changer : Chess960, Révolte paysanne, parties à avantage... Contre le bot ou avec un ami, et tu peux les garder dans « Mes modes ».",
+      target: '[data-tour="ideas"] > div:first-child',
     },
     {
       title: "Analyser",
@@ -2723,13 +2751,13 @@ export function App() {
     },
     {
       title: "Mes parties",
-      text: "Tout ton historique : parties contre le bot, entre amis, importées ou venues de Chess.com, avec des filtres.",
+      text: "Tout ton historique : parties contre le bot, entre amis, importées ou venues de Chess.com. « Ouvertures » montre celles qui te réussissent, et le cours de chacune.",
       target: '[data-nav="games"]',
       before: () => goTo("games"),
     },
     {
       title: "L'entraînement",
-      text: "Pour progresser : « Mes points faibles » analyse tes parties Chess.com (ou celles de ton prochain adversaire) et en tire des exercices. Les problèmes, les cours et l'histoire arrivent bientôt ici.",
+      text: "Pour progresser : ce qu'il y a à revoir aujourd'hui, l'histoire du domaine, les cours de Maître Aurèle, les problèmes, et « Mes points faibles », qui tire des exercices de tes parties Chess.com.",
       target: '[data-nav="training"]',
       before: () => goTo("training"),
     },
@@ -2749,7 +2777,7 @@ export function App() {
       text: account
         ? "Ton profil : pseudo, avatar, compte Chess.com et tes appareils."
         : "Ton profil : pseudo, avatar, compte Chess.com. C'est aussi là que tu crées ton compte gratuit, sans mot de passe : il faut un compte pour le coach IA, l'entraînement, créer une salle et avoir des amis.",
-      target: 'header button[title^="Mon profil"]',
+      target: '[data-tour="avatar"]',
       ...(account
         ? {}
         : {
@@ -3284,7 +3312,7 @@ export function App() {
           )}
           {/* Hello and the player's numbers in one line */}
           <section data-tour="home-hello" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <button type="button" title="Ma page" onClick={() => showMyPage()} className="shrink-0">
+            <button type="button" title="Ma page" onClick={() => showMyPage()} className="hidden sm:block shrink-0">
               <Avatar avatar={settings.avatar} color={settings.avatarColor} photo={account?.photo} size="w-12 h-12" />
             </button>
             <h1 className="font-display text-3xl lg:text-4xl text-white">
@@ -3306,13 +3334,12 @@ export function App() {
 
           {/* Quick play (last settings) and the game in progress */}
           <section className={`grid gap-4 grid-cols-[minmax(0,1fr)] ${resumable.length ? "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]" : ""}`}>
-            <div data-tour="quick-play" className="rounded-3xl bg-zinc-50 text-zinc-950 p-5 sm:p-6 flex items-center gap-5">
+            <div data-tour="quick-play" className="rounded-3xl bg-zinc-50 text-zinc-950 p-5 sm:p-6 flex flex-row-reverse sm:flex-row items-center gap-4 sm:gap-6">
               <div className="flex-1 min-w-0 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-amber-600">Partie rapide</p>
                 <h2 className="font-display text-xl sm:text-2xl xl:text-3xl leading-tight !text-zinc-950 break-words">
                   {botLabel(settings.botPlaystyle, settings.botElo)}
                 </h2>
-                <p className="text-sm text-zinc-600">
+                <p className="text-sm sm:text-base text-zinc-700">
                   {settings.botMinutes === 0 ? "Sans pendule" : `${settings.botMinutes} min + ${settings.botIncrement} s`}
                   {" · "}
                   {settings.botColor === "random" ? "couleur au hasard" : settings.botColor === "white" ? "avec les blancs" : "avec les noirs"}
@@ -3334,9 +3361,7 @@ export function App() {
                   </button>
                 </div>
               </div>
-              <span className="hidden sm:block w-36 shrink-0">
-                <MiniBoard fen={INITIAL_FEN} theme={settings.boardTheme} />
-              </span>
+              <BotPortrait playstyle={settings.botPlaystyle} elo={settings.botElo} mood="happy" className="w-24 sm:w-40 self-start sm:self-center" />
             </div>
             {resumable.map((g) => (
               <div key={g.id} className="relative rounded-3xl border border-white/10 bg-zinc-900/80 p-5 flex items-center gap-4">
@@ -3371,6 +3396,7 @@ export function App() {
             ))}
           </section>
 
+          <TodayStrip games={games} theme={settings.boardTheme} onOpen={openLessons} />
 
           <div className="grid lg:grid-cols-2 gap-5 items-start">
             <Card className="space-y-4" tour="bot">
@@ -3381,15 +3407,7 @@ export function App() {
                 <span className="flex justify-between text-sm text-zinc-300 mb-1">
                   Force <strong className="text-amber-400">{settings.botElo} Elo</strong>
                 </span>
-                <input
-                  type="range"
-                  min={400}
-                  max={3000}
-                  step={50}
-                  value={settings.botElo}
-                  onChange={(e) => update({ botElo: Number(e.target.value) })}
-                  className="w-full accent-amber-500"
-                />
+                <Slider label="Force du bot" min={400} max={3000} step={50} value={settings.botElo} onChange={(botElo) => update({ botElo })} />
               </label>
               <BotPicker
                 playstyle={settings.botPlaystyle}
@@ -3433,7 +3451,7 @@ export function App() {
                 }
               />
               <Btn
-                kind="primary"
+                kind="ivory"
                 className="w-full !py-3.5 !text-base"
                 disabled={!isValidFen(settings.botFen)}
                 onClick={() => startMatch(settings.botColor)}
@@ -3443,6 +3461,7 @@ export function App() {
               <SaveMode onSave={(name) => saveMode("bot", name)} />
             </Card>
 
+            <div className="space-y-5 min-w-0">
             <Card className="space-y-4" tour="friend">
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Users className="w-6 h-6 text-emerald-400" /> Avec un ami
@@ -3515,7 +3534,7 @@ export function App() {
                 )}
               </div>
               <Btn
-                kind="primary"
+                kind="ivory"
                 className="w-full !py-3.5 !text-base"
                 disabled={(!settings.mpVariant || settings.mpVariant === "standard") && !isValidFen(settings.mpFen)}
                 onClick={() => createRoom()}
@@ -3564,24 +3583,17 @@ export function App() {
                 </div>
               )}
             </Card>
+              <RatedCard
+                serverUrl={serverUrl}
+                signedIn={!!account}
+                seek={seek}
+                onSeek={(m, i) => void startSeek(m, i)}
+                onCancel={cancelSeek}
+                onNeedAccount={() => needAccount("Les parties classées demandent un compte, pour garder ton classement.", () => {})}
+              />
+              {wsError && seek === null && <p className="text-sm text-red-300">{wsError}</p>}
+            </div>
           </div>
-
-          <RatedCard
-            serverUrl={serverUrl}
-            signedIn={!!account}
-            seek={seek}
-            onSeek={(m, i) => void startSeek(m, i)}
-            onCancel={cancelSeek}
-            onNeedAccount={() => needAccount("Les parties classées demandent un compte, pour garder ton classement.", () => {})}
-          />
-          {wsError && seek === null && <p className="text-sm text-red-300">{wsError}</p>}
-
-          <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
-          <ModeIdeas
-            boardTheme={settings.boardTheme}
-            onLaunch={(p, kind) => launchMode(presetMode(p, kind, settings))}
-            onSave={(p, kind) => update({ customModes: [...settings.customModes, presetMode(p, kind, settings)] })}
-          />
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2" data-tour="recent">
             <h2 className="font-display text-2xl text-white">Dernières parties</h2>
@@ -3620,31 +3632,33 @@ export function App() {
                   type="button"
                   title="Voir le résumé de cette partie"
                   onClick={() => void openReview(g.pgn, g, undefined, true)}
-                  className={`text-left rounded-2xl border-2 bg-zinc-900/60 hover:brightness-110 transition p-2.5 ${
-                    g.playerResult === "win" ? "border-emerald-500/70" : g.playerResult === "loss" ? "border-loss-500/70" : g.playerResult === "draw" ? "border-zinc-400/60" : "border-white/10"
-                  }`}
+                  className="text-left rounded-2xl border border-white/10 bg-zinc-900/80 hover:border-white/25 transition-colors overflow-hidden focus-visible:-outline-offset-2"
                 >
-                  <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
-                  <span className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-zinc-100 min-w-0">
-                    <OpponentAvatar game={g} size="w-5 h-5 text-[10px]" />
-                    <span className="truncate">{g.playerColor === "black" ? g.whiteName : g.blackName}</span>
+                  <span className="block [&_.mini-board]:rounded-none">
+                    <MiniBoard fen={finalFen(g)} theme={settings.boardTheme} flipped={g.playerColor === "black"} />
                   </span>
-                  <span
-                    className={`block text-xs truncate ${
-                      g.playerResult === "win"
-                        ? "text-emerald-400"
-                        : g.playerResult === "loss"
-                          ? "text-loss-400"
-                          : "text-zinc-400"
-                    }`}
-                  >
-                    {g.playerResult ? { win: "Victoire", loss: "Défaite", draw: "Nulle" }[g.playerResult] : g.resultLabel}
+                  <span className={`block h-1 ${g.playerResult === "win" ? "bg-emerald-500" : g.playerResult === "loss" ? "bg-loss-500" : g.playerResult === "draw" ? "bg-zinc-400" : "bg-amber-500"}`} />
+                  <span className="block p-2.5">
+                    <span className={`block text-sm font-bold ${g.playerResult === "win" ? "text-emerald-300" : g.playerResult === "loss" ? "text-loss-300" : "text-zinc-200"}`}>
+                      {g.playerResult ? { win: "Victoire", loss: "Défaite", draw: "Nulle" }[g.playerResult] : g.resultLabel}
+                    </span>
+                    <span className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-zinc-100 min-w-0">
+                      <OpponentAvatar game={g} size="w-5 h-5 text-[10px]" />
+                      <span className="truncate">{g.playerColor === "black" ? g.whiteName : g.blackName}</span>
+                    </span>
+                    <span className="mt-0.5 block text-xs text-zinc-400 truncate">{playedWhen(g, true)}</span>
                   </span>
-                  <span className="block text-xs text-zinc-500 truncate">{g.playedAt}</span>
                 </button>
               ))}
             </div>
           )}
+
+          <MyModes modes={settings.customModes} onLaunch={launchMode} onChange={(customModes) => update({ customModes })} />
+          <ModeIdeas
+            boardTheme={settings.boardTheme}
+            onLaunch={(p, kind) => launchMode(presetMode(p, kind, settings))}
+            onSave={(p, kind) => update({ customModes: [...settings.customModes, presetMode(p, kind, settings)] })}
+          />
         </main>
       )}
 
@@ -3657,6 +3671,9 @@ export function App() {
           usualElo={settings.chesscom?.ratings.rapid ?? settings.chesscom?.ratings.blitz ?? null}
           hideBots={settings.hideBotGames === true}
           onHideBots={(v) => update({ hideBotGames: v })}
+          onImport={() => fileInputRef.current?.click()}
+          onPlay={() => goTo("home", true)}
+          onCourse={(course) => openLessons({ at: "course", course })}
           onResume={resumeGame}
           onDelete={(g) => {
             if (window.confirm("Supprimer cette partie ?")) {
@@ -3688,6 +3705,23 @@ export function App() {
           san={showSan}
           boardTheme={settings.boardTheme}
           onBack={goBack}
+          finalFen={summaryRecord ? finalFen(summaryRecord) : undefined}
+          onRetry={summaryRecord ? () => setReviewError(null) : undefined}
+          opening={
+            summaryRecord && !foreignSummary ? (
+              <CourseOfGame
+                record={summaryRecord}
+                side={orientation}
+                san={showSan}
+                theme={settings.boardTheme}
+                onLessons={openLessons}
+                onOpenPly={(ply) => {
+                  goToPly(ply);
+                  navigate("analysis");
+                }}
+              />
+            ) : undefined
+          }
           onOpenPly={(ply) => {
             goToPly(ply);
             navigate("analysis");
@@ -3725,6 +3759,9 @@ export function App() {
       {screen === "training" && (
         <TrainingScreen
           signedIn={!!account}
+          games={games}
+          theme={settings.boardTheme}
+          onLessonsAt={openLessons}
           onStory={() => goTo("story")}
           onLessons={() => goTo("lessons")}
           onDiagnostic={() => goTo("chesscom_scanner")}
@@ -3734,7 +3771,7 @@ export function App() {
 
       {screen === "help" && (
         <main className="max-w-5xl w-full mx-auto px-4 py-8 space-y-4">
-          <h1 className="font-display text-3xl lg:text-4xl text-white">Aide</h1>
+          <h1 className="sr-only sm:not-sr-only font-display text-3xl lg:text-4xl text-white">Aide</h1>
           <TutorialGuides
             onStartTour={() => {
               rememberTour({ done: true });
@@ -3833,6 +3870,10 @@ export function App() {
           onTitles={account ? () => setTitlesOpen(true) : undefined}
           games={games.filter((g) => !g.inProgress && g.playerResult).slice(0, 30)}
           own
+          onOpenings={() => {
+            showOpenings();
+            goTo("games");
+          }}
           editing={editProfile}
           onEdit={setEditProfile}
           editor={
@@ -3873,10 +3914,7 @@ export function App() {
 
       {screen === "analysis" && analysisHome && (
         <main className="max-w-5xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-6">
-          <div>
-            <h1 className="font-display text-3xl text-white">Analyser</h1>
-            <p className="text-sm text-zinc-400">Revois une partie avec Stockfish, ou explore librement une position.</p>
-          </div>
+          <h1 className="sr-only sm:not-sr-only font-display text-3xl lg:text-4xl text-white">Analyser</h1>
           {(review || analysisTree.current.root.children.length > 0) && (
             <button
               type="button"
@@ -3897,68 +3935,81 @@ export function App() {
               </span>
             </button>
           )}
-          <div className="grid md:grid-cols-3 gap-3" data-tour="analysis-home">
+          <div className="!mt-0 sm:!mt-6 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" data-tour="analysis-home">
             <button
               type="button"
               onClick={() => {
                 freshBoard();
                 leaveAnalysisHome();
               }}
-              className="text-left rounded-2xl border border-white/10 bg-zinc-900/70 hover:border-amber-500/60 p-4 space-y-1 transition"
+              className="group rounded-2xl bg-zinc-50 text-zinc-950 p-4 sm:p-5 flex items-center gap-4 sm:gap-5 text-left"
             >
-              <FlaskConical className="w-6 h-6 text-amber-400" />
-              <p className="font-semibold text-white">Plateau libre</p>
-              <p className="text-xs text-zinc-400">Un échiquier vide de partie : joue les coups des deux camps, Stockfish juge chaque coup en direct.</p>
+              <span className="w-24 sm:w-32 shrink-0">
+                <MiniBoard fen={INITIAL_FEN} theme={settings.boardTheme} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-display text-xl sm:text-2xl leading-tight group-hover:underline underline-offset-4">Plateau libre</span>
+                <span className="block pt-1 text-sm text-zinc-700">Joue les coups des deux camps, Stockfish juge chacun en direct.</span>
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="text-left rounded-2xl border border-white/10 bg-zinc-900/70 hover:border-amber-500/60 p-4 space-y-1 transition"
+            <form
+              className="rounded-2xl border border-white/10 bg-zinc-900/80 p-4 sm:p-5 flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                openPasted(pgnInput);
+              }}
             >
-              <FileUp className="w-6 h-6 text-sky-400" />
-              <p className="font-semibold text-white">Ouvrir un fichier .pgn</p>
-              <p className="text-xs text-zinc-400">Une partie jouée ailleurs, exportée en PGN.</p>
-            </button>
-            <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4 space-y-2">
-              <p className="font-semibold text-white">Coller un PGN</p>
-              <textarea
-                className={`${INPUT} h-16 resize-none text-xs`}
-                placeholder="1. e4 e5 2. Cf3 ..."
-                value={pgnInput}
-                onChange={(e) => setPgnInput(e.target.value)}
-              />
-              <Btn kind="primary" className="w-full" disabled={!pgnInput.trim()} onClick={() => void openReview(pgnInput)}>
-                Analyser ce PGN
-              </Btn>
-            </div>
-          </div>
-          <section className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-2xl text-white">Une de tes parties</h2>
-              <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="accent-amber-500"
-                  checked={settings.hideBotGames === true}
-                  onChange={(e) => update({ hideBotGames: e.target.checked })}
+              <label className="flex-1 flex flex-col gap-2">
+                <span className="font-semibold text-white">Coller une partie (PGN) ou une position (FEN)</span>
+                <textarea
+                  className={`${INPUT} flex-1 min-h-16 resize-none font-mono`}
+                  placeholder="1. e4 e5 2. Nf3 ..."
+                  spellCheck={false}
+                  value={pgnInput}
+                  onChange={(e) => {
+                    setPgnInput(e.target.value);
+                    setPasteError(null);
+                  }}
                 />
-                Sans les parties contre les bots
               </label>
-            </div>
-            {games.filter((g) => !g.inProgress && !(settings.hideBotGames && g.mode === "bot")).length === 0 ? (
-              <Card className="!p-4 text-sm text-zinc-400">Aucune partie enregistrée pour l'instant.</Card>
-            ) : (
-              <div className="space-y-2">
-                {games
-                  .filter((g) => !g.inProgress && !(settings.hideBotGames && g.mode === "bot"))
-                  .slice(0, 8)
-                  .map((g) => (
-                    <GameRow key={g.id} game={g} onReview={(x) => void openReview(x.pgn, x)} onResume={resumeGame} />
-                  ))}
-                <Btn kind="ghost" onClick={() => goTo("games")}>
-                  Toutes mes parties
+              {pasteError && (
+                <p role="alert" className="text-sm text-red-300">
+                  {pasteError}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={!pgnInput.trim()} className="flex-1 h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold transition disabled:bg-zinc-800 disabled:text-zinc-400 disabled:cursor-not-allowed">
+                  {looksLikeFen(pgnInput) ? "Ouvrir la position" : "Analyser la partie"}
+                </button>
+                <Btn className="h-11" onClick={() => fileInputRef.current?.click()}>
+                  <FileUp className="w-4 h-4" /> Ouvrir un .pgn
                 </Btn>
               </div>
+            </form>
+          </div>
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 className="font-display text-xl sm:text-2xl text-white">Une de tes parties</h2>
+              {games.some((g) => g.mode === "bot") && (
+                <label className="flex items-center gap-2.5 text-sm text-zinc-300 cursor-pointer">
+                  <input type="checkbox" role="switch" className="switch" checked={settings.hideBotGames === true} onChange={(e) => update({ hideBotGames: e.target.checked })} />
+                  Sans les bots
+                </label>
+              )}
+            </div>
+            {analysable.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-white/15 px-5 py-8 text-center text-sm text-zinc-300">
+                {games.length ? "Aucune partie terminée à montrer avec ce réglage." : "Tes parties terminées apparaîtront ici, prêtes à être revues."}
+              </p>
+            ) : (
+              <>
+                <div className="divide-y divide-white/10">
+                  {analysable.slice(0, 8).map((g) => (
+                    <GameRow key={g.id} game={g} theme={settings.boardTheme} fen={finalFen(g)} onOpen={(x) => void openReview(x.pgn, x)} />
+                  ))}
+                </div>
+                <Btn onClick={() => goTo("games")}>Toutes mes parties</Btn>
+              </>
             )}
           </section>
         </main>

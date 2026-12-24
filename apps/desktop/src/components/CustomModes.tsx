@@ -294,19 +294,22 @@ export function ModeIdeas({
         {shown.map((p) => {
           const kinds: CustomMode["kind"][] = p.assists ? ["bot"] : ["bot", "multiplayer"];
           return (
-            <Card key={p.id} className="!p-0 overflow-hidden flex flex-col">
-              <div className="relative">
+            <Card key={p.id} className="!p-0 overflow-hidden flex sm:flex-col">
+              {/* On a phone the board is a thumbnail: seven of them full width made the page endless */}
+              <div className="w-28 shrink-0 p-3 pr-0 sm:p-0 sm:w-full sm:[&_.mini-board]:rounded-none">
                 <MiniBoard fen={p.fen === CHESS960 ? SAMPLE_960 : p.fen || INITIAL} theme={boardTheme} />
-                {(p.minutes !== undefined || p.fen === CHESS960) && (
-                  <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-md bg-zinc-950/85 text-xs text-zinc-200">
-                    {p.fen === CHESS960 ? "Au hasard · " : ""}
-                    {clockLabel(p.minutes ?? 0, p.increment ?? 0)}
-                  </span>
-                )}
               </div>
-              <div className="p-3.5 space-y-2 flex-1 flex flex-col">
+              <div className="min-w-0 p-3.5 space-y-2 flex-1 flex flex-col">
                 <h3 className="font-bold text-white">{p.name}</h3>
-                <p className="text-xs text-zinc-400 flex-1">{p.description}</p>
+                <p className="text-sm text-zinc-400 flex-1">
+                  {p.description}
+                  {(p.minutes !== undefined || p.fen === CHESS960) && (
+                    <span className="block pt-1 text-zinc-300">
+                      {p.fen === CHESS960 ? "Position au hasard, " : ""}
+                      {p.fen === CHESS960 ? clockLabel(p.minutes ?? 0, p.increment ?? 0).toLowerCase() : clockLabel(p.minutes ?? 0, p.increment ?? 0)}
+                    </span>
+                  )}
+                </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {kinds.map((k) => (
                     <button

@@ -48,7 +48,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           {
             list: [
               "Jouer : l'accueil, avec la partie rapide.",
-              "Entraînement : tes points faibles (l'analyse de tes parties Chess.com), et bientôt problèmes, cours et histoire.",
+              "Entraînement : ce qu'il y a à revoir aujourd'hui, l'histoire, les cours, les problèmes et tes points faibles.",
               "Analyser : revoir une partie avec Stockfish ou explorer une position.",
               "Mes parties : tout ton historique, avec des filtres.",
               "À droite : tes amis, les nouveautés de chaque version, et ton avatar, qui ouvre ton menu (ta page, ton profil, les paramètres, l'aide et le son).",
@@ -316,7 +316,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
             list: [
               "Reprendre : la partie ou l'analyse en cours, là où tu l'avais laissée.",
               "Plateau libre : un échiquier vide de partie, pour jouer les deux camps et tester des idées.",
-              "Ouvrir un fichier .pgn ou coller un PGN : une partie jouée ailleurs.",
+              "Coller une partie (PGN) jouée ailleurs, ou une position (FEN) à explorer. « Ouvrir un .pgn » fait de même avec un fichier.",
               "Une de tes parties : tes dernières parties, à analyser en un clic.",
             ],
           },
@@ -328,13 +328,14 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         title: "Mes parties",
         summary: "Ton historique, avec filtres et niveau joué.",
         blocks: [
-          { img: "mes-parties", caption: "Mes parties, rangées par période." },
+          { img: "mes-parties", caption: "Mes parties, les plus récentes d'abord." },
           {
             list: [
-              "Filtre par type (Bot, Multi, Chess.com, Importée) et par résultat, ou cherche un adversaire.",
-              "Le contour de la carte : vert pour une victoire, rouge pour une défaite, gris pour une nulle.",
-              "En haut à droite de la carte : ton niveau joué, une fois la partie analysée.",
-              "Une partie contre le bot en cours se reprend avec le bouton lecture.",
+              "Filtre par origine (Bot, Multi, Chess.com, Importée), ou cherche un adversaire ou une ouverture. Un clic sur « victoires », « nulles » ou « défaites » ne garde que celles-là.",
+              "Le trait sous l'échiquier : vert pour une victoire, rouge pour une défaite, gris pour une nulle.",
+              "En face du résultat : ton niveau joué, une fois la partie analysée.",
+              "Une partie contre le bot en cours se reprend d'un clic.",
+              "« Ouvertures » : tes résultats par ouverture, avec les blancs et avec les noirs, et le cours de chacune.",
             ],
           },
         ],

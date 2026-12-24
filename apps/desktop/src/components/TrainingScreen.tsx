@@ -1,23 +1,35 @@
 import { BookOpen, ChevronRight, Puzzle, Radar, Star, Swords } from "lucide-react";
 import { getTrainingLevel, loadStoryProgress } from "./story";
 import { levelsDone, starTotals } from "./story/progress";
-import { globalPercent, loadProgress as loadLessonProgress } from "./lessons/progress";
-import { Card } from "./ui";
+import type { SavedGameRecord } from "../bridge/storage";
+import type { BoardTheme } from "./Board2D";
+import { COURSES } from "./lessons/courses";
+import type { LessonsView } from "./lessons/LessonsScreen";
+import { TodayPanel } from "./lessons/TodayPanel";
+import { plural } from "./lessons/parts";
+import { loadProgress as loadLessonProgress } from "./lessons/progress";
 
 /**
- * The Entraînement space: the story first (the app's flagship), then the courses, the puzzles and
- * the diagnostic, each with where the player stands.
+ * The Entraînement space: what to do today, then the story (the app's flagship), the courses, the
+ * puzzles and the diagnostic, each with where the player stands.
  */
 export function TrainingScreen({
   signedIn,
+  games,
+  theme,
   onStory,
   onLessons,
+  onLessonsAt,
   onPuzzles,
   onDiagnostic,
 }: {
   signedIn: boolean;
+  games: SavedGameRecord[];
+  theme: BoardTheme;
   onStory: () => void;
   onLessons: () => void;
+  /** Opens the courses on the review, a course or a lesson */
+  onLessonsAt: (view: LessonsView) => void;
   onPuzzles: () => void;
   onDiagnostic: () => void;
 }) {
@@ -25,14 +37,18 @@ export function TrainingScreen({
   const stars = starTotals(story);
   const done = levelsDone(story);
   const level = getTrainingLevel();
-  const lessons = globalPercent(loadLessonProgress());
+  const progress = loadLessonProgress();
+  const lessons = COURSES.filter((c) => !c.soon).flatMap((c) => c.lessons);
+  const total = lessons.length;
+  const read = lessons.filter((l) => progress.done[l.id]).length;
 
   return (
     <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 lg:py-8 space-y-5">
-      <header className="space-y-1">
-        <h1 className="font-display text-3xl lg:text-4xl text-white">Entraînement</h1>
-        <p className="text-zinc-400">Une histoire à vivre, des cours, des problèmes : tout ce qui te fait progresser.</p>
-      </header>
+      {/* On a phone the top bar already says it */}
+      <h1 className="sr-only sm:not-sr-only font-display text-3xl lg:text-4xl text-white">Entraînement</h1>
+      <div className="!mt-0 sm:!mt-5">
+        <TodayPanel games={games} theme={theme} onOpen={onLessonsAt} />
+      </div>
 
       {/* The story: big, with the chapter's progress */}
       <button
@@ -47,13 +63,13 @@ export function TrainingScreen({
           <circle cx="330" cy="38" r="16" fill="#F2EDE3" opacity=".18" />
           <path d="M60 140 Q120 100 180 130 T300 120" stroke="#D7263D" strokeOpacity=".35" strokeWidth="2" strokeDasharray="4 6" fill="none" />
         </svg>
-        <div className="relative p-6 lg:p-8 flex flex-wrap items-end gap-6">
+        <div className="relative p-5 sm:p-6 lg:p-8 flex flex-wrap items-end gap-4 sm:gap-6">
           <div className="flex-1 min-w-[16rem] space-y-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-300">
               <Swords className="w-3.5 h-3.5" /> Histoire · Chapitre 1
             </span>
-            <h2 className="font-display text-3xl lg:text-4xl text-white">Le domaine des Vespera</h2>
-            <p className="text-sm text-zinc-300 max-w-xl">
+            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl text-white">Le domaine des Vespera</h2>
+            <p className="hidden sm:block text-sm text-zinc-300 max-w-xl">
               Cinq mondes, quarante niveaux, des boss aux règles spéciales. Gagne les cinq sceaux du domaine et découvre ce qui est arrivé à ton grand-oncle.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1 text-sm">
@@ -66,9 +82,9 @@ export function TrainingScreen({
               <span className="flex items-center gap-1 text-zinc-100 tabular-nums">
                 <Star className="w-4 h-4 fill-[#F06FA8] text-[#F06FA8]" /> {stars.pink}
               </span>
-              <span className="text-zinc-500">/ {stars.max}</span>
-              <span className="text-zinc-500">· {done} niveau{done > 1 ? "x" : ""} sur 40</span>
-              {level.set && <span className="text-zinc-500">· Niveau Entraînement {level.r.toLocaleString("fr-FR")}</span>}
+              <span className="text-zinc-400">/ {stars.max}</span>
+              <span className="text-zinc-400">· {done} niveau{done > 1 ? "x" : ""} sur 40</span>
+              {level.set && <span className="text-zinc-400">· Niveau Entraînement {level.r.toLocaleString("fr-FR")}</span>}
             </div>
             <div className="h-1.5 w-full max-w-md rounded-full bg-white/10 overflow-hidden">
               <div className="h-full bg-amber-500" style={{ width: `${(done / 40) * 100}%` }} />
@@ -80,14 +96,13 @@ export function TrainingScreen({
         </div>
       </button>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-3 md:gap-4 md:grid-cols-3">
         <Tile
           icon={BookOpen}
           title="Cours"
-          text="Les leçons de Maître Aurèle : apprendre les règles, puis les premières tactiques."
-          meta={`${lessons} % terminé`}
-          progress={lessons}
-          action="Ouvrir les cours"
+          text={`${COURSES.filter((c) => !c.soon).length} cours avec Maître Aurèle : ouvertures, tactique, milieu de partie, finales.`}
+          meta={read ? `${plural(read, "leçon finie", "leçons finies")} sur ${total}` : `${total} leçons`}
+          progress={total ? (read / total) * 100 : 0}
           onClick={onLessons}
           tour="training-lessons"
         />
@@ -96,7 +111,6 @@ export function TrainingScreen({
           title="Problèmes"
           text="Les 5 du jour avec Nyx, ton classement, les séries chrono et survie, 47 thèmes."
           meta={signedIn ? "Ta flamme t'attend" : "Compte gratuit demandé"}
-          action="Faire les problèmes"
           onClick={onPuzzles}
           tour="training-puzzles"
         />
@@ -104,7 +118,6 @@ export function TrainingScreen({
           icon={Radar}
           title="Mes points faibles"
           text="Le diagnostic de tes parties Chess.com et des exercices tirés de tes vraies erreurs."
-          action="Ouvrir le diagnostic"
           onClick={onDiagnostic}
           tour="training-diagnostic"
         />
@@ -119,7 +132,6 @@ function Tile({
   text,
   meta,
   progress,
-  action,
   onClick,
   tour,
 }: {
@@ -128,28 +140,32 @@ function Tile({
   text: string;
   meta?: string;
   progress?: number;
-  action: string;
   onClick: () => void;
   tour?: string;
 }) {
   return (
-    <Card tour={tour} className="flex flex-col gap-3">
-      <span className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 grid place-items-center">
+    <button
+      type="button"
+      data-tour={tour}
+      onClick={onClick}
+      className="group rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/25 p-4 md:p-5 text-left flex md:flex-col gap-4 md:gap-3 transition-colors"
+    >
+      <span className="shrink-0 w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 grid place-items-center">
         <Icon className="w-5 h-5" />
       </span>
-      <div className="space-y-1 flex-1">
-        <h2 className="font-display text-xl text-white">{title}</h2>
-        <p className="text-sm text-zinc-400">{text}</p>
-      </div>
-      {meta && <p className="text-xs text-zinc-500">{meta}</p>}
-      {progress !== undefined && (
-        <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-          <div className="h-full bg-emerald-500" style={{ width: `${progress}%` }} />
-        </div>
-      )}
-      <button type="button" onClick={onClick} className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-semibold text-sm">
-        {action}
-      </button>
-    </Card>
+      <span className="min-w-0 flex-1 flex flex-col gap-1">
+        <span className="flex items-center justify-between gap-2 font-display text-lg md:text-xl text-white">
+          {title}
+          <ChevronRight className="w-5 h-5 shrink-0 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition motion-reduce:transform-none" />
+        </span>
+        <span className="text-sm text-zinc-400">{text}</span>
+        {meta && <span className="mt-auto pt-1.5 text-sm text-zinc-300">{meta}</span>}
+        {progress !== undefined && (
+          <span className="block h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <span className="block h-full bg-emerald-500" style={{ width: `${progress}%` }} />
+          </span>
+        )}
+      </span>
+    </button>
   );
 }

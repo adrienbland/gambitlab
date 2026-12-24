@@ -11,7 +11,7 @@ import { INITIAL_FEN } from "@gambitlab/chess-core";
 import { LessonPlayer } from "./LessonPlayer";
 import { plural } from "./parts";
 import { loadProgress, markLessonDone, nextLessonIndex, type LessonProgress } from "./progress";
-import { buildReview, dayOf, dueLines, gradeLine, isExtra, lineKey, lineOf, loadRepertoire, nextDue, saveRepertoire, toggleStar, type Repertoire } from "./repertoire";
+import { buildReview, dayOf, dueLines, gradeLine, isExtra, lineKey, lineOf, loadRepertoire, nextDue, noteLineless, saveRepertoire, toggleStar, type Repertoire } from "./repertoire";
 import { RepertoirePanel } from "./RepertoirePanel";
 import { SurpriseGame } from "./SurpriseGame";
 import { CATEGORIES, LEVELS, OPENING_GROUPS, type Course, type LessonLevel, type MoveStep } from "./types";
@@ -99,7 +99,14 @@ export function LessonsScreen({
 
   const today = dayOf(Date.now());
   const updateLines = useCallback((change: (r: Repertoire) => Repertoire) => setRepertoire((r) => saveRepertoire(change(r))), []);
-  const star = useCallback((c: Course) => updateLines((r) => toggleStar(r, c.id)), [updateLines]);
+  const star = useCallback(
+    (c: Course) =>
+      updateLines((r) => {
+        const done = loadProgress().done;
+        return noteLineless(toggleStar(r, c.id), c.lessons.filter((l) => done[l.id] && !isExtra(c, l)));
+      }),
+    [updateLines],
+  );
   const openCourse = useCallback((c: Course) => go({ at: "course", course: c.id }), [go]);
 
   /** Built when the review opens, and kept while it runs whatever the answers change */
@@ -173,7 +180,10 @@ export function LessonsScreen({
         look={look}
         exitLabel="Le cours"
         onExit={() => leave({ at: "course", course: course.id })}
-        onComplete={(perfect) => setProgress((p) => markLessonDone(p, lesson.id, perfect))}
+        onComplete={(perfect) => {
+          setProgress((p) => markLessonDone(p, lesson.id, perfect));
+          if (course.side) updateLines((r) => noteLineless(r, [lesson]));
+        }}
         onStep={(_i, step, clean) => gradeInCourse(course, lesson.id, step, clean)}
         onNext={next ? () => go({ at: "lesson", course: course.id, index: view.index + 1 }, true) : undefined}
         nextTitle={next?.title}

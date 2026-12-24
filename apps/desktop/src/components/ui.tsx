@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { serverUrlNow } from "../bridge/serverUrl";
 import { Cat, Crown, Flame, Ghost, Rocket, Shield, Star, Swords, Zap } from "lucide-react";
 
@@ -92,6 +92,8 @@ export function Card({ children, className = "", tour }: { children: ReactNode; 
 const BTN = {
   primary: "bg-amber-500 hover:bg-amber-600 text-white font-bold",
   secondary: "bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-semibold border border-zinc-700",
+  /** The second choice next to a primary one, or a main action further down the page */
+  ivory: "bg-zinc-100 hover:bg-white text-zinc-950 font-bold",
   ghost: "hover:bg-zinc-800 text-zinc-300 font-medium",
   danger: "bg-red-950/50 hover:bg-red-900/60 text-red-200 font-semibold border border-red-800/60",
 } as const;
@@ -139,15 +141,33 @@ export function Toggle({
     <label className="flex items-center justify-between gap-4 py-2 cursor-pointer">
       <span>
         <span className="block text-sm text-zinc-100">{label}</span>
-        {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
+        {hint && <span className="block text-xs text-zinc-400">{hint}</span>}
       </span>
       <input
         type="checkbox"
+        role="switch"
         checked={value}
         onChange={(e) => onChange(e.target.checked)}
-        className="w-5 h-5 accent-amber-500 shrink-0"
+        className="switch"
       />
     </label>
+  );
+}
+
+/** A slider whose track fills up to its value */
+export function Slider({ value, min, max, step, label, onChange }: { value: number; min: number; max: number; step: number; label?: string; onChange: (v: number) => void }) {
+  return (
+    <input
+      type="range"
+      aria-label={label}
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="slider"
+      style={{ "--fill": `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
+    />
   );
 }
 

@@ -143,7 +143,7 @@ function MastersView({ m, onPlay }: { m: Masters; onPlay: (uci: string) => void 
           </button>
         );
       })}
-      <p className="text-[10px] text-zinc-600">Base des maîtres de Lichess, {total.toLocaleString("fr-FR")} parties.</p>
+      <p className="text-xs text-zinc-500">Base des maîtres de Lichess, {total.toLocaleString("fr-FR")} parties.</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { INITIAL_FEN } from "@gambitlab/chess-core";
-import { buildReview, BOXES, dayOf, dueLines, gradeLine, lineKey, lineOf, loadRepertoire, nextDue, saveRepertoire, toggleStar, type Repertoire } from "./repertoire";
+import { buildReview, BOXES, dayOf, dueLines, gradeLine, lineKey, lineOf, loadRepertoire, nextDue, noteLineless, saveRepertoire, toggleStar, type Repertoire } from "./repertoire";
 import type { Course, Lesson, MoveStep } from "./types";
 
 const line = (...solution: string[]): MoveStep => ({ type: "move", fen: INITIAL_FEN, say: "", hint: "", solution });
@@ -106,5 +106,17 @@ describe("sauvegarde", () => {
     expect(loadRepertoire()).toEqual({ stars: [], lines: {} });
     store.set("gambitlab_repertoire_v1", JSON.stringify({ stars: "x", lines: { a: { box: 99, due: 3 }, b: 4 } }));
     expect(loadRepertoire()).toEqual({ stars: [], lines: { a: { box: 4, due: 3 } } });
+  });
+});
+
+describe("leçons sans ligne à réciter", () => {
+  it("ne sont jamais annoncées, une fois finies", () => {
+    const talk = lesson("talk", [{ type: "say", say: "" }]);
+    const c = course("c", [talk, lesson("a")]);
+    const p = { done: { talk: { at: T0 - 5 * DAY, perfect: true }, a: { at: T0 - 5 * DAY, perfect: true } } };
+    const r = noteLineless(start, c.lessons);
+    expect(r.lines).toEqual({ talk: null });
+    expect(dueLines(r, p, [c], D0).map((l) => l.lesson.id)).toEqual(["a"]);
+    expect(noteLineless(r, c.lessons)).toBe(r);
   });
 });

@@ -74,6 +74,15 @@ export interface DueLine {
   box: number;
 }
 
+/**
+ * A few lessons only explain: they have no line to replay, and are noted so. Done when a lesson is
+ * finished and when its course is starred, so that the count of the day never reads any step.
+ */
+export function noteLineless(r: Repertoire, lessons: Lesson[]): Repertoire {
+  const none = lessons.filter((l) => r.lines[l.id] === undefined && !lineOf(l));
+  return none.length ? { ...r, lines: { ...r.lines, ...Object.fromEntries(none.map((l) => [l.id, null])) } } : r;
+}
+
 /** Lines the player has met (lesson finished, or line already asked), with the day they come back. */
 function metLines(r: Repertoire, p: LessonProgress, courses: Course[]): DueLine[] {
   const out: DueLine[] = [];
