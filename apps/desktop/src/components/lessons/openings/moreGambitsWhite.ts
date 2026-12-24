@@ -406,7 +406,6 @@ q Pourquoi avoir donné le fou en f6 ? | Le cavalier f6 était le gardien de h7,
 # staunton-g6 | Contre 4...g6 | Il veut roquer vite. On ouvre avec f3 et on roque de l'autre côté.
 @ d4 f5 e4 fxe4 Nc3 Nf6 Bg5 g6 | Le fou ira en g7, comme dans une Leningrad. C'est la ligne préférée du moteur.
 ? f3 | Offre pour de bon. | Le petit pion f. | Si ...exf3, Cxf3 : trois pièces dehors, colonnes e et f ouvertes.
-! Bxf6 | Tu récupères e4, mais tu donnes ton bon fou et il se développe : égalité sans piquant.
 > d5 | Il soutient son pion.
 ? fxe4 | Ouvre la colonne f. | Le pion f3 prend. | Sa case e6 est faible, et ton roi va ailleurs.
 > dxe4 | Il reprend.
@@ -414,7 +413,7 @@ q Pourquoi avoir donné le fou en f6 ? | Le cavalier f6 était le gardien de h7,
 > Bg7 | Il termine son développement.
 ? O-O-O | Roque. | Grand roque. | Fh6, h4-h5 : comme contre un Dragon, avec un pion f noir en moins.
 > O-O | Il roque dans la direction de l'orage.
-? Nge2/Bc4/h4/Bh6 | Développe et reprends e4. | Le cavalier roi par e2. | Cxe4 suit. Équilibre pour le moteur, mais c'est toi qui attaques.
+? Nge2/Bc4/h4 | Développe et reprends e4. | Le cavalier roi par e2. | Cxe4 suit. Équilibre pour le moteur, mais c'est toi qui attaques.
 
 # staunton-traps | Les pièges de la diagonale h5-e8 | Quatre erreurs naturelles, quatre punitions.
 @ d4 f5 e4 fxe4 Nc3 d5 | Il défend e4 avec un pion. Logique, et perdant.
@@ -433,7 +432,7 @@ q Pourquoi avoir donné le fou en f6 ? | Le cavalier f6 était le gardien de h7,
 > exf6 | Naturel.
 ? Qh5+ | L'échec. | Tu connais la case. | ...g6 perdrait un pion avec Dxg6+. Il doit donc bouger son roi.
 > Ke7 | Le roi se promène.
-? O-O-O/Nxe4 | Amène les tours. | Grand roque. | Un roi en e7, une colonne e qui s'ouvre : la partie est presque finie.
+? O-O-O | Amène les tours. | Grand roque. | Un roi en e7, une colonne e qui s'ouvre : la partie est presque finie.
 * happy
 
 # staunton-f3 | L'autre version : 4.f3 | Le gambit pur, à la Blackmar-Diemer.
@@ -479,7 +478,7 @@ q Pourquoi les noirs doivent-ils accepter ? | Sinon tu échanges en f5 ou tu ava
 @ d4 f5 e4 fxe4 Nc3 e6 | Il laisse le pion et se développe.
 ? Nxe4 | Reprends. | Le cavalier. | Égalité de pions, avantage de position.
 > Nf6 | Il propose l'échange.
-? Nxf6+/Bd3/Ng3 | Accepte ou développe. | Prends avec échec. | Le gardien de h7 disparaît, comme d'habitude.
+? Nxf6+/Bd3 | Accepte ou développe. | Prends avec échec. | Le gardien de h7 disparaît, comme d'habitude.
 > Qxf6 | Il reprend.
 ? Nf3 | Développe. | Le cavalier roi. | Fd3, O-O, Te1, Ce5. Fg5 gagnera un temps sur sa dame.
 @ d4 f5 e4 fxe4 Nc3 g6 | Il prépare ...Fg7 sans défendre e4.
@@ -512,7 +511,7 @@ const tennison = opening(
 ? Nc3 | Reprends e4 tranquillement. | Le cavalier dame. | Deux cavaliers visent e4 : le pion va revenir.
 > Nc6 | Il se développe.
 ? O-O | Roque. | Petit roque. | Il ne pourra pas garder e4 éternellement.
-q Que vaut ce gambit ? | Avec Fc4 et Cc3 tu récupères le pion, un peu moins bien selon le moteur. En partie rapide, il doit trouver tous les coups. Garde-le pour cela.
+q Que vaut ce gambit ? | Le moteur préfère nettement 2.exd5. Mais en partie rapide, il doit trouver tous les bons coups dès le troisième. Garde-le pour cela.
 + Une arme de surprise pour les parties rapides
 - Une ouverture meilleure que 2.exd5
 - Un gain forcé
@@ -528,13 +527,16 @@ q Que vaut ce gambit ? | Avec Fc4 et Cc3 tu récupères le pion, un peu moins bi
 > Kxf7 | Forcé.
 ? Bg6+ | Ouvre la colonne d avec échec. | Le fou se sacrifie. | Peu importe qu'il prenne : ta dame voit la sienne.
 > Kxg6 | Il prend.
-? Qxd8 | Récolte. | La dame. | Dame contre deux pièces et un pion. Développe-toi, la partie est gagnée.
+? Qxd8 | Récolte. | La dame. | Une dame contre un fou et un cavalier. Développe-toi tranquillement, la partie est gagnée.
 @ e4 d5 Nf3 dxe4 Ng5 Nf6 d3 exd3 Bxd3 e5 | Autre coup naturel, même maladie.
 ? Bb5+ | Un autre échec à la découverte. | Le fou part de d3 avec échec. | La colonne d s'ouvre encore.
 > c6 | Il pare... la mauvaise menace.
 ? Qxd8+ | Prends. | La dame. | Il reprend avec le roi,
 > Kxd8 | et ce n'est pas fini.
-? Nxf7+ | Fourchette. | f7. | Le roi et la tour h8 : une qualité et un pion de plus, au moins.
+? Nxf7+ | Fourchette. | f7. | Le roi et la tour h8 en même temps.
+> Ke8 | Il attaque ton cavalier, et ton fou b5 est en prise aussi.
+? Bc4 | Garde les deux pièces. | Le fou défend f7. | La tour h8 reste attaquée : tu gagnes au moins la qualité. Prendre h8 tout de suite rendrait le fou.
+! Nxh8 | ...cxb5 ! et ton cavalier est enfermé dans le coin.
 q Et s'il répond calmement 5...Cc6 ou 5...e6 ? | Alors il a un pion de plus et tu as deux temps d'avance : O-O, De2, Cc3. C'est insuffisant contre un bon joueur. 4.Fc4 est plus sain.
 + Tu joues pour l'initiative, avec un pion de moins
 - Tu sacrifies quand même en f7
@@ -553,7 +555,7 @@ q Et s'il répond calmement 5...Cc6 ou 5...e6 ? | Alors il a un pion de plus et 
 > Nc6 | Il soutient.
 ? Ngxe4 | Reprends. | Le cavalier g5. | Cb5 et d3 arriveront avec des temps sur sa dame.
 @ e4 d5 Nf3 dxe4 Ng5 Nf6 Bc4 Bg4 | Il attaque ta dame. Erreur !
-? Bxf7+ | Trouve l'échec. | f7. | Le roi doit bouger, et ton fou g... non, le sien est en prise après f3.
+? Bxf7+ | Trouve l'échec. | f7. | Le roi doit bouger et ne roquera plus. Ensuite f3 attaquera son fou.
 > Kd7 | Le roi part à l'aventure.
 ? f3 | Ferme et attaque. | Un petit pion. | Son fou est touché, son roi est en d7 : tu es mieux avec un jeu facile.
 
@@ -562,7 +564,7 @@ q Et s'il répond calmement 5...Cc6 ou 5...e6 ? | Alors il a un pion de plus et 
 * worried
 ? Nc3 | Attaque e4 encore. | Le cavalier dame. | Un développement utile avant tout.
 > Nf6 | Il défend.
-? d3/f3 | Ouvre la position. | Le petit pion d. | Tu ne récupères pas le pion par force : tu cherches les colonnes ouvertes.
+? d3 | Ouvre la position. | Le petit pion d. | Tu ne récupères pas le pion par force : tu cherches les colonnes ouvertes.
 ! Qe2 | Naturel, mais ...Cc6 et ...Cd4 attaqueront ta dame et c2. À éviter.
 > exd3 | Il prend.
 ? Qf3 | Double menace. | La dame vise b7 et f5. | Il doit rendre un temps pour tout garder.
@@ -584,13 +586,13 @@ q Que faire si ton adversaire connaît 3...Ff5 ? | Rien n'oblige à jouer le mê
 > Bxe6 | Il prend.
 ? Bxe6 | Reprends. | Le fou c4. | Égalité de pions, roi noir ouvert, deux fous. Tu es un peu mieux.
 > Qf6 | Il attaque ton fou.
-? Bc8/Bb3/Bc4/Bd5 | Sauve-le en gênant. | Il peut même aller mordre b7. | Fc8 est malicieux : b7 est attaqué, et la tour a8 est coincée.
+? Bc8 | Sauve-le en attaquant. | Il va mordre b7, tout au fond. | Malicieux : b7 est attaqué. S'il recule en b3, ...Cc6 et ...O-O-O lui donnent tout le jeu.
 @ e4 d5 Nf3 dxe4 Ng5 f5 Bc4 Nh6 | S'il couvre f7 avec le cavalier...
 ? O-O/d3 | Prends ton temps. | Petit roque. | d3 et f3 vont ouvrir le jeu. Son cavalier h6 est au bord et son roi ne roque pas.
 @ e4 d5 Nf3 dxe4 Ng5 f5 Bc4 e5 | Et s'il ne voit rien ?
-? Bf7+/Nf7 | Punis les cases blanches. | Un échec de fou. | Le roi doit bouger : e7 ou d7.
-> Ke7 | Il fuit.
-? Bb3/Bc4/Bd5/Bh5 | Range ton fou. | Il a fait son travail. | Son roi est au milieu pour toujours. Cc3, d3 et la dame suivent.
+? Nf7 | Punis les cases blanches. | Le cavalier entre en f7. | Dame et tour attaquées. Le roi ne peut pas prendre : ton fou défend le cavalier.
+> Qh4 | Il sauve sa dame et regarde f2.
+? Nxh8/g3 | Prends la tour. | Le cavalier, dans le coin. | f2 n'est attaqué qu'une fois : ton roi suffit. Joue ensuite d4 et g3, avec une tour de plus.
 
 # tennison-e5-qd5 | Contre 3...e5, 3...Dd5 et 3...Cc6 | Il rend le pion ou il sort sa dame.
 @ e4 d5 Nf3 dxe4 Ng5 Qd5 | La dame garde e4 et attaque g5.
