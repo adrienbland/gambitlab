@@ -295,3 +295,266 @@ q Quelle est la règle de l'Alapin contre une dame en d5 ? | Tant que ton pion e
 - Échanger les dames à tout prix
 `,
 );
+
+export const rossolimo = opening(
+  {
+    id: "rossolimo",
+    title: "La Rossolimo",
+    description: "1.e4 c5 2.Cf3 Cc6 3.Fb5. Un fou contre un cavalier, des pions doublés, et presque plus rien de la théorie sicilienne.",
+    level: "advanced",
+    side: "white",
+    group: "white-e4",
+    moves: "e4 c5 Nf3 Nc6 Bb5",
+  },
+  `
+# rossolimo-idea | L'idée : donner le fou, garder la structure | Fxc6 au bon moment, puis une partie de cavaliers.
+> e4 c5 Nf3 Nc6 | Il espère d4 et sa variante préférée. Changeons de cave.
+? Bb5 | Vise le cavalier. | Le fou f1, comme dans l'espagnole. | La Rossolimo. Tu roques au coup suivant, et tu gardes la menace Fxc6.
+* g:b5c6
+> a6 | Il demande tout de suite : un joueur sur cinq.
+? Bxc6 | Prends. | Le fou. | Il a dépensé un coup pour te faire faire ce que tu voulais.
+> bxc6 | La reprise habituelle, vers le centre.
+? O-O | Roque avant toute rupture. | Petit roque. | Tu as deux pièces et un roi rangé. Lui n'a que des pions.
+> d6 | Il prépare ...e5.
+? e5/h3/Re1/c3/d3 | Frappe avant qu'il ne se bâtisse un mur. | Le pion e avance. | S'il prend, ses pions c sont isolés et doublés : ton cavalier se régalera en e5.
+q Que gagnes-tu en donnant ton fou contre ce cavalier ? | Les pions c5 et c6 ne se défendent plus entre eux. Tes cavaliers trouvent des cases fixes, ses fous manquent de lignes.
++ Une structure noire abîmée et du temps
+- Un pion net
+- La paire de fous
+
+# rossolimo-g6 | 3...g6 4.Fxc6 dxc6 : fermer, puis manœuvrer | La grande ligne. Pas de d4 : on garde le centre fermé.
+@ e4 c5 Nf3 Nc6 Bb5 g6 | La réponse la plus respectée : le fou ira en g7.
+? Bxc6/O-O | Choisis la version la plus claire. | Prends c6. | On abîme avant que le fou g7 n'arrive.
+> dxc6 | Vers l'extérieur : il ouvre son fou c8 et la colonne d.
+? d3 | Ferme. | Un petit pion. | d4 aiderait ses fous. d3 les enterre.
+> Bg7 | Le fou regarde b2.
+? h3/O-O/a4 | Empêche ...Fg4. | Un petit pion au bord. | S'il échangeait son mauvais fou c8 contre ton cavalier, son problème serait réglé. On refuse.
+> Nf6 | Il se développe.
+? Nc3/O-O/Be3 | Développe. | Le cavalier dame. | Le schéma : Fe3, Dd2, Fh6 pour échanger le fou g7.
+> O-O | Il roque.
+? Be3/Qe2/Bf4 | Vise c5 et prépare Dd2. | Le fou c1. | c5 doit être défendu par ...b6 : encore un pion fixé sur case noire.
+> b6 | Comme prévu.
+? Qd2/O-O/a4 | Prépare Fh6. | La dame derrière le fou. | Puis Fh6, e5 ou a4-a5 selon ses choix. Le grand roque reste possible.
+q Quelle poussée veux-tu éviter dans cette structure ? | d4 ouvre les diagonales pour ses deux fous. Tu joues e5, a4-a5, ou f4 après avoir bougé ton cavalier.
++ d4, qui réveille ses fous
+- a4, qui fixe b6
+- e5, qui prend de l'espace
+
+# rossolimo-g6-2 | 3...g6 4.O-O : garder le fou et jouer c3-d4 | L'autre école : un grand centre.
+@ e4 c5 Nf3 Nc6 Bb5 g6 | Tu n'aimes pas donner tes fous ? Voici l'autre plan.
+? O-O/Bxc6 | Roque, sans te presser. | Petit roque. | Fxc6 reste possible au coup suivant. Rien n'est perdu.
+> Bg7 | Il met son fou.
+? c3/Re1 | Prépare d4. | Un petit pion. | Et tu rétrécis la diagonale de ce fou.
+> Nf6 | Il attaque e4.
+? Re1/d4 | Défends avec la tour. | La tour f1. | Si ...Cxe4, elle avale tout. e5 menace.
+> O-O | Il roque.
+? d4 | Prends le centre. | Le pion d, deux cases. | c3 soutient, e4 tient. Voilà le centre d'une Alapin, avec toutes tes pièces dehors.
+> cxd4 | Il échange.
+? cxd4 | Reprends. | Le pion c3. | Plan : Cc3, h3, puis e5 ou d5 selon ce que fait son cavalier.
+> d5 | Il frappe à son tour.
+? e5 | Gagne de l'espace. | Le pion e. | Son cavalier doit bouger, son fou g7 est muet. Suite : Cc3, h3, Ff4.
+
+# rossolimo-e6 | 3...e6 : il veut ...Cge7 | Garder c6 intact : il te faut un autre plan.
+@ e4 c5 Nf3 Nc6 Bb5 e6 | Il prépare ...Cge7 pour reprendre c6 avec un cavalier.
+? O-O/Bxc6 | Roque. | Petit roque. | Fxc6 tout de suite est bon aussi : ses pions sont doublés avant qu'il ne puisse l'empêcher.
+> Nge7 | Voilà. Mais son fou f8 est bouché un moment.
+? Re1/c3 | Prépare une retraite à ton fou. | La tour f1 libère sa case. | Le fou pourra rentrer en f1, chez lui, et ressortir plus tard.
+> a6 | Il demande.
+? Bf1 | La surprise. | Tout au fond. | Tu n'as rien donné, et ses pièces sont serrées. d4 arrive.
+> d5 | Il prend sa part du centre.
+? exd5 | Ouvre la colonne e. | Prends. | Ta tour e1 est déjà en face de son roi.
+> Nxd5 | Il reprend.
+? d4 | Ouvre tout. | Le pion d, deux cases. | Il n'a pas encore roqué. Plan : c4 pour chasser le cavalier, Cc3, et la colonne e.
+
+# rossolimo-d6 | 3...d6 et la variante de Moscou | 2...d6 3.Fb5+ : deux ordres de coups, un même plan.
+@ e4 c5 Nf3 Nc6 Bb5 d6 | Le coup le plus joué chez les amateurs. Il défend e5 et prépare ...Fd7.
+? O-O/c3/Bxc6+ | Roque. | Petit roque. | Encore une fois, rien ne presse : la menace vaut mieux que l'exécution.
+> Bd7 | Il décloue.
+? Re1/c3 | Soutiens e4 et libère f1. | La tour. | Le fou garde sa porte de sortie.
+> Nf6 | Il vise e4.
+? c3 | Prépare d4. | Un petit pion. | Et le fou a aussi c2 par a4. Tu as tout ton temps.
+> a6 | Il demande.
+? Bf1/Ba4/Bxc6 | Range ton fou. | En f1, ou en a4. | Suite : d4, puis Cbd2 et h3. C'est une espagnole où il a joué ...c5.
+@ e4 c5 Nf3 d6 | Et s'il joue 2...d6 ? La même idée existe, avec échec.
+? Bb5+/d4 | Donne échec. | Le même fou. | La variante de Moscou.
+> Nc6 | Un joueur sur cinq bloque ainsi : on rejoint exactement notre leçon.
+? O-O | Tu connais la suite. | Petit roque. | Te1, c3, d4. Un seul plan pour deux débuts différents.
+@ e4 c5 Nf3 d6 Bb5+ Nd7 | Il veut garder ses deux fous.
+? O-O/d4/Nc3/c3 | Développe plus vite que lui. | Petit roque. | Il perdra encore un temps avec ...a6. Ouvre par d4 : ses pièces sont en retard.
+
+# rossolimo-nf6 | 3...Cf6 et 3...Cd4 | Il contre-attaque e4, ou ton fou.
+@ e4 c5 Nf3 Nc6 Bb5 Nf6 | Il attaque e4.
+? e5/Nc3/Bxc6 | Chasse-le. | Le pion e avance. | Il ira en d5, d'où c4 pourra le déloger.
+> Nd5 | Au centre.
+? O-O | Roque, le reste suivra. | Petit roque. | Tu gardes c4, d4 et Cc3. Lui doit développer ses fous derrière tes pions.
+> Nc7 | Il attaque ton fou.
+? Bxc6 | Échange. | Prends. | Le moment est venu : il perdrait sinon un temps pour toi.
+> dxc6 | Il reprend.
+? d3/h3 | Soutiens e5 à distance. | Un petit pion. | Plan : h3, Cbd2-e4 ou c4, Ff4. Le pion e5 serre tout son camp.
+@ e4 c5 Nf3 Nc6 Bb5 Nd4 | Il attaque ton fou avec un cavalier déjà sorti.
+? Nxd4 | Échange. | Prends. | Il doit doubler ses pions, sur la colonne d cette fois.
+> cxd4 | Il reprend.
+? c3/O-O | Attaque ce pion avancé. | Un petit pion. | Il est loin de ses défenseurs. Suite : O-O, d3, et une majorité au centre.
+q Combien de fois ce cavalier a-t-il joué ? | Deux coups pour être échangé : tu as gagné du temps sans rien faire. C'est la clé contre ces sauts précoces.
++ Deux coups, pour être échangé
+- Un seul, donc il est en avance
+- Aucun, il est cloué
+
+# rossolimo-autrement | S'il joue autre chose : ...Db6, ...Dc7, ...e5 | Les réponses naturelles sans théorie.
+@ e4 c5 Nf3 Nc6 Bb5 Qb6 | Un joueur sur dix attaque ton fou avec la dame.
+? Nc3/Bxc6/Ba4 | Défends en développant. | Le cavalier dame. | Cd5 est déjà une menace contre cette dame.
+> a6 | Il insiste.
+? Bxc6 | Prends. | Le fou. | La dame doit reprendre, et elle sera exposée en c6.
+> Qxc6 | Voilà.
+? O-O/d4 | Roque et prépare d4. | Petit roque. | Il n'a que sa dame dehors. Ouvre par d4 au prochain coup : ta tour viendra en e1.
+@ e4 c5 Nf3 Nc6 Bb5 Qc7 | Il protège c6 pour reprendre sans doubler ses pions.
+? O-O/Nc3/c3 | Développe. | Petit roque. | Sa dame est mieux placée, mais il n'a toujours aucune pièce à l'aile roi.
+> e6 | Il se prépare.
+? Re1/c3/Nc3 | Garde f1 pour ton fou. | La tour. | Plan : c3 et d4. Le même qu'ailleurs, avec un temps de plus.
+@ e4 c5 Nf3 Nc6 Bb5 e5 | Il défend d4 mais creuse d5.
+* g:d5
+? O-O/Bxc6/d3/Nc3 | Développe. | Petit roque. | Prendre c6 est possible. Mais un trou en d5 se savoure lentement.
+> Nge7 | Il protège c6.
+? c3/Nc3/d3 | Prépare d4. | Un petit pion. | Ouvre avant qu'il ne roque. Si tout se ferme, ton cavalier ira en d5 par a3-c4-e3.
+
+# rossolimo-traps | Pièges et erreurs fréquentes | Le clouage raté de ...Fg4, le mauvais ...d5 et le bon moment pour prendre.
+@ e4 c5 Nf3 Nc6 Bb5 d6 O-O Bg4 | Il cloue ton cavalier. Mais son propre cavalier c6 l'est aussi !
+? h3 | Demande-lui. | Un petit pion. | Il doit donner son bon fou ou reculer.
+> Bxf3 | Il prend.
+? Qxf3 | Reprends avec la dame. | Elle regarde f7 et b7. | Tu as la paire de fous dans une position facile : d3, Cd2-c4, puis f4.
+> e6 | Il se construit.
+? Bxc6+/c3/d3/Qg3 | Abîme maintenant. | Le fou. | Ses pions sont doublés et il a déjà donné un fou. Tout est pour toi.
+@ e4 c5 Nf3 Nc6 Bb5 a6 Bxc6 bxc6 O-O d5 | Il prend le centre trop vite, sans une pièce dehors.
+? Re1/d3/exd5/e5 | Mets la pression sur la colonne. | La tour. | Son roi est derrière un seul pion.
+> Bg4 | Il développe en clouant.
+? h3/exd5/d3 | Chasse-le d'abord. | Un petit pion. | S'il recule, exd5 cxd5 puis c4 : son centre explose.
+q Quand prendre en c6, en règle générale ? | Le mieux : quand il reprendra du pion, ou quand il a perdu un temps par ...a6. Contre ...Cge7, garde plutôt ton fou.
++ Quand il devra doubler ses pions
+- Toujours au quatrième coup
+- Jamais, un fou vaut mieux
+`,
+);
+
+export const closedSicilian = opening(
+  {
+    id: "closed-sicilian",
+    title: "La sicilienne fermée",
+    description: "1.e4 c5 2.Cc3 puis g3, Fg2, d3 et f4. Une attaque lente, sans théorie, où chacun court de son côté.",
+    level: "intermediate",
+    side: "white",
+    group: "white-e4",
+    moves: "e4 c5 Nc3 Nc6 g3",
+  },
+  `
+# closed-idea | L'idée : garder les portes fermées | Fg2, d3, f4 : le centre bloqué, l'aile roi en marche.
+> e4 c5 | Tu ne joueras pas d4. Pas du tout. Et c'est précisément ce qui le dérange.
+? Nc3 | Contrôle d5. | Le cavalier dame. | La rupture ...d5 est la seule qui te gênerait.
+> Nc6 | Il se développe.
+? g3 | Prépare le fou. | Un petit pion à l'aile roi. | En g2, il protège e4, surveille d5, et défendra ton futur roque.
+> g6 | Le miroir : il fait pareil.
+? Bg2 | Installe-le. | La case prévue. | Deux fous qui se regardent, un centre qui se ferme.
+> Bg7 | Voilà.
+? d3 | Ferme et libère le fou c1. | Un petit pion. | Ta structure e4-d3 est du granit. Suivront Fe3 ou f4.
+* g:g2d5 g:f2f4
+q Comment se partagent les rôles ? | Tes pions pointent vers son roi, les siens vers ton aile dame. Personne n'attaque au centre : le plus rapide gagne.
++ Toi à l'aile roi, lui à l'aile dame
+- Toi à l'aile dame, lui à l'aile roi
+- Tout se joue au centre
+
+# closed-spassky | Le système de Spassky : 6.f4 | f4, Cf3, O-O, puis f5 ou g4.
+@ e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 | La position de base. Spassky a gagné ici de très belles attaques.
+? f4/Be3/Nge2/Nh3 | Avance le pion f d'abord. | Deux cases. | Le cavalier passera derrière lui, et la tour f1 aura une colonne à ouvrir.
+> e6 | Le meilleur : ...Cge7 pourra répondre à f5.
+? Nf3/a4/Nh3 | Développe. | Le cavalier roi. | Prêt à roquer.
+> Nge7 | Il surveille f5 et d5.
+? O-O | Roque. | Petit roque. | Ton roi est derrière un fou solide.
+> O-O | Il roque aussi.
+? Be3/a4/Bd2/Qe2/Qd2 | Complète ton développement. | Le fou c1. | Il vise c5 et prépare d4 en surprise. Ensuite : Dd2, Tae1, Ch4 et f5.
+> Nd4 | Il s'installe avant que tu ne joues d4.
+? Rb1/Qd2/a4/e5 | Protège b2 et patiente. | La tour a1, une case. | Puis Ce2 pour échanger ce cavalier. Ne prends pas d4 trop vite : son pion y serait bien.
+q Que prépare la poussée f4-f5 ? | f5 menace f6 ou fxg6, et rouvre le fou c1. Même quand il coûte un pion, ce pion lui ferme e5.
++ L'ouverture de la colonne f contre son roi
+- Le grand roque
+- L'échange des dames
+
+# closed-be3 | Le plan Fe3, Dd2, Fh6 | Échanger son meilleur défenseur.
+@ e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 | Autre plan, encore plus facile à retenir : la batterie.
+? Be3/f4 | Vise h6. | Le fou c1. | La dame ira en d2, derrière lui.
+> Nf6 | Il se développe. Attention à ...Cg4.
+? h3 | Empêche ...Cg4. | Un petit pion au bord. | Ton fou e3 est trop précieux pour être échangé contre un cavalier.
+> O-O | Il roque.
+? Qd2/f4/Nge2 | Forme la batterie. | La dame. | Fh6 arrive. Sans le fou g7, son roi a froid.
+* g:d2h6
+> Rb8 | Il prépare ...b5-b4.
+? f4/Nge2/Bh6/Nf3 | Avance de ton côté. | Le pion f. | Cf3, O-O, g4, f5 : le rouleau compresseur. S'il joue ...b4, ton cavalier recule en d1 ou e2 et revient à l'attaque.
+> b5 | La course est lancée.
+? Nf3/Nge2 | Développe avant d'attaquer. | Le cavalier roi. | Ne réponds pas à l'aile dame. Une seule règle : chaque coup doit rapprocher une pièce de son roi.
+q Il joue ...b4 et attaque ton cavalier c3. Où va-t-il ? | De d1 il soutient e3 et f2, de e2 il va en f4 ou h4. Il ne retourne jamais en b1.
++ En d1 ou e2, vers l'aile roi
+- En a4, pour gêner c5
+- Il prend b4 en sacrifice
+
+# closed-e5 | Contre ...e5 : la case d5 | Il ferme, tu t'installes.
+@ e4 c5 Nc3 Nc6 g3 e5 | Il bloque f4 et d4... mais d5 est à toi pour toute la partie.
+* g:d5
+? Bg2/d3/Nge2 | Vise d5 encore une fois. | Le fou. | Pion e4, cavalier c3, fou g2 : trois gardiens pour une case.
+> d6 | Il consolide.
+? d3/Nge2 | Libère ton fou. | Un petit pion. | Fg5 pourra éliminer un cavalier qui défend d5.
+> Nf6 | Son cavalier surveille d5.
+? Nge2/Bg5/f4/h3 | Développe sans bloquer f4. | Le cavalier roi, par e2. | f4 reste possible.
+> Be7 | Il va roquer.
+? O-O/f4/h3 | Roque. | Petit roque. | Plan : h3, f4, Fe3, et Cd5 quand l'échange te donne un avantage.
+q Quand poser le cavalier en d5 ? | S'il prend et que tu reprends du pion, d5 est bouché. Le mieux est d'échanger d'abord ses défenseurs : fou contre f6.
++ Quand tu peux y reprendre avec une pièce
+- Au tout premier moment possible
+- Jamais, la case est un leurre
+
+# closed-d5 | Contre ...e6 et ...d5 | La réponse la plus gênante : il ouvre le centre.
+@ e4 c5 Nc3 e6 g3 d5 | Il frappe avant ton fou g2. Là, il faut changer d'habitude.
+? exd5 | Prends. | Le pion e4. | On ouvre avant ...d4.
+> exd5 | Il reprend : son pion d5 est isolé dès que tu joues d4.
+? d4/Bg2/Nf3 | Oui, d4, pour une fois ! | Le pion d, deux cases. | Il est plus développé en pions qu'en pièces. Ouvre.
+> cxd4 | Il prend.
+? Qxd4 | Reprends avec la dame. | Elle attaque d5. | d5 est attaqué deux fois.
+> Nf6 | Il défend.
+? Bg5/Bg2 | Vise le défenseur. | Le fou c1. | Plan : O-O-O ou Fg2, et tout le monde contre d5.
+@ e4 c5 Nc3 Nc6 g3 e6 Bg2 Nf6 | S'il prépare ...d5 avec ses cavaliers.
+? Nge2/Nf3 | Développe et garde d4. | Le cavalier roi. | Contre ...d5, tu répondras exd5 puis d4 : la même recette.
+> d5 | Voilà.
+? exd5 | Prends. | Le pion. | Il reprend, et d4 fixe sa faiblesse.
+> exd5 | Pion isolé en vue.
+? d4 | Fixe-le. | Le pion d. | Fg5, O-O, Cf4 : cinq pièces pour un seul pion. Voilà ton milieu de partie.
+
+# closed-autrement | S'il joue autre chose : ...d6, ...Cf6, ...a6 | Les mises en place tranquilles, et la vraie sicilienne en réserve.
+@ e4 c5 Nc3 d6 g3 Nf6 | Il joue comme contre la sicilienne ouverte. Prends-le au mot.
+? Bg2/Nge2/d3 | Continue ton dispositif. | Le fou. | Avec Cge2, tu gardes aussi la possibilité d'un d4 surprise.
+> g6 | Le Dragon se dessine.
+? Nge2/d3/f4/Nf3 | Garde tes options. | Le cavalier roi, par e2. | S'il roque et s'endort, d4 rouvre le jeu dans une version agréable.
+> Bg7 | Il finit son fianchetto.
+? O-O/d3/d4 | Mets ton roi à l'abri. | Petit roque. | Plan : h3, d3, Fe3, f4. Le même décor, l'attaque avec un temps d'avance.
+@ e4 c5 Nc3 a6 g3 b5 | Il étend l'aile dame tout de suite.
+? Bg2 | Ton fou vise sa tour a8. | Il prend la grande diagonale. | Attention à toi : ...b4 suivra. Mais e5 découvrirait une attaque sur a8 !
+> Bb7 | Il s'oppose.
+? Nf3/d3/Nge2 | Développe, garde d4. | Le cavalier roi. | Contre ce dispositif lent, d4 est très fort : ouvre avant qu'il n'ait roqué.
+@ e4 c5 Nc3 Nc6 g3 Nf6 Bg2 e6 | S'il ne montre rien.
+? Nge2/Nf3/d3 | Reste souple. | Le cavalier roi. | Selon ses coups, tu joueras f4 lentement ou d4 vite. Le premier qui se dévoile donne la réponse à l'autre.
+q Quand ouvrir par d4 malgré le nom de l'ouverture ? | Fermée ne veut pas dire figée. Si ses pièces sont en retard, l'ouverture du jeu est toujours un bon verre à servir.
++ Quand il est en retard de développement
+- Jamais
+- Seulement en finale
+
+# closed-traps | Pièges à poser et à éviter | Le pion e5 qui découvre une attaque, la course mal comptée.
+@ e4 c5 Nc3 Nc6 g3 e6 Bg2 d5 | Il pousse ...d5 un coup trop tôt : ses pièces ne le gardent pas.
+* happy
+? exd5 | Prends. | Le pion e4. | Compte : cavalier et fou visent d5. Lui n'a que la dame après l'échange.
+> exd5 | Il reprend.
+? Nxd5 | Encaisse un pion. | Le cavalier dame. | Et le fou g2 le protège. Un pion propre, au sixième coup.
+@ e4 c5 Nc3 a6 g3 b5 Bg2 b4 | Il chasse ton cavalier. Où est la menace cachée ?
+? Nd5/Na4/Nce2 | Reste au centre. | Il saute en d5. | S'il le chasse par ...e6, Cf4 ou Ce3 le replace vers son roi. Rien n'est perdu.
+@ e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 f4 e5 | Il bloque ton pion f. Ne te précipite pas.
+? Nh3/Nf3/fxe5 | Développe : garde la tension. | Le cavalier roi, par le côté. | De h3, il laisse passer la dame et la tour, et peut aller en g5 ou f2.
+! f5 | ...gxf5 exf5 Fxf5 : tu donnes un pion sans être prêt. Pas encore roqué, pas encore f5.
+> Nge7 | Il se développe.
+? O-O/Be3 | Roque. | Petit roque. | Maintenant ta tour soutient f5 : la poussée devient une vraie menace.
+`,
+);
