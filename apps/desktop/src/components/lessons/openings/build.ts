@@ -32,6 +32,7 @@ export interface OpeningInfo {
 
 const COLOR: Record<string, ArrowColor> = { g: "green", r: "red", b: "blue", y: "yellow" };
 const MISS = "Ce n'est pas le coup de cette ligne. Pense au plan de l'ouverture.";
+const MISS_THEME = "Pas celui-là. Regarde ce que l'adversaire menace et ce qui est mal défendu.";
 
 function play(tree: GameTree, san: string, where: string): string {
   const node = tree.playSan(san);
@@ -114,7 +115,7 @@ function parseLesson(text: string, side: "white" | "black", id: string, drill = 
         return [first, ...others].join("|");
       });
       add(uci);
-      steps.push({ type: "move", orientation, fen, say: part[1]!, solution, hint: part[2]!, miss: MISS, ...(part[3] ? { success: part[3] } : {}) });
+      steps.push({ type: "move", orientation, fen, say: part[1]!, solution, hint: part[2]!, miss: drill ? MISS : MISS_THEME, ...(part[3] ? { success: part[3] } : {}) });
     } else if (kind === "!") {
       if (last?.type !== "move") throw new Error(`${id}: « ! » sans question`);
       const t = new GameTree(last.fen);

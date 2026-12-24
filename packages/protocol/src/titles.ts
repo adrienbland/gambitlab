@@ -52,7 +52,7 @@ export const STORY_WORLDS = 5;
 export const STORY_LEVELS_PER_WORLD = 8;
 export const STORY_LEVEL_COUNT = STORY_WORLDS * STORY_LEVELS_PER_WORLD;
 /** Lessons in the app, for « x leçons sur y » (checked by catalogue-size.test.ts in the app) */
-export const LESSON_COUNT = 47;
+export const LESSON_COUNT = 1511;
 
 export const TITLES: TitleDef[] = [
   // ------------------------------------------------------------------------ Mythique (donnés)
