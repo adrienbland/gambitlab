@@ -51,6 +51,7 @@ export interface TitleDef {
 export const STORY_WORLDS = 5;
 export const STORY_LEVELS_PER_WORLD = 8;
 export const STORY_LEVEL_COUNT = STORY_WORLDS * STORY_LEVELS_PER_WORLD;
+/** Lessons in the app, for « x leçons sur y » (checked by catalogue-size.test.ts in the app) */
 export const LESSON_COUNT = 47;
 
 export const TITLES: TitleDef[] = [
@@ -70,6 +71,8 @@ export const TITLES: TitleDef[] = [
   { id: "flamme-eternelle", label: "Flamme éternelle", rarity: "legendaire", how: "Faire les problèmes du jour 100 jours d'affilée.", rule: { kind: "dailyStreak", n: 100 } },
   { id: "voyant", label: "Voyant", rarity: "legendaire", how: "Atteindre 2 400 aux problèmes classés.", rule: { kind: "puzzleRating", n: 2400 } },
   { id: "maitre-salle", label: "Maître de salle", rarity: "legendaire", how: "Atteindre 2 200 sur Chess.com (compte lié dans ton profil).", rule: { kind: "chesscom", n: 2200 } },
+  { id: "memoire-aurele", label: "Mémoire d'Aurèle", rarity: "legendaire", how: "Terminer 300 leçons.", rule: { kind: "lessons", n: 300 } },
+  { id: "grand-livre", label: "Grand livre des ouvertures", rarity: "legendaire", how: "Terminer 700 leçons.", rule: { kind: "lessons", n: 700 } },
   { id: "briseur-machines", label: "Briseur de machines", rarity: "legendaire", how: "Battre un bot réglé à 3 000 ou plus.", rule: { kind: "botWin", elo: 3000 } },
 
   // ----------------------------------------------------------------------------------- Épique
@@ -78,7 +81,8 @@ export const TITLES: TitleDef[] = [
   { id: "heritier", label: "Héritier des Vespera", rarity: "epique", how: "Finir le chapitre 1 de l'histoire.", rule: { kind: "storyAll", mode: "normal" } },
   { id: "sans-pitie", label: "Sans pitié", rarity: "epique", how: "Finir tout le chapitre 1 en Difficile.", rule: { kind: "storyAll", mode: "difficile" } },
   { id: "flamme-tenace", label: "Flamme tenace", rarity: "epique", how: "Faire les problèmes du jour 30 jours d'affilée.", rule: { kind: "dailyStreak", n: 30 } },
-  { id: "disciple", label: "Disciple d'Aurèle", rarity: "epique", how: "Terminer toutes les leçons de tous les cours.", rule: { kind: "lessons", n: LESSON_COUNT } },
+  { id: "disciple", label: "Disciple d'Aurèle", rarity: "epique", how: "Terminer 47 leçons.", rule: { kind: "lessons", n: 47 } },
+  { id: "bibliothecaire", label: "Bibliothécaire de la cave", rarity: "epique", how: "Terminer 120 leçons.", rule: { kind: "lessons", n: 120 } },
   { id: "oeil-lynx", label: "Œil de lynx", rarity: "epique", how: "Atteindre 2 000 aux problèmes classés.", rule: { kind: "puzzleRating", n: 2000 } },
   { id: "eclair", label: "Éclair", rarity: "epique", how: "Résoudre 25 problèmes en contre-la-montre.", rule: { kind: "storm", n: 25 } },
   { id: "survivant", label: "Survivant", rarity: "epique", how: "Tenir 30 problèmes en survie.", rule: { kind: "survival", n: 30 } },
