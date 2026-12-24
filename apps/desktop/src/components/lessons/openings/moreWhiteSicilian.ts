@@ -86,7 +86,7 @@ q Quand choisir Fb5 plutôt que Fc4 ? | Fb5 joue pour la structure. Fc4 joue pou
 > Bd7 | Il revient : un temps perdu.
 ? O-O/d4/d3 | Continue. | Petit roque. | Tu as roqué, il n'a rien sorti à l'aile roi. d4 ouvrira encore plus de lignes.
 
-# grandprix-autrement | S'il joue autre chose : ...e5, ...a6, ...Cf6 | Au deuxième ou au troisième coup.
+# grandprix-blancs-autrement | S'il joue autre chose : ...e5, ...a6, ...Cf6 | Au deuxième ou au troisième coup.
 @ e4 c5 Nc3 Nc6 f4 e5 | Il bloque ton pion f. Mais e5 n'est pas si solide.
 ? fxe5 | Prends. | Le pion f. | Tu ouvres la colonne f avant même d'avoir roqué.
 > d6 | Le mieux : s'il reprend du cavalier, d4 le chasse.
@@ -104,7 +104,7 @@ q Quand choisir Fb5 plutôt que Fc4 ? | Fb5 joue pour la structure. Fc4 joue pou
 > Ng8 | Il rentre chez lui.
 ? d4/Nf3/f4 | Prends tout le centre. | Le pion d. | Trois coups d'avance pour toi. La dame reprendra en d4 et ira en f4 ou g4.
 
-# grandprix-autrement-2 | S'il frappe par ...d5 tout de suite | Contre 2.f4 comme contre 2.Cc3.
+# grandprix-blancs-autrement-2 | S'il frappe par ...d5 tout de suite | Contre 2.f4 comme contre 2.Cc3.
 @ e4 c5 Nc3 d5 | Il frappe alors que tu contrôles deux fois d5.
 ? exd5/Bb5+/Nxd5 | Prends. | Le pion e4. | Un pion de plus. Il espère ...Cf6 et ...Cxd5.
 > Nf6 | Il veut le récupérer.
@@ -240,7 +240,7 @@ q Tu préfères rester calme ? | 7.Fe2 décloue simplement : tu gardes Cc3 et l'
 > e6 | Il se construit.
 ? Nc3 | Gagne ton temps. | Le cavalier dame. | Un pion isolé en d4, des pièces libres. O-O, Fe3, Tc1, et la case e5.
 
-# alapin-autrement | S'il joue autre chose : ...d6 et ...Cc6 | Il te laisse le centre, avec un rappel utile.
+# alapin-blancs-autrement | S'il joue autre chose : ...d6 et ...Cc6 | Il te laisse le centre, avec un rappel utile.
 @ e4 c5 c3 d6 | Un joueur sur cinq. Il croit jouer sa sicilienne habituelle.
 ? d4 | Prends. | Le pion d, deux cases. | C'est ton meilleur scénario.
 > cxd4 | Il échange.
@@ -256,7 +256,7 @@ q Tu préfères rester calme ? | 7.Fe2 décloue simplement : tu gardes Cc3 et l'
 > Qxd5 | Il reprend.
 ? Nf3 | Garde d4. | Le cavalier roi. | Cc3 arrive avec gain de temps : tu connais la suite par cœur.
 
-# alapin-autrement-2 | S'il joue autre chose : ...e6, ...e5, ...g6 | Une française déguisée, un trou en d5, un fianchetto.
+# alapin-blancs-autrement-2 | S'il joue autre chose : ...e6, ...e5, ...g6 | Une française déguisée, un trou en d5, un fianchetto.
 @ e4 c5 c3 e6 | Il prépare ...d5. Tu as le choix entre deux structures.
 ? d4/Nf3 | Occupe le centre. | Le pion d. | S'il pousse ...d5, tu choisiras entre l'avance et l'échange.
 > d5 | Voilà.
@@ -400,7 +400,7 @@ q Combien de fois ce cavalier a-t-il joué ? | Deux coups pour être échangé :
 - Un seul, donc il est en avance
 - Aucun, il est cloué
 
-# rossolimo-autrement | S'il joue autre chose : ...Db6, ...Dc7, ...e5 | Les réponses naturelles sans théorie.
+# rossolimo-blancs-autrement | S'il joue autre chose : ...Db6, ...Dc7, ...e5 | Les réponses naturelles sans théorie.
 @ e4 c5 Nf3 Nc6 Bb5 Qb6 | Un joueur sur dix attaque ton fou avec la dame.
 ? Nc3/Bxc6/Ba4 | Défends en développant. | Le cavalier dame. | Cd5 est déjà une menace contre cette dame.
 > a6 | Il insiste.

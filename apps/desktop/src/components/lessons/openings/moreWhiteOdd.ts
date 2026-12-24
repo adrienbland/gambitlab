@@ -158,21 +158,24 @@ q Quel est le prix honnête de 1.f4 ? | Le coup n'aide aucune pièce à sortir e
 > c5 | Il réagit au centre.
 ? O-O | Roque. | Petit roque. | La tour est déjà sur la bonne colonne.
 > Nc6 | Il développe.
-? Ne5/a3/c4/a4 | L'avant-poste. | Le cavalier. | Tf3-h3 et Dh5 : le plan est clair, et ton adversaire doit le connaître pour l'arrêter.
+? Ne5/a3/c4/a4 | L'avant-poste. | Le cavalier. | Tf3-h3 et Dh5 suivent. Le double sacrifice de fous de Lasker, en 1889, vient de ce schéma.
 
-# bird-lasker | Lasker contre Bauer, 1889 | Le double sacrifice de fous est né d'une Bird.
-@ f4 d5 e3 Nf6 b3 e6 Bb2 Be7 Bd3 b6 Nf3 Bb7 Nc3 Nbd7 O-O O-O Ne2 c5 Ng3 Qc7 Ne5 Nxe5 Bxe5 Qc6 Qe2 a6 Nh5 Nxh5 | Amsterdam, 1889. Lasker a les blancs. Il ne reprend pas le cavalier : il vise le roi.
-? Bxh7+ | Le premier fou. | En h7. | Le roi doit prendre, sinon il perd un pion et son abri.
-> Kxh7 | Il prend.
-? Qxh5+ | La dame arrive avec échec. | Elle reprend le cavalier. | Et la pièce est à moitié remboursée.
-> Kg8 | La seule case.
-? Bxg7 | Le second fou ! | En g7. | Voilà l'idée neuve : un fou ne suffisait pas, deux suffisent.
-> Kxg7 | S'il refuse, le mat arrive par h8.
-? Qg4+ | Échec, sans laisser fuir en f6. | La dame, une rangée plus bas. | Le roi doit retourner sur la colonne h.
-> Kh7 | Forcé.
-? Rf3 | La tour f1, la voilà. | Une montée de deux cases. | Elle va en h3. C'est à cela que sert le pion f4 : la tour passe devant.
-> e5 Rh3+ Qh6 Rxh6+ Kxh6 | Il donne la dame pour éviter le mat. Ce n'est pas fini.
-? Qd7 | Le coup que tout le monde oublie. | Une fourchette de la dame. | Les deux fous noirs sont attaqués à la fois. L'un des deux tombe, et Lasker gagne.
+# bird-classical | La Bird classique : contre ...g6, avec Fe2 et De1 | La dame part à l'aile roi, par une porte dérobée.
+@ f4 d5 Nf3 Nf6 e3 g6 | Son fou ira en g7, face à la diagonale que tu visais. Ne joue pas b3 par habitude.
+? Be2/c4/b3/d4 | Développe simplement. | Le fou f1, une case. | Le plan n'est plus e5, mais e4 : ton fou reste modeste, ton pion fera le bruit.
+> Bg7 | Il garde e5.
+? O-O | Roque. | Petit roque. | Avant e4, le roi quitte la diagonale e1-h4.
+> O-O | Il roque.
+? d3 | Prépare e4. | Un petit pion central. | Il faudra trois soutiens : le pion d3, un cavalier et la dame.
+> c5 | Il prend l'espace à l'aile dame.
+? Qe1/a4/c3 | Deux idées en un coup. | La dame, une case de côté. | Elle soutient e4 et regarde h4. De là, f5 et Fh6 deviendront une attaque.
+* g:e1h4 y:e4
+> Nc6 | Il presse le centre.
+? a4/c3/Nc3/Nbd2/Na3/h3/Qh4 | Freine son aile dame d'abord. | Le pion a, deux cases. | Il est un peu mieux, soyons francs. Mais Ca3, c3 et e4 te donnent un plan clair.
+q Où va la dame blanche dans ce schéma ? | De1-h4, puis f5, Fh6 et Cg5 : la même attaque que les noirs mènent dans la hollandaise classique.
++ En h4, par e1, face au roi noir
+- En b3, contre b7
+- En d2, derrière le fou
 
 # bird-leningrad | La Bird avec g3 : contre ...g6 | La hollandaise de Leningrad, un temps en plus.
 @ f4 d5 Nf3 Nf6 | Si tu crains que son fou g7 neutralise le tien, change de maison.

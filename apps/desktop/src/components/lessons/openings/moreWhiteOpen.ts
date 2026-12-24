@@ -244,7 +244,7 @@ q Quel est ton plan si les dames restent ? | O-O, Fd3, Te1 : sa dame en e5 est e
 > Qf6+ | L'échec naturel.
 ? Kg1 | Mets-toi à l'abri. | Le roi rentre à la maison. | Dame et cavalier noirs sont tous les deux gênés par e5. Puis h3 et Rh2 : le roque à la main.
 
-# four-knights-autrement | S'il joue autre chose après 4.Fb5 | ...d6, ...a6 et ...Fc5.
+# four-knights-blancs-autrement | S'il joue autre chose après 4.Fb5 | ...d6, ...a6 et ...Fc5.
 @ e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 d6 | Le plus fréquent. Il défend e5, mais cloue lui-même son cavalier c6.
 ? d4 | Frappe tant que c6 est cloué. | Le pion d, deux cases. | d5 menace de gagner le cavalier.
 > Bd7 | Il décloue.
@@ -263,7 +263,7 @@ q Quel est ton plan si les dames restent ? | O-O, Fd3, Te1 : sa dame en e5 est e
 > Nxe5 | Il prend.
 ? d4 | Reprends ta pièce. | Le pion d. | Puis f4 et e5 : tes pions roulent sur ses cavaliers.
 
-# four-knights-autrement-2 | S'il joue autre chose au troisième coup | ...d6, ...Fb4 et ...a6.
+# four-knights-blancs-autrement-2 | S'il joue autre chose au troisième coup | ...d6, ...Fb4 et ...a6.
 @ e4 e5 Nf3 Nc6 Nc3 d6 | Prudent. Il ne menace rien : prends le centre.
 ? d4 | Ouvre. | Le pion d avance de deux cases. | Contre tout coup passif, c'est la même réponse.
 > Bg4 | Il cloue ton cavalier pour attaquer d4.
