@@ -185,7 +185,7 @@ const inCheck = (p) => p.pre.endsWith("+");
 const quiet = (s) => !/[x+#]/.test(s);
 const queens = (b) => Object.values(b).filter((c) => c === "q" || c === "Q").length;
 /** Draws are rarer in the database: lower the bar */
-const draw = { pop: 70, plays: 60 };
+const draw = { pop: 65, plays: 40 };
 const DRAWN = "Partie nulle, arrachée.";
 
 Object.assign(SETS, {
@@ -269,5 +269,39 @@ Object.assign(SETS, {
     keep: (p) => stormers(p) >= 1 && castled(p.myKing) && queens(p.start) === 2 && !inCheck(p),
     say: ["Ses pions sont devant ta porte. Reste calme et compte.", "L'avalanche arrive. Ferme, échange, ou frappe ailleurs ?", "Quelle est sa menace exacte ? Pare celle-là, pas les autres."],
     idea: "L'avalanche s'est arrêtée.",
+  },
+});
+
+const lostSet = {
+  quick: (p) => p.uci.length >= 4 && p.pieces > 12,
+  keep: (p) => p.final - p.gain <= -3 && (mate(p) || p.final >= 0),
+  say: ["Tu as moins de matériel. Lui a oublié quelque chose.", "Avant d'abandonner : tous les échecs, toutes les prises.", "Il se croit gagnant. Regarde son roi."],
+  idea: "La partie est retournée.",
+};
+
+Object.assign(SETS, {
+  "only-real": {
+    themes: "defensiveMove", from: 1350, to: 2100,
+    quick: (p) => p.uci.length >= 6 && p.pieces > 10,
+    keep: (p) => (inCheck(p) || p.mateThreat) && !p.san[0].includes("x"),
+    say: ["Un seul coup tient. Élimine les autres.", "Tout perd, sauf un coup. Quel échec te donnera-t-il après chacun ?", "Prends ton temps : ici, le deuxième meilleur coup perd."],
+    idea: "Le seul coup, trouvé.",
+  },
+  "perp-real": {
+    themes: "equality", from: 1000, to: 1900, ...draw,
+    quick: (p) => p.uci.length >= 6 && p.pieces > 8,
+    keep: (p) => p.san.filter((_, i) => i % 2 === 0).every((s) => s.includes("+")) && p.final < 0,
+    say: ["Tu perds. Son roi est-il à l'abri, lui ?", "Cherche deux cases d'où donner échec sans fin.", "Un échec, puis un autre. Peut-il s'échapper ?"],
+    idea: "Il ne sort plus des échecs.",
+    done: () => `Il ne sort plus des échecs. ${DRAWN}`,
+  },
+  "lost-real": { ...lostSet, themes: "crushing|mate", from: 900, to: 1500 },
+  "lost-real-2": { ...lostSet, themes: "crushing|mate", from: 1500, to: 2100 },
+  "hold-real": {
+    themes: "equality", from: 1300, to: 2300, ...draw,
+    quick: (p) => p.has("endgame") && p.pieces < 13 && p.uci.length >= 4,
+    keep: (p) => p.final - p.gain <= 0 && !p.san.filter((_, i) => i % 2 === 0).every((s) => s.includes("+")),
+    say: ["Tu es moins bien. Trouve la nulle.", "Quel est son dernier pion utile ? Peux-tu l'avoir ?", "Un seul chemin mène au demi-point."],
+    done: () => `Le demi-point est là. ${DRAWN}`,
   },
 });

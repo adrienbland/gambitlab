@@ -90,8 +90,6 @@ function facts(c) {
   Object.defineProperty(p, "piece", { get: () => (p.start[p.from] ?? "p").toLowerCase() });
   /** He would mate if it were his move */
   Object.defineProperty(p, "mateThreat", { get: () => !p.pre.endsWith("+") && after(p.fens[0], true).some((x) => x.isCheckmate()) });
-  /** After the last move, taking the piece would be stalemate */
-  Object.defineProperty(p, "stalemateTrick", { get: () => after(p.fens.at(-1)).some((x) => x.isStalemate()) });
   /** A square seen from the player's side: "h7" is h2 when the player is black */
   p.sq = (s) => (p.me === "w" ? s : s[0] + (9 - Number(s[1])));
   /** The first piece on a square seen from the player's side, "own" or "foe" kind */
