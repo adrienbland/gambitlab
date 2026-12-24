@@ -503,9 +503,9 @@ q Contre 5...Fb4, quel échange te simplifie la vie ? | Après a3 Fxc3 Dxc3, tu 
 > Be7 | Il va roquer.
 ? O-O-O | Range ton roi. | Grand roque. | Ta tour vise déjà d6.
 > O-O | Il roque de l'autre côté : c'est ce que tu voulais.
-? f4/Be1/f3/Kb1 | Avance à l'aile roi. | Le pion f. | Cf3 puis e5 : tes pions du centre passent devant, sa tour e8 arrive trop tard.
+? f4/Be1/Kb1 | Avance à l'aile roi. | Le pion f. | Cf3 puis e5 : tes pions du centre passent devant, sa tour e8 arrive trop tard.
 > Re8 | Il vise ta dame à travers son fou.
-? Nf3/Qg3/Kb1 | Continue sans craindre la tour. | Le cavalier roi. | Dame en g3 ou f2, Fd3, h3 et g4 : tout avance vers son roi.
+? Nf3/Qg3 | Continue sans craindre la tour. | Le cavalier roi. | Dame en g3 ou f2, Fd3, h3 et g4 : tout avance vers son roi.
 q Où ta dame est-elle la plus utile après le grand roque ? | De g3, elle vise g7 et soutient e5, hors de portée de la tour e8.
 + En g3
 - En e3, pour toujours
@@ -534,7 +534,7 @@ q Où ta dame est-elle la plus utile après le grand roque ? | De g3, elle vise 
 ? a3/Nc3/f3 | Demande au fou. | Un petit pion. | Échange, et ta dame n'a plus rien à craindre sur e1-a5 : roque et joue.
 @ e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nb4 | Il menace la fourchette en c2 ! La seule vraie menace du coup.
 * r:b4c2 worried
-? Qe2/Qb3/Qd2/Na3/Bd3/Kd1/Qd1/Qc3 | Garde c2 sans t'affoler. | La dame peut reculer d'une case. | La fourchette est parée. Il devra encore bouger ce cavalier après a3 ou c3.
+? Qe2/Qb3/Qd2/Na3/Bd3 | Garde c2 sans t'affoler. | La dame peut reculer d'une case. | La fourchette est parée. Il devra encore bouger ce cavalier après a3 ou c3.
 > Nc6 | Il rentre : deux coups perdus.
 ? Nc3 | Développe avec un temps d'avance. | Le cavalier dame. | Reprends le plan : Fd2, O-O-O. Ta dame reviendra en e3.
 @ e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Qe7 | Il vise e4, et enferme son propre fou.
@@ -546,13 +546,13 @@ q Où ta dame est-elle la plus utile après le grand roque ? | De g3, elle vise 
 > Nc6 | Il se développe.
 ? Nc3/Nf3 | Prépare Cd5. | Le cavalier dame. | Sa dame en f6 est une cible, la tienne en c4 est une menace.
 @ e4 e5 d4 exd4 Qxd4 c5 | Il chasse ta dame avec un pion : d5 et d6 seront faibles pour toujours.
-? Qe5+/Qd3/Qd1 | Donne un échec utile. | La dame, au centre. | Il doit bloquer et enfermer une pièce. Sans dames, d6 restera un trou.
+? Qe5+/Qd3 | Donne un échec utile. | La dame, au centre. | Il doit bloquer et enfermer une pièce. Sans dames, d6 restera un trou.
 > Qe7 | Il propose l'échange.
 ? Qxe7+ | Accepte ici. | Prends. | La finale est pour toi : sa structure a un trou, la tienne aucun.
 > Bxe7 | Il reprend.
 ? Nc3/Bf4 | Vise d5. | Le cavalier. | d5 est ta case. Cd5, Ff4, O-O-O : simple et fort.
 @ e4 e5 d4 exd4 Qxd4 d6 | Rien ne menace ta dame : elle peut rester un moment.
-? Nc3/Be3/Bf4/Bd2/Nf3 | Développe. | Le cavalier dame. | Quand ...Cc6 viendra, la dame ira en d3 ou d2, et tu auras déjà une pièce de plus dehors.
+? Nc3/Be3/Nf3 | Développe. | Le cavalier dame. | Quand ...Cc6 viendra, la dame ira en d3 ou d2, et tu auras déjà une pièce de plus dehors.
 @ e4 e5 d4 exd4 Qxd4 Nf6 | Il attaque e4 avant de chasser la dame.
 ? Nc3/Nf3/Bg5 | Défends e4 en développant. | Le cavalier dame. | Pas e5 tout de suite : ...Cc6 ! attaquerait la dame et ce pion.
 
@@ -572,14 +572,14 @@ q Où ta dame est-elle la plus utile après le grand roque ? | De g3, elle vise 
 @ e4 e5 d4 Nf6 | Il attaque e4 en oubliant e5.
 ? dxe5 | Prends. | Le pion d. | Le cavalier est chassé à son tour.
 > Nxe4 | Il se croit bien installé.
-? Qe2/Nf3 | Attaque-le. | La dame, colonne du roi. | S'il recule, tu gardes un pion e5 fort qui gêne tout son développement.
+? Qe2 | Attaque-le. | La dame, colonne du roi. | S'il recule, tu gardes un pion e5 fort qui gêne tout son développement.
 
 # center-traps | Pièges à poser et à éviter | Le fou offert en c5, et la colonne e.
 @ e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bc5 | Il attaque ta dame. Réflexe naturel, bourde complète. Pourquoi ?
 * surprised
 ? Qxc5 | Regarde ce qui défend ce fou. | Rien ne le garde. | Une pièce entière. La dame en e3 voyait déjà jusqu'en c5.
 > d6 | Il chasse ta dame, un peu tard.
-? Qa3/Qe3/Qg5/Qc4 | Mets-la en lieu sûr. | Loin des cavaliers. | Une pièce de plus : développe, échange, et le tour est joué.
+? Qa3/Qg5/Qc4 | Mets-la en lieu sûr. | Loin des cavaliers. | Une pièce de plus : développe, échange, et le tour est joué.
 @ e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nf6 | À toi maintenant de ne pas courir. e5 a l'air de gagner un temps sur ce cavalier...
 ? Nc3 | Développe d'abord. | Le cavalier dame. | Bien : la dame garde e4, le centre reste sain.
 ! e5 | ...Cg4 ! attaque ta dame, et e5 tombe après ...d6. C'est toi qui perds du temps.
