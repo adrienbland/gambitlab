@@ -180,3 +180,49 @@ Object.assign(SETS, {
     idea: "Une finale gagnée, sans danger.",
   },
 });
+
+const inCheck = (p) => p.pre.endsWith("+");
+const quiet = (s) => !/[x+#]/.test(s);
+const queens = (b) => Object.values(b).filter((c) => c === "q" || c === "Q").length;
+/** Draws are rarer in the database: lower the bar */
+const draw = { pop: 70, plays: 60 };
+const DRAWN = "Partie nulle, arrachée.";
+
+Object.assign(SETS, {
+  "threat-real": {
+    themes: "defensiveMove|advantage|crushing", from: 800, to: 1450,
+    quick: (p) => p.pieces > 14 && p.uci.length >= 4 && p.has("defensiveMove"),
+    keep: (p) => p.mateThreat && !/\+/.test(p.san[0]),
+    say: ["Il vient de jouer. S'il rejouait tout de suite, que ferait-il ?", "Une menace de mat se cache ici. Trouve-la, puis pare-la.", "Ne regarde pas ce que tu veux prendre. Regarde ce qu'il veut faire."],
+    idea: "La menace est parée, l'avantage reste.",
+  },
+  "five-real": {
+    themes: "defensiveMove", from: 950, to: 1650,
+    quick: (p) => p.pieces > 14 && p.uci.length >= 4,
+    keep: (p) => !inCheck(p) && p.gain >= 1,
+    say: ["Prendre, partir, protéger, boucher, contre-attaquer : laquelle ?", "Passe les cinq réponses dans l'ordre. Une seule est bonne.", "Une de tes pièces est en danger, ou ton roi. Que fais-tu ?"],
+    idea: "La bonne réponse parmi les cinq.",
+  },
+  "check-real": {
+    themes: "defensiveMove", from: 850, to: 1600,
+    quick: (p) => p.pieces > 12 && p.uci.length >= 4,
+    keep: inCheck,
+    say: ["Échec ! Prendre, boucher ou bouger ?", "Ton roi est attaqué. Les parades ne se valent pas : regarde un coup plus loin.", "Après ta réponse, aura-t-il un autre échec ?"],
+    hint: (p) => (p.piece === "k" ? "Cette fois, c'est au roi de bouger." : p.san[0].includes("x") ? "On peut prendre." : "Bouche, avec la pièce qui gagne quelque chose."),
+    idea: "L'échec est paré, et il n'y en a pas d'autre.",
+  },
+  "castled-real": {
+    themes: "defensiveMove", from: 1000, to: 1750,
+    quick: (p) => p.pieces > 14 && p.uci.length >= 4,
+    keep: (p) => castled(p.myKing) && (p.mateThreat || /^[RQ].*[18]/.test(p.san[0])),
+    say: ["Ton roi a roqué, et on frappe à la porte. Qui peut l'aider ?", "Regarde ta dernière rangée, et les cases autour de ton roi.", "Un défenseur doit rentrer, ou un pion ouvrir une lucarne."],
+    idea: "Le roque a tenu.",
+  },
+  "traps-real": {
+    themes: "opening", from: 850, to: 1600,
+    quick: (p) => p.move <= 12 && p.uci.length >= 4 && p.pieces > 24,
+    keep: (p) => /[x+]/.test(p.pre) && (p.gain >= 2 || mate(p)),
+    say: ["Début de partie, et il vient de prendre quelque chose. Était-ce bien prudent ?", "Un piège, ou une gourmandise ? Vérifie avant de reprendre.", "Il croit avoir gagné du matériel. Montre-lui la suite."],
+    idea: "La gourmandise est punie.",
+  },
+});

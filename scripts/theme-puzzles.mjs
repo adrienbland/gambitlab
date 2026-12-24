@@ -15,7 +15,11 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FILE = process.argv[2] ?? join(homedir(), "dev/gambitlab-resources/lichess/lichess_db_puzzle.csv.zst");
 const LESSONS = join(ROOT, "apps/desktop/src/components/lessons");
 const OUT = join(LESSONS, "themes/puzzles.ts");
-const { GameTree } = await import(pathToFileURL(createRequire(join(ROOT, "apps/desktop/package.json")).resolve("@gambitlab/chess-core")).href);
+const load = (from, name) =>
+  import(pathToFileURL(createRequire(join(ROOT, from, "package.json")).resolve(name).replace("/dist/cjs/", "/dist/esm/")).href);
+const { parseFen } = await load("packages/chess-core", "chessops/fen");
+const { Chess } = await load("packages/chess-core", "chessops/chess");
+const { GameTree } = await load("apps/desktop", "@gambitlab/chess-core");
 
 /** Positions already explained in a lesson, or used by the opening courses */
 const taken = new Set();
@@ -39,6 +43,22 @@ export function board(fen) {
 }
 const material = (b, side) => Object.values(b).reduce((s, c) => s + (((c < "a") === (side === "w")) ? 1 : -1) * VALUE[c.toLowerCase()], 0);
 const kingOf = (b, side) => Object.keys(b).find((s) => b[s] === (side === "w" ? "K" : "k"));
+
+/** Positions after each legal move of the side to move; `pass`: the other side moves instead */
+function after(fen, pass = false) {
+  const f = fen.split(" ");
+  if (pass) Object.assign(f, { 1: f[1] === "w" ? "b" : "w", 3: "-" });
+  const pos = parseFen(f.join(" ")).chain((x) => Chess.fromSetup(x));
+  if (pos.isErr) return [];
+  const out = [];
+  for (const [from, dests] of pos.value.allDests())
+    for (const to of dests) {
+      const next = pos.value.clone();
+      next.play({ from, to });
+      out.push(next);
+    }
+  return out;
+}
 
 /** Everything the sets may ask about a position; the slow part (moves in SAN) only when needed. */
 function facts(c) {
@@ -68,6 +88,10 @@ function facts(c) {
   Object.defineProperty(p, "king", { get: () => kingOf(p.start, p.me === "w" ? "b" : "w") });
   Object.defineProperty(p, "myKing", { get: () => kingOf(p.start, p.me) });
   Object.defineProperty(p, "piece", { get: () => (p.start[p.from] ?? "p").toLowerCase() });
+  /** He would mate if it were his move */
+  Object.defineProperty(p, "mateThreat", { get: () => !p.pre.endsWith("+") && after(p.fens[0], true).some((x) => x.isCheckmate()) });
+  /** After the last move, taking the piece would be stalemate */
+  Object.defineProperty(p, "stalemateTrick", { get: () => after(p.fens.at(-1)).some((x) => x.isStalemate()) });
   /** A square seen from the player's side: "h7" is h2 when the player is black */
   p.sq = (s) => (p.me === "w" ? s : s[0] + (9 - Number(s[1])));
   /** The first piece on a square seen from the player's side, "own" or "foe" kind */
