@@ -3,6 +3,8 @@
 //   node scripts/amateur-tree.mjs build <games.pgn.zst>      counts the moves of every common position
 //   node scripts/amateur-tree.mjs show "e4 c6 d4 d5" [n=8]    the moves played there, with Stockfish's
 //        opinion of each and its best answer (add "deep" for a longer look)
+//   node scripts/amateur-tree.mjs export                      the common part, for the app
+//        (apps/desktop/src/components/lessons/amateurs.json): the opponent of the training games
 // The counted tree is kept next to the games file (LICHESS_DIR), never in the repository.
 import { spawn, spawnSync } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -68,6 +70,27 @@ async function build(file) {
   console.log(`${games} parties, ${Object.keys(tree).length} positions`);
 }
 
+/** Same hash as amateurs.ts: a position in 32 bits is enough here, a clash only gives an illegal move, ignored. */
+const hash = (k) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+};
+function exportTree() {
+  const tree = JSON.parse(readFileSync(TREE, "utf8"));
+  const out = {};
+  for (const [k, moves] of Object.entries(tree)) {
+    const total = Object.values(moves).reduce((a, b) => a + b, 0);
+    if (total < 25) continue;
+    const kept = Object.entries(moves).filter(([, n]) => n / total >= 0.02).sort((a, b) => b[1] - a[1]).slice(0, 9);
+    // Move and share in hundredths: "e7e5 45 c7c5 20"
+    out[hash(k)] = kept.map(([u, n]) => `${u} ${Math.round((100 * n) / total)}`).join(" ");
+  }
+  const file = join(ROOT, "apps/desktop/src/components/lessons/amateurs.json");
+  writeFileSync(file, JSON.stringify(out));
+  console.log(Object.keys(out).length, "positions", Math.round(readFileSync(file).length / 1024), "Kio");
+}
+
 function engine() {
   const p = spawn("nice", ["-n", "15", BIN]);
   let onLine;
@@ -114,4 +137,5 @@ async function show(line, n, depth) {
 const [cmd, arg = "", ...rest] = process.argv.slice(2);
 if (cmd === "build") await build(arg);
 else if (cmd === "show") await show(arg, Number(rest.find((r) => /^\d+$/.test(r)) ?? 8), rest.includes("deep") ? 20 : 15);
-else console.log("build <fichier.pgn.zst> | show \"<coups>\" [n] [deep]");
+else if (cmd === "export") exportTree();
+else console.log("export | build <fichier.pgn.zst> | show \"<coups>\" [n] [deep]");
