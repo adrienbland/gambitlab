@@ -531,10 +531,10 @@ q Où ta dame est-elle la plus utile après le grand roque ? | De g3, elle vise 
 @ e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Bb4+ | Un échec trop tôt : ton cavalier n'est pas encore cloué.
 ? Bd2/c3 | Bloque et propose l'échange. | Le fou. | Fd2 garde ton grand roque. c3 gagne un temps, mais prend la case du cavalier.
 > Nf6 | Il se développe.
-? a3/Nc3/f3 | Demande au fou. | Un petit pion. | Échange, et ta dame n'a plus rien à craindre sur e1-a5 : roque et joue.
+? a3/Nc3 | Demande au fou. | Un petit pion. | Échange, et ta dame n'a plus rien à craindre sur e1-a5 : roque et joue.
 @ e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nb4 | Il menace la fourchette en c2 ! La seule vraie menace du coup.
 * r:b4c2 worried
-? Qe2/Qb3/Qd2/Na3/Bd3 | Garde c2 sans t'affoler. | La dame peut reculer d'une case. | La fourchette est parée. Il devra encore bouger ce cavalier après a3 ou c3.
+? Qe2/Qb3/Qd2/Na3 | Garde c2 sans t'affoler. | La dame peut reculer d'une case. | La fourchette est parée. Il devra encore bouger ce cavalier après a3 ou c3.
 > Nc6 | Il rentre : deux coups perdus.
 ? Nc3 | Développe avec un temps d'avance. | Le cavalier dame. | Reprends le plan : Fd2, O-O-O. Ta dame reviendra en e3.
 @ e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Qe7 | Il vise e4, et enferme son propre fou.
@@ -590,5 +590,198 @@ q Que risques-tu si ton roi reste en e1 avec la dame en e3 ? | Après ...O-O et 
 - Rien, la dame protège tout
 - Un mat en h2
 ? Bd2/a3 | Prépare le roque. | Le fou c1. | Le bon réflexe. Dans cette ouverture, chaque temps compte double.
+`,
+);
+
+export const friedLiver = opening(
+  {
+    id: "fried-liver",
+    title: "4.Cg5 : le foie frit et tout le reste",
+    description: "Contre les deux cavaliers : le foie frit, la Lolli, la folle contre-attaque Traxler, et quoi faire si l'adversaire connaît 5...Ca5.",
+    level: "intermediate",
+    side: "white",
+    group: "white-e4",
+    moves: "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5",
+  },
+  `
+# fried-idea | L'idée : deux pièces sur f7 | Un coup primitif, et pourtant parfaitement sain.
+> e4 e5 Nf3 Nc6 Bc4 Nf6 | Les deux cavaliers. Il attaque e4, mais il a laissé f7 à la seule garde de son roi.
+? Ng5 | Attaque f7 une deuxième fois. | Le cavalier f3 saute. | « Un coup de bousilleur », disait-on autrefois. Les ordinateurs l'aiment bien, eux.
+* r:g5f7 r:c4f7
+> d5 | La seule réponse vraiment bonne : couper la diagonale.
+? exd5 | Prends avec le pion. | Le pion e4. | Il est à la croisée des chemins : quatre coups possibles, dont un très mauvais.
+! Bxd5 | ...Cxd5, puis exd5 Dxg5 : ton cavalier g5 tombe. Prends toujours du pion.
+q Après 5.exd5, quel coup noir est le plus joué... et le plus risqué ? | 5...Cxd5 est joué presque une fois sur deux, et permet le foie frit. Les connaisseurs choisissent 5...Ca5.
++ 5...Cxd5, qui permet le foie frit
+- 5...Ca5
+- 5...Cd4
+
+# fried-main | Le foie frit : 6.Cxf7 | Le sacrifice et la meilleure défense, ...Cb4.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 | Il reprend, et le cavalier d5 devient le seul rempart contre ton fou.
+? Nxf7 | Sacrifie pour sortir le roi. | Le cavalier frappe f7. | Dame et tour attaquées : le roi doit prendre.
+> Kxf7 | Forcé, ou presque.
+? Qf3+ | Échec, et le cavalier d5 est attaqué. | La dame, sur la colonne f. | Deux attaquants sur d5. Seul le roi peut le garder.
+> Ke6 | Il s'accroche à sa pièce.
+? Nc3 | Un troisième attaquant. | Le cavalier dame. | d5 est cloué au roi. Tout le monde le vise.
+> Ncb4 | La meilleure défense : il soutient d5 et menace ...Cxc2+.
+? O-O/Bb3 | Ne défends pas c2 : roque ! | Petit roque. | S'il prend en c2, ton d4 ouvre les lignes et le roi ne survivra pas longtemps.
+> c6 | Il soude d5.
+? d4 | Ouvre le centre sur son roi. | Le pion d, deux cases. | La tour arrive en e1. Plan : Te1, dxe5, Ce4. Reprends d5 quand cela ouvre encore une ligne.
+q Faut-il se presser de récupérer la pièce ? | Tant que le roi est en e6, chaque pièce que tu amènes vaut plus que ce cavalier cloué, qui ne partira pas.
++ Non : on ajoute d'abord des attaquants
+- Oui, au premier échec possible
+- Oui, sinon la partie est nulle
+
+# fried-king | Le foie frit : il se défend mal | ...Ce7, ...Cd4, ...Re8, ...Rg8 : les vraies parties.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke8 | Un joueur sur trois rentre à la maison. Il rend la pièce sans abri.
+? Bxd5 | Reprends, avec une menace de mat en f7. | Le fou. | Un pion de plus et son roi ne roquera jamais.
+> Qf6 | Il pare en proposant l'échange.
+? Bxc6+ | Casse d'abord ses pions. | Le fou prend, échec. | Puis De3 ou De2 : tu gardes les dames, et il reste avec un roi nu et des pions cassés.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Kg8 | Il croit se cacher derrière h7.
+* happy
+? Bxd5+/Qxd5+ | Prends avec échec. | La diagonale est ouverte. | Il ne peut plus que boucher en vain.
+> Qxd5 | Désespoir.
+? Qxd5+ | Continue. | La dame reprend. | Il ne lui reste que ...Fe6, et Dxe6 est mat.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke6 Nc3 Ne7 | Il défend d5 avec l'autre cavalier : c'est solide, mais son fou f8 est enfermé.
+? d4 | Ouvre le centre. | Le pion d. | Fg5 et O-O-O arrivent. Chaque ligne ouverte mène à ce roi.
+> c6 | Il soude.
+? Bg5/dxe5/O-O | Attaque le défenseur e7. | Le fou c1. | Prochaine étape : O-O-O, dxe5 et la tour en d1. Trois pièces sur d5.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke6 Nc3 Nd4 | Il attaque ta dame au lieu de défendre d5.
+? Bxd5+ | Prends avec échec. | Le fou. | Ta dame n'a pas le temps d'être prise.
+> Kd6 | Le roi continue sa promenade.
+? Qd1/Qf7/Qd3 | Mets ta dame à l'abri. | Elle peut même rentrer chez elle. | Matériel récupéré, un pion de plus, un roi en d6. Suite : d3, Ce4+, c3.
+
+# fried-lolli | L'attaque Lolli : 6.d4 | Ouvrir d'abord, sacrifier ensuite.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 | Même position que le foie frit. Il existe une version plus patiente.
+? d4/Nxf7 | Ouvre le centre avant de frapper f7. | Le pion d, deux cases. | L'attaque Lolli. S'il se trompe, Cxf7 frappera encore plus fort qu'avant.
+> exd4 | La prise naturelle, et l'erreur.
+? O-O | Roque : la colonne e est ouverte pour ta tour. | Petit roque. | La menace, maintenant, c'est Cxf7 suivi de Df3+ et Te1+.
+> Be7 | Il attaque ton cavalier et se croit prêt.
+? Nxf7 | Maintenant ! | Le cavalier frappe. | Le même sacrifice, mais avec ta tour déjà en jeu.
+> Kxf7 | Il prend.
+? Qf3+ | Échec et double attaque. | Tu connais ce coup. | Fxd5+ suit, et Te1 cloue tout ce qui reste sur la colonne e.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 d4 Nxd4 | La meilleure défense. Attention, cette fois le sacrifice immédiat est moins clair.
+? c3 | Attaque ce cavalier. | Un petit pion. | S'il recule en e6, tu échanges sur e6 et d5 tombe.
+> Ne6 | Il recule en attaquant g5...
+? Qxd5 | ... et oublie d5. | Prends avec la dame, pas avec le fou. | S'il échange les dames et prend g5, ton fou c1 reprend : une pièce nette. Seul ...b5 ! compliquait la partie.
+! Bxd5 | ...Cxg5 ! et ton fou c1 ne peut pas reprendre : la dame noire garde g5.
+q Foie frit ou Lolli ? | Contre la meilleure défense, 6.Cxf7 vaut plus que 6.d4. Mais la Lolli gagne presque seule contre ...exd4, et ...Cxd4 suivi de ...b5 est dur à trouver.
++ Le foie frit est le plus fort, la Lolli le meilleur piège
+- La Lolli gagne de force
+- Aucun des deux ne vaut un pion
+
+# fried-na5 | S'il connaît : 5...Ca5 et 8.Fd3 | Garder le pion et attendre l'orage.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 | Quatre joueurs sur dix. Pas de foie au menu : il attaque ton fou et vise l'initiative.
+? Bb5+ | Donne échec avant de reculer. | Le fou, vers b5. | L'échec sert à abîmer ses pions.
+> c6 | Le meilleur : il offre un pion pour gagner du temps.
+? dxc6 | Prends. | Le pion d5. | Tu auras un pion de plus, lui des pièces actives.
+> bxc6 | Il attaque encore ton fou.
+? Bd3/Be2/Qf3 | Une retraite étrange, mais très bonne. | Le fou, sur la diagonale de h7. | Il bloque ton pion d, mais il garde e4 : ton cavalier aura une case de repli.
+> h6 | Le plus joué. Ce n'est pas le plus précis.
+? Ne4 | Voilà pourquoi le fou est en d3. | Le cavalier recule au centre. | Dans la ligne 8.Fe2, il devait rentrer en f3 et ...e4 le chassait encore.
+> Nd5 | Il évite l'échange, car il est mené d'un pion.
+? O-O/Nbc3/Qf3/c4/b3 | Range ton roi. | Petit roque. | Plan : Cbc3, Te1, b3 et Fb2. Ton pion d avancera plus tard. Aucune hâte, tu as un pion de plus.
+> Nf4 | Il court après ton fou.
+? Be2/Re1 | Garde-le si tu peux. | Une case en arrière. | d3 ou d4 ouvrira ton fou c1 contre ce cavalier. Lui doit prouver que son activité vaut un pion.
+q Quel est ton plan général dans cette ligne ? | Le temps joue pour le pion de plus. Développe, échange des pièces, et vise c6 et a7, pions isolés.
++ Finir le développement, puis échanger des pièces
+- Attaquer le roi à tout prix
+- Rendre le pion immédiatement
+
+# fried-na5-2 | 5...Ca5 6.Fb5+ Fd7 et la ligne 8.Fe2 | Le bouche-trou en d7, et la suite classique.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ Bd7 | Il refuse de donner un pion... et n'en récupère pas pour autant.
+? Qe2 | Attaque e5 au lieu d'échanger. | La dame, une case. | Si tu prends d7, sa dame reprend et vise d5. Ici, e5 est en danger.
+! Bxd7+ | ...Dxd7 aide les noirs : ils roquent long et reprennent d5 avec de l'activité.
+> Be7 | Il se développe.
+? Nf3/O-O/Nc3/Bxd7+ | Reviens attaquer e5. | Le cavalier g5. | e5 est attaqué deux fois. Son cavalier a5 est loin de l'action.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5 | L'autre grande ligne, celle des anciens. Ton cavalier s'est installé en e5.
+> Bd6 | Il l'attaque.
+? d4/f4 | Soutiens-le. | Le pion d, deux cases. | S'il ne prend pas en passant, ton cavalier est inexpugnable.
+> exd3 | Il prend au passage.
+? Nxd3 | Reprends. | Le cavalier. | Il est mieux là : il garde f4 et b4, et ferme la colonne d.
+> O-O O-O Qc7 | Il vise h2.
+? h3/g3 | Pare calmement. | Un pion devant ton roi. | Puis Cc3, Fe3 ou Ff4. Il a les deux fous et du jeu, tu as un pion : partie équilibrée.
+
+# fried-fritz | 5...Cd4 et 5...b5 : les variantes pièges | Fritz et Ulvestad : deux idées cousines, une même parade.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nd4 | La variante Fritz. Le cavalier avance au lieu de reculer.
+? c3/d6 | Chasse-le. | Un petit pion. | Sans ce coup, il s'installe et menace ...b5.
+> b5 | L'idée : il attaque ton fou, car ton pion attaque son cavalier.
+? Bf1 | Le recul incroyable. | Il rentre chez lui ! | Le meilleur coup. En f1, il garde g2 : ...Dxg5 ne menacera plus rien, et b5 reste en prise.
+! Bd3 | ...Ff5 et ...Dxd5 : les noirs ont tout le jeu.
+> Nxd5 | Il laisse deux pièces en l'air.
+? cxd4/Nxf7/Ne4/Nh3 | Prends le cavalier. | Le pion c3. | Il va prendre g5, et tu auras un échec.
+> Qxg5 | Voilà.
+? Bxb5+ | Échec, et un pion. | Le fou f1 repart au combat. | Son roi doit aller en d8. Puis O-O : pion de plus et roi noir au centre.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 b5 | La variante Ulvestad : ...b5 tout de suite.
+? Bf1 | Encore le même recul ! | Une case pour la vie. | b5 pend, c6 aussi, et g2 est gardé. Retiens-le : contre ...b5, Ff1.
+
+> Nxd5 | Le meilleur.
+? Bxb5 | Prends maintenant. | Le fou. | Le cavalier c6 est cloué et tu as un pion de plus. Suite : O-O et d4, pour ouvrir sur son roi.
+
+# fried-traxler | La contre-attaque Traxler : 4...Fc5 !? | Il ignore f7 et vise f2. Garde la tête froide.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5 | Un joueur sur dix ose. Il te laisse prendre f7... pour frapper en f2.
+* r:c5f2 r:f6e4 surprised
+q Quelle prise en f7 est la plus simple à jouer ? | 5.Fxf7+ gagne un pion et le droit de roquer, sans ouvrir ton roi. 5.Cxf7 est plus fort sur le papier, mais il faut tout savoir par cœur.
++ 5.Fxf7+, avec un pion sain
+- Aucune, il faut roquer
+- 5.Dh5
+? Bxf7+/Nxf7 | Prends avec le fou. | Un échec. | Son roi doit bouger : il ne roquera plus.
+> Ke7 | Il attaque ton fou.
+? Bc4/Bb3/Bd5 | Ramène-le. | Hors de portée du roi. | Tu as un pion de plus et tu menaces de revenir en f7. Il a du jeu sur la colonne f, pas davantage.
+> Rf8 | Il vise f2 par la colonne.
+? O-O/Nc3 | Roque. | Petit roque. | f2 est solide.
+> d6 | Il se développe.
+? c3/Nc3 | Prépare d4 contre son fou. | Un petit pion. | Puis d4 avec gain de temps. Échange des pièces : son roi en e7 n'aime ni l'ouverture, ni la finale avec un pion de moins.
+
+# fried-traxler-2 | La Traxler acceptée : 5.Cxf7 Fxf2+ | La mêlée la plus folle des ouvertures ouvertes.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5 Nxf7 | Si tu veux le grand frisson. Tu attaques dame et tour, il va tout sacrifier.
+> Bxf2+ | Le coup de Traxler.
+? Kf1 | Ne prends pas ce fou. | Le roi se glisse à côté. | Prendre permet ...Cxe4+ et ...Dh4, une forte attaque. En f1, tu restes en vie avec du matériel.
+! Kxf2 | ...Cxe4+ puis ...Dh4 : jouable, mais ton roi va vivre un enfer. Rf1 est plus sûr.
+> Qe7 | Il garde le fou et sauve sa dame.
+? Nxh8 | Prends la tour. | Le cavalier. | Il est perdu dans le coin, mais tu as une tour entière d'avance.
+> d5 | Il ouvre toutes les lignes.
+? exd5 | Prends. | Le pion e4. | Ferme aussi la route de ton fou, tant pis.
+> Nd4 | Il menace ...Dc5 et ...Fg4.
+? d6 | Un coup d'ordinateur, à retenir. | Le pion d5 avance ! | Il dévie la dame et rouvre la diagonale du fou vers g8 : Ff7+ redevient possible.
+> Qxd6 | Il reprend.
+? c3 | Chasse le cavalier qui mène l'attaque. | Un petit pion. | Tu as beaucoup de matériel. Rends-en une partie pour calmer le jeu : c'est toujours la bonne défense.
+q Et si tu n'aimes pas ce genre de tempête ? | 5.Fxf7+ est solide, et 4.d3 au coup précédent évite tout. Il n'y a aucune honte à choisir le vin calme.
++ Jouer 5.Fxf7+, ou 4.d3 à la place de 4.Cg5
+- Abandonner l'italienne
+- Jouer 5.d3 et laisser f7
+
+# fried-autrement | S'il joue autre chose : ...De7, ...Cxe4, ...h6 | Quand il ne trouve pas ...d5.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Qe7 | Il défend f7 avec la dame. Cela ne suffit pas.
+? Bxf7+ | Prends avec échec. | Le fou, cette fois. | La dame ne peut pas reprendre sans tomber : Cxf7.
+> Kd8 | Le roi se cache.
+? Bb3/Bc4 | Ramène le fou. | Sur sa diagonale. | Un pion de plus, un roi noir coincé : développe avec d3, Cc3, O-O, puis f4.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Nxe4 | Il prend e4 et attaque ton cavalier. Là encore, un seul bon remède.
+? Bxf7+ | L'échec d'abord. | Le fou. | Cxf7 paraît plus fort, mais ...Dh4 ! menace mat et retourne la partie.
+! Nxf7 | ...Dh4 ! menace mat en f2 : c'est toi qui dois te défendre.
+! Nxe4 | ...d5 : la fourchette du centre récupère la pièce.
+> Ke7 | Forcé.
+? d4 | Ouvre le centre, laisse tes pièces en prise. | Le pion d, deux cases. | La diagonale du fou c1 s'ouvre vers son roi. Il ne pourra pas tout prendre.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 h6 | Il attaque ton cavalier sans avoir vu la menace.
+* happy
+? Nxf7 | Fourchette ! | Le cavalier. | Dame et tour. Et le roi ne peut pas prendre : ton fou garde f7.
+> Qe7 | La dame fuit.
+? Nxh8 | Encaisse. | La tour. | Une tour de plus. Ressors ton cavalier dès que tu peux, puis échange tout.
+@ e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Ne7 | Il recule et bouche son fou f8.
+? d4/Nc3 | Ouvre pendant qu'il est en désordre. | Le pion d, deux cases. | Ton pion d5 tient, e5 craque, et f7 est toujours visé.
+
+# fried-prevent | S'il t'empêche de jouer Cg5 | 3...h6 et 3...Fe7 : la peur du foie frit.
+@ e4 e5 Nf3 Nc6 Bc4 h6 | Beaucoup de joueurs ont été échaudés. Ils jouent ...h6 par principe : c'est un temps pour toi.
+? d4/O-O/c3 | Ouvre le centre. | Le pion d, deux cases. | Il a un coup de retard au moment où les lignes s'ouvrent.
+> exd4 | Il prend.
+? Nxd4/O-O/c3 | Reprends, ou continue à te développer. | Le cavalier. | Une écossaise avec un coup de plus. Suite : O-O, Cc3, f4.
+@ e4 e5 Nf3 Nc6 Bc4 Be7 | La défense hongroise. Elle empêche Cg5, mais elle est passive.
+? d4/O-O/d3 | Même remède. | Le pion d. | Contre une défense passive, on prend le centre.
+> d6 | Il tient e5.
+? d5/dxe5/h3/O-O/c3 | Gagne de l'espace sur le cavalier. | Le pion d avance. | Le cavalier recule et ses pièces s'étouffent. Plan : c4, Cc3, puis l'aile dame.
+q Un adversaire joue 3...h6. Que faut-il en retenir ? | Un coup de pion au bord ne développe rien. L'avance de développement se transforme en ouvrant le centre, pas en attendant.
++ Ouvrir le centre : tu as un temps d'avance
+- Sacrifier quand même en f7
+- Attaquer le pion h6 tout de suite
 `,
 );
