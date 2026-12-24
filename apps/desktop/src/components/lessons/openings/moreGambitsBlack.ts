@@ -1984,4 +1984,182 @@ q Quelle version choisir contre 4.Cf3 ? | ...Fb4+ limite les dégâts. ...Cc6 et
 `,
 );
 
-export const GAMBITS_BLACK = [schliemann, rousseau, stafford, latvian, elephant, fromGambit, marshall, icelandicPortuguese, englund, falkbeer, scharaHennig, blumenfeld, fajarowiczGambit];
+const petitsGambitsNoirs = opening(
+  {
+    id: "petits-gambits-noirs",
+    title: "Petits gambits noirs en f5",
+    description: "Calabrais, Adélaïde et Duras : trois façons de pousser ...f5 très tôt. L'une est bonne, l'autre amusante, la dernière est une folie.",
+    level: "intermediate",
+    side: "black",
+    group: "gambits",
+    moves: "e4 e5 f4 Nc6 Nf3 f5 exf5 e4",
+  },
+  `
+# petits-gambits-noirs-adelaide | L'Adélaïde : 2...Cc6 et 3...f5 | Le contre-gambit le plus sain contre le gambit du roi.
+> e4 | Un pion roi.
+? e5 | Pareil. | Le pion e. | On attend son gambit.
+> f4 | Le gambit du roi !
+? Nc6/exf4/d5 | Développe sans prendre. | Le cavalier dame. | Tu gardes f4 en l'air et tu lui poses une question : que fait-il de son pion ?
+> Nf3 | Huit amateurs sur dix.
+? f5/exf4/d6 | Réponds par la même arme. | Le pion f, deux cases. | Le contre-gambit Adélaïde. Son pion e4 est attaqué, et ton pion e5 tient toujours f4.
+* r:f5e4 surprised
+> exf5 | Il prend.
+? e4 | Chasse le cavalier. | Le pion e. | Ton pion e4 coupe son jeu en deux : le fou f1 et le cavalier f3 n'ont plus de cases.
+> Ne5 | La seule bonne case.
+? Nf6 | Garde e4. | Le cavalier roi. | Ton fou c8 regarde f5. Tu reprendras ce pion quand tu voudras.
+> Nxc6 | Il échange, une fois sur trois. Un cadeau.
+? dxc6 | Vers l'extérieur ! | Le pion d. | Tu ouvres le fou c8 et la colonne d. ...Fxf5 suit, et f4 l'enferme lui-même.
+* r:c8f5
+> d4 | Il cherche de l'air.
+? Bxf5 | Reprends ton pion. | Le fou dame. | Matériel égal, deux pièces de mieux. Puis ...Dd7 et ...O-O-O.
+q Quel pion blanc souffre le plus dans l'Adélaïde ? | Après ...e4, le pion f4 ferme la route de son propre fou c1.
++ Le pion f4 : il bloque son fou c1
+- Le pion a2
+- Le pion h2
+
+# petits-gambits-noirs-adelaide-autre | Adélaïde : s'il joue autre chose | 4.fxe5, 4.Cxe5, 4.d3, 4.Cc3, 4.Fb5, 4.Fc4 et 3.fxe5.
+@ e4 e5 f4 Nc6 Nf3 f5 | Il prend l'autre pion.
+> fxe5 | Une faute.
+? fxe4 | Attaque le cavalier. | Le pion f. | S'il bouge, tu prends e5. S'il reste, tu le manges.
+> Ng1 | Retour à la maison, déjà.
+? Nxe5 | Reprends. | Le cavalier. | Matériel égal, et il n'a pas une pièce dehors. Presque gagné au cinquième coup.
+* happy
+@ e4 e5 f4 Nc6 Nf3 f5 | Il prend avec le cavalier.
+> Nxe5 | Il oublie que tu défends.
+? Nxe5 | Prends. | Le cavalier. | fxe5 est interdit...
+> fxe5 | Et pourtant il le fait.
+? Qh4+ | L'échec qui punit f4. | La dame. | g3 ? Dxe4+ et la tour h1 tombe. Sinon son roi se promène.
+* r:h4e1 happy
+@ e4 e5 f4 Nc6 Nf3 f5 | Il se protège.
+> d3 | Calme.
+? d6 | Protège e5. | Le pion d. | Même structure des deux côtés, et tu es très bien. ...Cf6, ...Fe7, roque.
+> Nc3 | Il développe.
+? Nf6 | Toi aussi. | Le cavalier roi. | e4 est attaqué deux fois. Garde la tension : elle le gêne plus que toi.
+@ e4 e5 f4 Nc6 Nf3 f5 | Il développe.
+> Nc3 | Il défend e4.
+? fxe4 | Prends. | Le pion f. | Son cavalier f3 est attaqué.
+> Nxe5 | Il prend e5.
+? Nf6 | Défends e4 et bloque h5. | Le cavalier roi. | Sans lui, Dh5+ faisait mal. Maintenant tout tient.
+! Nxe5 | fxe5 : puis Dh5+ et Cxe4 arrivent. Le roque d'abord.
+@ e4 e5 f4 Nc6 Nf3 f5 | Il sort le fou.
+> Bb5 | Il cloue... trop tard.
+? fxe4 | Prends. | Le pion f. | Le cavalier f3 doit bouger.
+> Nxe5 | Il prend e5.
+? Nxe5 | Prends. | Le cavalier. | Il reprend, et ...c6 gagne un temps sur le fou b5.
+@ e4 e5 f4 Nc6 | Un amateur sur vingt-cinq ne développe même pas.
+> fxe5 | Il croit gagner un pion.
+? Qh4+ | Punis. | La dame. | Le grand classique contre f4 et fxe5.
+> g3 | Il bloque.
+? Qxe4+ | Fourchette. | La dame. | Roi et tour h1. Merci.
+* happy
+
+# petits-gambits-noirs-calabrais | Le calabrais : 1.e4 e5 2.Fc4 f5 | Un gambit du roi à l'envers contre le début du fou.
+> e4 | Un pion roi.
+? e5 | Pareil. | Le pion e. | Classique.
+> Bc4 | Le début du fou.
+? f5/Nf6/Nc6 | Frappe e4. | Le pion f, deux cases. | Le contre-gambit calabrais. Risqué : la diagonale de ton roi est ouverte.
+* r:f5e4 surprised
+> exf5 | Il prend, une fois sur deux.
+? Nf6 | Bloque l'échec en h5. | Le cavalier roi. | Et tu prépares ...d5, qui chasse le fou et libère f5.
+! d5 | Dh5+ ! d'abord, et ton roi doit marcher en e7.
+> d3 | Le plus joué. Trop lent.
+? d5 | Le centre entier. | Le pion d. | Le fou recule, ton fou reprend f5.
+> Bb3 | Il recule.
+? Bxf5 | Reprends. | Le fou dame. | Tu as rendu le gambit : pions égaux, centre à toi. ...Cc6, ...Fd6, roque.
+* happy
+@ e4 e5 Bc4 f5 exf5 Nf6 | L'autre coup fréquent.
+> Nf3 | Il attaque e5.
+? e4/d5 | Chasse. | Le pion e. | Le cavalier part au bord.
+> Nh4 | Au bord.
+? d5 | Gagne un temps. | Le pion d. | Deux pions au centre, fou attaqué. Ton pion f vaut bien cela.
+q Que vaut le calabrais ? | Avec 3.d4 ou 3.d3 bien joués, il est mieux de presque un pion. En pratique, un amateur sur dix les trouve.
++ Douteux, mais les erreurs viennent vite
+- Parfaitement sain
+- Perdant par force
+
+# petits-gambits-noirs-calabrais-autre | Calabrais : ses autres coups | 3.d3, 3.Dh5+, 3.Fxg8, 3.Df3, 3.Cf3, 3.Cc3, 3.d4.
+@ e4 e5 Bc4 f5 | Il court après le mat du berger.
+> Qh5+ | Un échec sans suite.
+? g6 | Chasse-la. | Le pion g. | Ton pion f5 lui coupe la rangée : elle ne peut pas prendre e5.
+> Qf3 | Elle recule vers f7.
+? Nc6/Nf6 | Développe. | Le cavalier dame. | ...Cd4 ou ...Ca5 gagneront un temps. Sa dame a joué deux fois pour rien.
+@ e4 e5 Bc4 f5 | Il échange son bon fou.
+> Bxg8 | Il veut Dh5+.
+? Rxg8 | Reprends. | La tour. | Tu as la paire de fous. Ne crains pas l'échec.
+> Qh5+ | Il gagne h7.
+? g6 | Laisse-lui h7. | Le pion g. | Sa dame va s'enfoncer loin de ses pièces.
+> Qxh7 | Il prend.
+? Rg7 | Chasse-la. | La tour. | Elle doit aller en h8, seule. ...fxe4 ou ...f4 et tu as le centre.
+@ e4 e5 Bc4 f5 | Il joue un coup d'italienne.
+> Nf3 | Il attaque e5.
+? fxe4 | Prends. | Le pion f. | Le cavalier doit prendre e5 ou reculer.
+> Nxe5 | Il menace Dh5+ et Ff7+.
+? Qg5 | Double attaque ! | La dame. | Le cavalier e5 et le pion g2. Une bagarre où tu n'es pas moins bien.
+* r:g5e5 r:g5g2
+@ e4 e5 Bc4 f5 | Il soutient e4.
+> d3 | Le bon plan.
+? Nf6 | Développe. | Le cavalier roi. | Tu as une structure de gambit du roi, un temps en moins. Joue ...Cc6 et ...Fc5.
+> Nf3 | Il attaque e5.
+? fxe4 | Ouvre la colonne f. | Le pion f. | Après dxe4, ...Fc5 ou ...Fb4+ : ton roque court regardera f2.
+@ e4 e5 Bc4 f5 | Il ouvre le centre.
+> d4 | Le coup le plus fort.
+? exd4 | Prends. | Le pion e. | Il va jouer Ch3 et roquer. Tu dois vite sortir ...Cf6 et te mettre à l'abri.
+@ e4 e5 Bc4 f5 | Elle vise f5 et f7.
+> Qf3 | Un peu simplet.
+? Nf6/Nc6 | Développe. | Le cavalier roi. | Il bouche la colonne f : la dame ne voit plus f7.
+! f4 | Dh5+ ! g6, puis Dxe5+ et la tour h8 tombe.
+
+# petits-gambits-noirs-duras | Le Duras : 1.e4 f5 | Un pion et ton roi en courant d'air. Pour les soirs de fête.
+> e4 | Il a à peine joué.
+? f5/e5/c5 | Et tu fais ça. | Le pion f, deux cases. | Le gambit Duras. Franchement mauvais : presque deux pions de retard d'après la machine.
+* surprised
+> exf5 | Il prend, bien sûr.
+? Nf6 | Le seul coup raisonnable. | Le cavalier roi. | Il garde h5. Dh5+ est la réfutation de tout le reste.
+! Kf7 | Un amateur sur cinq ose. Dh5+ g6 fxg6+ : ton roi n'aura jamais de paix.
+! d5 | Dh5+, et ton roi part en promenade en d7.
+> d4 | Il prend le centre.
+? d5 | Prends ta part. | Le pion d. | Ton fou c8 attaque f5. C'est la seule compensation.
+* r:c8f5
+> Nf3 | Naturel, mais il lâche f5.
+? Bxf5 | Reprends. | Le fou dame. | Pion regagné. Il reste un peu mieux : la case e5 est un trou chez toi.
+> Bd3 | Il propose l'échange.
+? Bxd3/e6 | Accepte. | Le fou. | ...e6, ...Fd6, ...O-O. Une position jouable : tu as survécu.
+@ e4 f5 exf5 Nf6 d4 d5 | S'il connaît la bonne case, il garde f5.
+> Bd3 | Le bon coup.
+? c5/e6 | Mets le feu au centre. | Le pion c. | Un pion de moins, donc pas de calme. ...e6 ouvrira ensuite tes fous.
+> c3 | Il soutient d4.
+? e6 | Ouvre encore. | Le pion e. | S'il prend, ton fou va en d6, puis roque : la colonne f est à toi.
+q Pourquoi 1...f5 est-il si mauvais ? | Le pion f protège la diagonale e8-h5. Le donner au premier coup, sans pièce sortie, expose le roi pour rien.
++ Il ouvre la diagonale de ton roi sans rien gagner
+- Il perd une pièce
+- Il bloque ton fou f8
+
+# petits-gambits-noirs-duras-autre | Duras : s'il ne prend pas simplement | 2.e5, 2.Cc3, 2.d3 et 3.g4.
+@ e4 f5 | Il passe à côté.
+> e5 | Un coup sur dix parties... et un soulagement.
+? d6/Nc6 | Attaque la pointe. | Le pion d. | Tu as une sorte de hollandaise avec le pion e blanc avancé trop tôt.
+> Nf3 | Il soutient.
+? Nc6/dxe5 | Ajoute un attaquant. | Le cavalier dame. | Fb5 viendra : réponds ...dxe5. Ta colonne d et ton fou c8 s'ouvrent.
+@ e4 f5 | Il défend e4.
+> Nc3 | Il développe.
+? fxe4 | Prends. | Le pion f. | Tu échanges ton mauvais pion contre son pion central.
+> Nxe4 | Il reprend.
+? Nf6/d5 | Conteste. | Le cavalier roi. | L'échange ouvre la colonne e ou g : ...d5 prendra le centre ensuite. À peine moins bien.
+@ e4 f5 | Très timide.
+> d3 | Il protège.
+? d6 | Protège à ton tour. | Le pion d. | ...e5 et ...Cf6 suivent. Un gambit du roi avec un temps de moins : c'est jouable.
+! fxe4 | dxe4 lui donne le centre et la colonne d.
+@ e4 f5 exf5 Nf6 | Il s'accroche au pion.
+> g4 | Il veut chasser ton cavalier.
+? h6/g6 | Empêche g5. | Le petit pion h. | Son aile roi est trouée. ...d5 et ...e6 vont ouvrir les lignes.
+! h5 | g5 ! Ce4, et ton cavalier manque de cases.
+> d4 | Il prend le centre.
+? e6/d5 | Casse la chaîne. | Le pion e. | S'il prend, tu reprends en ouvrant tes deux fous. Un pion de moins, mais du jeu.
+q Laquelle des trois jouer en partie longue ? | L'Adélaïde tient la route ; le calabrais demande des nerfs ; le Duras est pour les copains.
++ L'Adélaïde
+- Le Duras
+- Aucune ne se joue jamais
+`,
+);
+
+export const GAMBITS_BLACK = [schliemann, rousseau, stafford, latvian, elephant, fromGambit, marshall, icelandicPortuguese, englund, falkbeer, scharaHennig, blumenfeld, fajarowiczGambit, petitsGambitsNoirs];
