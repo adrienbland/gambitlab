@@ -82,7 +82,7 @@ export function PuzzlesScreen({
           <div className="flex items-center gap-2 text-xs">
             <span className="text-zinc-400">
               Classement <strong className="text-white tabular-nums">{stats.rating}</strong>
-              {stats.games < 20 && <span className="text-zinc-600">?</span>}
+              {stats.games < 20 && <span className="text-zinc-500">?</span>}
             </span>
             <span
               title="Série : fais tes 5 problèmes du jour chaque jour pour garder ta flamme"
@@ -90,7 +90,7 @@ export function PuzzlesScreen({
                 stats.dailyStreak > 0 ? "bg-orange-500/15 text-orange-200" : "text-zinc-500"
               }`}
             >
-              <Flame className={`w-4 h-4 ${stats.dailyStreak > 0 ? "text-orange-400 fill-orange-500/70 animate-pulse" : "text-zinc-600"}`} />
+              <Flame className={`w-4 h-4 ${stats.dailyStreak > 0 ? "text-orange-400 fill-orange-500/70 animate-pulse" : "text-zinc-500"}`} />
               {stats.dailyStreak}
             </span>
           </div>

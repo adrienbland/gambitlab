@@ -48,7 +48,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
           {
             list: [
               "Jouer : l'accueil, avec la partie rapide.",
-              "Entraînement : tes points faibles (l'analyse de tes parties Chess.com), et bientôt problèmes, cours et histoire.",
+              "Entraînement : ce qu'il y a à revoir aujourd'hui, l'histoire, les cours, les problèmes et tes points faibles.",
               "Analyser : revoir une partie avec Stockfish ou explorer une position.",
               "Mes parties : tout ton historique, avec des filtres.",
               "À droite : tes amis, les nouveautés de chaque version, et ton avatar, qui ouvre ton menu (ta page, ton profil, les paramètres, l'aide et le son).",
@@ -186,6 +186,71 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
     ],
   },
   {
+    id: "learn",
+    label: "Apprendre",
+    guides: [
+      {
+        id: "courses",
+        title: "Les cours",
+        summary: "Trouver un cours, le suivre, comprendre les réponses de Maître Aurèle.",
+        blocks: [
+          { p: "Entraînement › Cours réunit les ouvertures, les gambits, l'attaque, la défense, la tactique et les finales. Pas besoin de compte." },
+          { img: "cours", caption: "Le catalogue : ton prochain cours, ton répertoire, la recherche et les filtres." },
+          {
+            steps: [
+              "Cherche un cours par son nom (« caro ») ou par ses coups (« e4 c5 »), ou trie par niveau, camp ou avancement.",
+              "Ouvre-le : l'idée de l'ouverture, ses leçons dans l'ordre, et de quoi t'entraîner.",
+              "Dans une leçon, joue les coups demandés sur l'échiquier. Une erreur ne bloque jamais : Aurèle explique pourquoi, puis tu recommences.",
+              "« Un indice » montre d'abord la pièce, puis la flèche.",
+            ],
+          },
+          { img: "cours-lecon", caption: "Une leçon : la ligne jouée s'écrit au fur et à mesure, clique un coup pour y revenir." },
+          {
+            list: [
+              "Les leçons « S'il joue autre chose » montrent quoi faire quand l'adversaire ne joue pas ce qui était prévu, à partir des coups des vrais joueurs.",
+              "Un sceau rouge : la leçon est faite sans faute.",
+              "Dans le résumé d'une partie, « Ton ouverture face au cours » dit à quel coup vous en êtes sortis, et quelle leçon relire.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "repertoire",
+        title: "Mon répertoire et la révision du jour",
+        summary: "Garder tes ouvertures en mémoire, cinq minutes par jour.",
+        blocks: [
+          { img: "cours-page", caption: "La page d'un cours : l'étoile le met dans ton répertoire." },
+          {
+            steps: [
+              "Ouvre un cours d'ouverture et mets-lui une étoile. Deux ou trois ouvertures suffisent : une avec les blancs, une contre 1.e4, une contre 1.d4.",
+              "Fais ses leçons : leurs lignes entrent dans la révision dès le lendemain.",
+              "Quand Aurèle a des lignes à te faire revoir, le bouton « Réviser » apparaît dans les cours et dans Entraînement.",
+            ],
+          },
+          { p: "Une ligne réussie revient après 1, 3, 7, 16 puis 35 jours. Une ligne ratée recommence au début : elle revient le lendemain." },
+          { tip: "12 lignes au plus par séance : mieux vaut un peu chaque jour." },
+        ],
+      },
+      {
+        id: "surprise",
+        title: "La partie surprise",
+        summary: "Jouer ton ouverture contre les coups des vrais joueurs.",
+        blocks: [
+          { img: "surprise", caption: "Une partie surprise : l'adversaire joue ce qui se joue vraiment, même les erreurs." },
+          {
+            steps: [
+              "Ouvre un cours d'ouverture, puis « Partie surprise ».",
+              "Joue 12 coups. Aurèle te prévient quand l'adversaire sort du cours, et donne la part des joueurs qui jouent ce coup.",
+              "Si ton coup coûte cher, il t'arrête : reprends-le, ou continue.",
+              "Le bilan dit qui a quitté le cours, tes erreurs, et la leçon à relire.",
+            ],
+          },
+          { tip: "Pour une partie complète depuis la même position, choisis « Partie contre un bot » au même endroit." },
+        ],
+      },
+    ],
+  },
+  {
     id: "analyse",
     label: "Analyser et progresser",
     guides: [
@@ -316,7 +381,7 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
             list: [
               "Reprendre : la partie ou l'analyse en cours, là où tu l'avais laissée.",
               "Plateau libre : un échiquier vide de partie, pour jouer les deux camps et tester des idées.",
-              "Ouvrir un fichier .pgn ou coller un PGN : une partie jouée ailleurs.",
+              "Coller une partie (PGN) jouée ailleurs, ou une position (FEN) à explorer. « Ouvrir un .pgn » fait de même avec un fichier.",
               "Une de tes parties : tes dernières parties, à analyser en un clic.",
             ],
           },
@@ -328,13 +393,14 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
         title: "Mes parties",
         summary: "Ton historique, avec filtres et niveau joué.",
         blocks: [
-          { img: "mes-parties", caption: "Mes parties, rangées par période." },
+          { img: "mes-parties", caption: "Mes parties, les plus récentes d'abord." },
           {
             list: [
-              "Filtre par type (Bot, Multi, Chess.com, Importée) et par résultat, ou cherche un adversaire.",
-              "Le contour de la carte : vert pour une victoire, rouge pour une défaite, gris pour une nulle.",
-              "En haut à droite de la carte : ton niveau joué, une fois la partie analysée.",
-              "Une partie contre le bot en cours se reprend avec le bouton lecture.",
+              "Filtre par origine (Bot, Multi, Chess.com, Importée), ou cherche un adversaire ou une ouverture. Un clic sur « victoires », « nulles » ou « défaites » ne garde que celles-là.",
+              "Le trait sous l'échiquier : vert pour une victoire, rouge pour une défaite, gris pour une nulle.",
+              "En face du résultat : ton niveau joué, une fois la partie analysée.",
+              "Une partie contre le bot en cours se reprend d'un clic.",
+              "« Ouvertures » : tes résultats par ouverture, avec les blancs et avec les noirs, et le cours de chacune.",
             ],
           },
         ],

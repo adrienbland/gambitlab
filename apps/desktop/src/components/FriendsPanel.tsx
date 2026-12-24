@@ -230,7 +230,7 @@ function Chat({
                 type="button"
                 title={reported.has(m.id) ? "Signalé" : "Signaler ce message"}
                 disabled={reported.has(m.id)}
-                className="self-center ml-1 p-1 text-zinc-600 hover:text-red-300 opacity-0 group-hover:opacity-100 focus:opacity-100 disabled:opacity-100 disabled:text-red-400"
+                className="self-center ml-1 p-1 text-zinc-500 hover:text-red-300 opacity-0 group-hover:opacity-100 focus:opacity-100 disabled:opacity-100 disabled:text-red-400"
                 onClick={() => {
                   if (!window.confirm("Signaler ce message à l'administrateur ?")) return;
                   void reportMessage(serverUrl, m.id).then(() => setReported((s) => new Set(s).add(m.id)));

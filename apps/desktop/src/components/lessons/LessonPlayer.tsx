@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Lightbulb, RotateCcw, Sparkles, X } from "lucide-react";
-import { GameTree } from "@gambitlab/chess-core";
+import { ArrowLeft, ArrowRight, Check, Lightbulb, RotateCcw, X } from "lucide-react";
+import { GameTree, INITIAL_FEN } from "@gambitlab/chess-core";
+import { soundEngine } from "../../audio/sounds";
 import { fetchBotMove } from "../../bridge/engine";
 import { Board2D, type BoardArrowShape } from "../Board2D";
 import type { BoardLook } from "../puzzles/PuzzlePlayer";
+import { amateurMoves, drawMove } from "./amateurs";
 import { AureleSays } from "./Aurele";
 import { aureleLine, type AureleLine } from "./aureleArt";
-import { alternatives, lastPlayerIndex, meetsAccept, sameMove, stepFens } from "./engine";
+import { alternatives, lastPlayerIndex, meetsAccept, sameMove, stepFens, stepHistories } from "./engine";
 import { applyFree, boardFen, freeDests, parseBoard, type FreeBoard, type FreeColor } from "./freeBoard";
-import type { Lesson, LessonStep } from "./types";
+import { MoveLine } from "./MoveLine";
+import { plural, Seal } from "./parts";
+import { moveSound } from "./sound";
+import type { Lesson, LessonStep, MoveStep } from "./types";
 
 type Phase = "intro" | "play" | "reply" | "solved" | "finished";
 
 const NO_DESTS = new Map<string, string[]>();
+
+/** Square where the piece ends (castling may be written king onto rook) */
+const landing = (uci: string) => ({ e1h1: "g1", e1a1: "c1", e8h8: "g8", e8a8: "c8" })[uci] ?? uci.slice(2, 4);
 
 /** Aurèle's own line for a step, with its mood (neutral by default). */
 const stepLine = (step: LessonStep): AureleLine => ({ mood: step.mood ?? "neutral", text: step.say });
@@ -21,6 +29,7 @@ const stepLine = (step: LessonStep): AureleLine => ({ mood: step.mood ?? "neutra
  * Plays one lesson, step after step: Aurèle comments a position, asks for a move (hint after a
  * miss, the move itself after two), lets a piece roam to collect stars, or asks a question.
  * `onComplete` is called once, when the last step is done; `perfect` means no miss and no hint.
+ * Keyboard: Enter goes on, the arrows walk through the line, 1 to 4 answer a question.
  */
 export function LessonPlayer({
   lesson,
@@ -31,6 +40,11 @@ export function LessonPlayer({
   onNext,
   nextTitle,
   serverUrl,
+  place,
+  opening,
+  exitLabel = "Les cours",
+  onStep,
+  ending,
 }: {
   /** For the bot of the mini-games */
   serverUrl?: string;
@@ -41,12 +55,22 @@ export function LessonPlayer({
   onComplete: (perfect: boolean) => void;
   onNext?: () => void;
   nextTitle?: string;
+  /** "Leçon 2 sur 9" */
+  place?: string;
+  /** First moves of the course (SAN), to show where a line comes from */
+  opening?: string;
+  exitLabel?: string;
+  /** A "find the move" step is done; `clean`: without a miss or a hint */
+  onStep?: (index: number, step: MoveStep, clean: boolean) => void;
+  /** Last words, when they are not those of a lesson */
+  ending?: { title: string; text: string };
 }) {
   const fens = useMemo(() => stepFens(lesson), [lesson]);
+  const histories = useMemo(() => stepHistories(lesson, fens, opening), [lesson, fens, opening]);
   const [stepIdx, setStepIdx] = useState(0);
   const [phase, setPhase] = useState<Phase>("intro");
   const [line, setLine] = useState<AureleLine>(() => stepLine(lesson.steps[0]!));
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
   const bump = () => setTick((n) => n + 1);
   const tree = useRef(new GameTree(fens[0]));
   // Move steps: index of the next player move in `solution`
@@ -60,6 +84,17 @@ export function LessonPlayer({
   const mistakes = useRef(0);
   const hintUsed = useRef(false);
   const [restarts, setRestarts] = useState(0);
+  /** A miss or a hint in this step */
+  const stepMissed = useRef(false);
+  /** The furthest step reached: those before can be left without being solved again */
+  const reached = useRef(0);
+  reached.current = Math.max(reached.current, stepIdx);
+  /** Move of the line being looked at (-1: before the first one); null: where the lesson stands */
+  const [peek, setPeek] = useState<number | null>(null);
+  /** The moves shown by a step are all played: its arrows can appear */
+  const [settled, setSettled] = useState(false);
+  /** Mark on the square of the last answer */
+  const [verdict, setVerdict] = useState<{ square: string; kind: "good" | "mistake" } | null>(null);
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
   const clearTimers = () => {
@@ -80,30 +115,32 @@ export function LessonPlayer({
     setHintLevel(0);
     setChosen(null);
     setFree(null);
+    setPeek(null);
+    setVerdict(null);
+    stepMissed.current = false;
     setLine(stepLine(step));
+    const shown = step.type === "say" ? (step.play ?? []) : step.type === "move" ? (step.pre ?? []) : [];
+    setSettled(shown.length === 0);
+    const show = (uci: string, i: number, first: number, then?: () => void) =>
+      later(() => {
+        moveSound(tree.current.playUci(uci));
+        bump();
+        if (i < shown.length - 1) return;
+        setSettled(true);
+        then?.();
+      }, first + i * 650);
     if (step.type === "free") {
       setFree({ board: parseBoard(fen), left: [...step.targets], moves: 0 });
       setPhase("play");
     } else if (step.type === "move" && step.pre?.length) {
       setPhase("intro");
-      step.pre.forEach((uci, i) =>
-        later(() => {
-          tree.current.playUci(uci);
-          bump();
-          if (i === step.pre!.length - 1) setPhase("play");
-        }, 700 + i * 600),
-      );
+      step.pre.forEach((uci, i) => show(uci, i, 600, () => setPhase("play")));
     } else if (step.type === "move" || step.type === "quiz" || step.type === "game") {
       setGameOver(null);
       setPhase("play");
     } else {
       setPhase("solved");
-      (step.play ?? []).forEach((uci, i) =>
-        later(() => {
-          tree.current.playUci(uci);
-          bump();
-        }, 900 + i * 700),
-      );
+      (step.play ?? []).forEach((uci, i) => show(uci, i, 450));
     }
     bump();
     return clearTimers;
@@ -116,8 +153,16 @@ export function LessonPlayer({
     setPhase("solved");
   };
 
+  /** The answer was right: a mark on its square, and the step is noted for the review */
+  const moveSolved = (s: MoveStep, uci: string) => {
+    setVerdict({ square: landing(uci), kind: "good" });
+    onStep?.(stepIdx, s, !stepMissed.current);
+    solved(s.success);
+  };
+
+  const canGoOn = phase === "solved" || (phase !== "finished" && stepIdx < reached.current);
   const next = useCallback(() => {
-    if (phase !== "solved") return;
+    if (!canGoOn) return;
     if (stepIdx + 1 < total) {
       setStepIdx(stepIdx + 1);
       return;
@@ -125,26 +170,14 @@ export function LessonPlayer({
     const perfect = mistakes.current === 0 && !hintUsed.current;
     setLine(aureleLine(perfect ? "perfect" : "end"));
     setPhase("finished");
+    soundEngine.playGameEnd(true);
     onComplete(perfect);
-  }, [phase, stepIdx, total, onComplete]);
-
-  // Space or Enter goes on, as a click on the bubble would
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== " " && e.key !== "Enter") return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.closest("button, input, select, textarea, a") || t.isContentEditable)) return;
-      if (phase !== "solved") return;
-      e.preventDefault();
-      next();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [phase, next]);
+  }, [canGoOn, stepIdx, total, onComplete]);
 
   const restartLesson = () => {
     mistakes.current = 0;
     hintUsed.current = false;
+    reached.current = 0;
     if (stepIdx === 0) setRestarts((n) => n + 1);
     setStepIdx(0);
   };
@@ -161,47 +194,54 @@ export function LessonPlayer({
     const isLast = solIdx === lastPlayerIndex(step);
     const byRule = !listed && isLast && step.accept ? meetsAccept(before, uci, step.accept) === true : false;
     if (listed || byRule) {
-      if (!tree.current.playUci(uci) && listed) tree.current.playUci(listed);
+      moveSound(tree.current.playUci(uci) ?? (listed ? tree.current.playUci(listed) : null));
       bump();
       const reply = solIdx + 1;
       if (byRule || reply >= step.solution.length) {
-        solved(step.success);
+        moveSolved(step, uci);
         return;
       }
+      setVerdict(null);
       setPhase("reply");
       setLine(aureleLine("goOn"));
       setHintLevel(0);
       later(() => {
         const answer = alternatives(step.solution[reply]!).find((a) => new GameTree(tree.current.current.fen).playUci(a));
-        if (answer) tree.current.playUci(answer);
+        if (answer) moveSound(tree.current.playUci(answer));
         const after = reply + 1;
         setSolIdx(after);
         bump();
-        if (after >= step.solution.length) solved(step.success);
+        if (after >= step.solution.length) moveSolved(step, uci);
         else setPhase("play");
-      }, 600);
+      }, 550);
       return;
     }
     // A miss: say why, show the move a moment, then take it back
     mistakes.current++;
+    stepMissed.current = true;
     const used = misses + 1;
     setMisses(used);
     setHintLevel((h) => Math.max(h, used >= 2 ? 2 : 1));
-    const own = step.wrong?.[uci];
+    const own = step.wrong?.[uci] ?? (used < 2 ? step.miss : undefined);
     setLine(own ? { mood: "worried", text: own } : aureleLine(used >= 2 ? "hint2" : step.accept === "mate" ? "wrongMate" : "wrong"));
-    if (tree.current.playUci(uci)) {
+    const missed = tree.current.playUci(uci);
+    if (missed) {
+      moveSound(missed);
+      setVerdict({ square: landing(uci), kind: "mistake" });
       setPhase("reply");
       bump();
       later(() => {
         tree.current.goBack();
+        setVerdict(null);
         setPhase("play");
         bump();
-      }, 700);
+      }, 800);
     }
   };
 
   const askHint = () => {
     hintUsed.current = true;
+    stepMissed.current = true;
     setHintLevel((h) => Math.min(2, h + 1));
   };
 
@@ -222,7 +262,9 @@ export function LessonPlayer({
 
   const onGameMove = (uci: string) => {
     if (step.type !== "game" || phase !== "play") return;
-    if (!tree.current.playUci(uci)) return;
+    const mine = tree.current.playUci(uci);
+    if (!mine) return;
+    moveSound(mine);
     bump();
     const n = myMoves();
     const st = tree.current.getStatus();
@@ -243,14 +285,20 @@ export function LessonPlayer({
       const all = [...tree.current.getLegalDests()].flatMap(([from, tos]) => tos.map((to) => from + to));
       return all[Math.floor(Math.random() * all.length)]!;
     };
+    const answer = async () => {
+      if (step.book) {
+        const legal = tree.current.getLegalDests();
+        const real = drawMove(await amateurMoves(here).catch(() => []), (u) => !!legal.get(u.slice(0, 2))?.includes(u.slice(2, 4)));
+        if (real) return real.uci;
+      }
+      return (await fetchBotMove(serverUrl ?? "", here, sans, { engine: "stockfish17", elo: step.botElo, adaptive: false, playstyle: "human_balanced" })).uci;
+    };
     void Promise.all([
-      fetchBotMove(serverUrl ?? "", here, sans, { engine: "stockfish17", elo: step.botElo, adaptive: false, playstyle: "human_balanced" })
-        .then((r) => r.uci)
-        .catch(fallback),
+      answer().catch(fallback),
       new Promise((r) => setTimeout(r, 450)),
     ]).then(([botUci]) => {
       if (tree.current.current.fen !== here) return; // step changed meanwhile
-      if (!tree.current.playUci(botUci as string)) tree.current.playUci(fallback());
+      moveSound(tree.current.playUci(botUci) ?? tree.current.playUci(fallback()));
       bump();
       const after = tree.current.getStatus();
       if (after.isCheckmate) return lose("Mat ! Le bot t'a eu. Recommence, et surveille ton roi.");
@@ -277,6 +325,8 @@ export function LessonPlayer({
     const from = uci.slice(0, 2);
     const to = uci.slice(2, 4);
     const board = applyFree(free.board, uci);
+    if (free.board.has(to)) soundEngine.playCapture();
+    else soundEngine.playMove();
     const left = free.left.filter((t) => t !== to);
     const moves = free.moves + 1;
     setFree({ board, left, moves, last: [from, to] });
@@ -322,15 +372,33 @@ export function LessonPlayer({
   const status = tree.current.getStatus();
   const node = tree.current.current;
   const isFree = step.type === "free" && free !== null;
-  const boardFenNow = isFree ? boardFen(free.board, moverColor) : node.fen;
+  /** The line so far: what led to this step, then what was played in it */
+  const moves = useMemo(
+    () => (step.type === "free" ? [] : [...histories[stepIdx]!, ...tree.current.getPathToCurrent().flatMap((n) => (n.san && n.uci ? [{ san: n.san, uci: n.uci, fen: n.fen, ply: n.ply }] : []))]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [histories, stepIdx, node.id, restarts, tick],
+  );
+  const firstPly = moves[0] ? (Number(moves[0].fen.split(" ")[5]) - 1) * 2 + (moves[0].fen.split(" ")[1] === "b" ? 1 : 0) : 0;
+  const history = histories[stepIdx]!;
+  const looking = peek !== null && peek < moves.length - 1;
+  const lookedAt = looking ? moves[peek] : undefined;
+  const look0 = looking ? (lookedAt?.fen ?? (history.length ? INITIAL_FEN : fen)) : null;
+  const boardFenNow = isFree ? boardFen(free.board, moverColor) : (look0 ?? node.fen);
   const gameColor: "white" | "black" = fen.split(" ")[1] === "b" ? "black" : "white";
   const canMove =
     phase === "play" &&
+    !looking &&
     (isFree || (step.type === "move" && status.turn === playerColor) || (step.type === "game" && status.turn === gameColor));
-  const turnColor = isFree ? moverColor : status.turn;
+  const turnColor = isFree ? moverColor : look0 ? (look0.split(" ")[1] === "b" ? "black" : "white") : status.turn;
   const orientation =
     step.orientation ?? (step.type === "move" ? playerColor : step.type === "free" ? moverColor : step.type === "game" ? gameColor : "white");
-  const lastMove: [string, string] | undefined = isFree ? free.last : node.uci ? [node.uci.slice(0, 2), node.uci.slice(2, 4)] : undefined;
+  const lastMove: [string, string] | undefined = isFree
+    ? free.last
+    : looking
+      ? lookedAt && [lookedAt.uci.slice(0, 2), lookedAt.uci.slice(2, 4)]
+      : node.uci
+        ? [node.uci.slice(0, 2), node.uci.slice(2, 4)]
+        : undefined;
 
   const dests = useMemo(() => {
     if (!canMove) return NO_DESTS;
@@ -342,7 +410,8 @@ export function LessonPlayer({
   const hintMove = step.type === "move" && phase === "play" ? alternatives(step.solution[solIdx]!)[0]! : null;
   const shapes = useMemo<BoardArrowShape[]>(() => {
     const out: BoardArrowShape[] = [];
-    if (phase !== "finished")
+    if (looking) return out;
+    if (phase !== "finished" && settled)
       for (const m of step.marks ?? []) out.push({ orig: m.from, dest: m.to, brush: m.color ?? "green" });
     if (hintMove && hintLevel >= 2) out.push({ orig: hintMove.slice(0, 2), dest: hintMove.slice(2, 4), brush: "paleGreen" });
     else if (hintMove && hintLevel === 1) out.push({ orig: hintMove.slice(0, 2), brush: "green" });
@@ -350,20 +419,86 @@ export function LessonPlayer({
     if (isFree) for (const t of free.left) if (free.board.has(t)) out.push({ orig: t, brush: "red" });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepIdx, phase, hintMove, hintLevel, free]);
+  }, [stepIdx, phase, hintMove, hintLevel, free, looking, settled]);
 
   const stars = isFree ? free.left.filter((t) => !free.board.has(t)) : [];
+
+  // --------------------------------------------------------------------------- Keyboard
+
+  const pickMove = (i: number) => setPeek(i >= moves.length - 1 ? null : i);
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKey.current = (e) => {
+    const t = e.target as HTMLElement | null;
+    if (e.ctrlKey || e.metaKey || e.altKey || (t && (t.closest("input, select, textarea") || t.isContentEditable))) return;
+    if (e.key === "ArrowLeft" && moves.length) setPeek(Math.max(-1, (looking ? peek : moves.length - 1) - 1));
+    else if (e.key === "ArrowRight") {
+      if (looking) pickMove(peek + 1);
+      else if (canGoOn) next();
+    } else if (e.key === "Enter" || e.key === " ") {
+      // On a button, the button's own action
+      if (t?.closest("button, a")) return;
+      if (looking) setPeek(null);
+      else next();
+    } else if (step.type === "quiz" && chosen === null && /^[1-9]$/.test(e.key) && order[Number(e.key) - 1] !== undefined) answer(order[Number(e.key) - 1]!);
+    else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => onKey.current(e);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
 
   // --------------------------------------------------------------------------- Layout
 
   const finished = phase === "finished";
   const doneSteps = finished ? total : stepIdx + (phase === "solved" ? 1 : 0);
   const perfect = mistakes.current === 0 && !hintUsed.current;
+  const explained = useRef<HTMLParagraphElement | null>(null);
+  // The answer just given is explained under the question: bring it into view on a small screen
+  useEffect(() => {
+    if (chosen !== null) explained.current?.scrollIntoView({ block: "nearest" });
+  }, [chosen]);
+  const goOn = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (phase === "solved") goOn.current?.focus({ preventScroll: true });
+  }, [phase, stepIdx]);
+
+  const primary = "w-full flex items-center justify-center gap-2 px-4 h-[3.25rem] rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-colors";
+  const secondary = "w-full flex items-center justify-center gap-2 px-4 h-[3.25rem] rounded-xl bg-zinc-800 hover:bg-zinc-700 font-semibold text-zinc-100 transition-colors";
+
+  /** The one thing to do now, always at the same place */
+  const action = finished ? null : looking ? (
+    <button key="live" type="button" onClick={() => setPeek(null)} className={secondary}>
+      <ArrowRight className="w-4 h-4" /> Revenir à la position
+    </button>
+  ) : gameOver ? (
+    <button key="retry" type="button" onClick={retryGame} className={primary}>
+      <RotateCcw className="w-4 h-4" /> Recommencer la partie
+    </button>
+  ) : phase === "solved" ? (
+    // Its own key: Enter pressed twice must not land on the hint that takes its place
+    <button key="next" type="button" ref={goOn} onClick={next} className={primary}>
+      {stepIdx + 1 < total ? "Continuer" : ending ? "Terminer" : "Terminer la leçon"} <ArrowRight className="w-4 h-4" />
+    </button>
+  ) : step.type === "move" && phase === "play" && hintLevel < 2 ? (
+    <button key="hint" type="button" onClick={askHint} className={secondary}>
+      <Lightbulb className="w-4 h-4 text-amber-400" /> {hintLevel === 0 ? "Un indice" : "Montre-moi le coup"}
+    </button>
+  ) : step.type === "free" && free && free.moves > 0 ? (
+    <button key="again" type="button" onClick={restartFree} className={secondary}>
+      <RotateCcw className="w-4 h-4" /> Recommencer
+    </button>
+  ) : null;
 
   return (
-    <div className="flex flex-col lg:flex-row gap-5 items-center lg:items-start justify-center">
-      {/* Board size: the whole width on a phone (panel below), the room left by the panel on a desktop */}
-      <div className="shrink-0 max-w-full [--board:clamp(260px,min(100vw_-_32px,100dvh_-_17rem),900px)] lg:[--board:clamp(260px,min(100vw_-_27rem,100dvh_-_8rem),900px)]">
+    <main className="lesson w-full max-w-[1500px] mx-auto lg:px-6 lg:py-6 flex flex-col lg:flex-row lg:gap-8 items-stretch lg:items-start justify-center">
+      <header className="lg:hidden px-4 pt-2.5 pb-2 space-y-2">
+        <Progress title={lesson.title} total={total} done={doneSteps} at={finished ? -1 : stepIdx} onBack={!finished && stepIdx > 0 ? () => setStepIdx(stepIdx - 1) : undefined} />
+      </header>
+
+      {/* Edge to edge on a phone, with room for the text and the button under it */}
+      <div className="self-center lg:self-start shrink-0 max-w-full">
         <div className="relative">
           <Board2D
             fen={boardFenNow}
@@ -372,7 +507,7 @@ export function LessonPlayer({
             orientation={orientation}
             dests={dests}
             lastMove={lastMove}
-            isCheck={!isFree && status.isCheck}
+            isCheck={!isFree && !looking && status.isCheck}
             theme={look.theme}
             coordinates={look.coordinates}
             showDests={look.showDests}
@@ -380,184 +515,186 @@ export function LessonPlayer({
             animationMs={look.animationMs}
             autoQueen={look.autoQueen}
             autoShapes={shapes}
+            badge={verdict && !looking ? verdict : undefined}
             onMove={isFree ? onFreeMove : step.type === "game" ? onGameMove : onMoveStep}
           />
           {stars.length > 0 && <Stars squares={stars} orientation={orientation} />}
+          {verdict?.kind === "good" && !looking && <Ripple key={`${stepIdx}-${restarts}`} square={verdict.square} orientation={orientation} />}
         </div>
       </div>
 
-      <aside className="w-full max-w-xl lg:w-80 shrink-0 space-y-4">
-        <div className="space-y-2">
-          <button type="button" onClick={onExit} className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-white">
-            <ArrowLeft className="w-3.5 h-3.5" /> Cours
-          </button>
-          <p className="font-mono text-[11px] uppercase tracking-widest text-amber-300/90">{courseTitle}</p>
-          <h2 className="font-display text-xl font-black uppercase leading-tight text-white">{lesson.title}</h2>
-          <div className="flex items-center gap-2" aria-label={`Étape ${Math.min(stepIdx + 1, total)} sur ${total}`}>
-            <div className="flex-1 flex gap-1">
-              {lesson.steps.map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-1.5 flex-1 rounded-full transition-colors ${
-                    i < doneSteps ? "bg-amber-500" : i === stepIdx && !finished ? "bg-zinc-500" : "bg-zinc-800"
-                  }`}
-                />
-              ))}
-            </div>
-            <span className="text-xs tabular-nums text-zinc-400">
-              {Math.min(stepIdx + 1, total)}/{total}
-            </span>
-          </div>
-        </div>
-
-        {/* A click on the bubble goes on too */}
-        <div
-          onClick={phase === "solved" ? next : undefined}
-          className={phase === "solved" ? "cursor-pointer" : undefined}
-        >
-          <AureleSays line={line} />
-        </div>
-
-        {!finished && step.type === "move" && hintLevel >= 1 && phase !== "solved" && (
-          <p className="flex items-start gap-2 rounded-xl bg-amber-950/40 border border-amber-800/50 px-3 py-2 text-sm text-amber-100">
-            <Lightbulb className="w-4 h-4 mt-0.5 shrink-0 text-amber-400" />
-            <span>{hintLevel >= 2 ? `${step.hint} Suis la flèche.` : step.hint}</span>
+      <aside className="flex-1 lg:flex-none w-full max-w-xl lg:w-96 self-center lg:self-start flex flex-col gap-4 px-4 lg:px-0 pt-3 lg:pt-0">
+        <header className="hidden lg:block space-y-3">
+          <p className="text-sm text-zinc-400">
+            {courseTitle}
+            {place && `, ${place.charAt(0).toLowerCase()}${place.slice(1)}`}
           </p>
-        )}
+          <Progress heading title={lesson.title} total={total} done={doneSteps} at={finished ? -1 : stepIdx} onBack={!finished && stepIdx > 0 ? () => setStepIdx(stepIdx - 1) : undefined} />
+        </header>
 
-        {!finished && step.type === "quiz" && (
-          <div className="space-y-2">
-            {order.map((i, pos) => {
-              const a = step.answers[i]!;
-              const picked = chosen === i;
-              const reveal = chosen !== null;
-              const tone = !reveal
-                ? "bg-zinc-900 border-white/10 hover:border-amber-500/70 hover:bg-zinc-800 text-zinc-100"
-                : a.correct
-                  ? "bg-emerald-950/60 border-emerald-500/70 text-emerald-100"
-                  : picked
-                    ? "bg-red-950/50 border-red-500/60 text-red-100"
-                    : "bg-zinc-900/60 border-white/5 text-zinc-500";
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  disabled={reveal}
-                  onClick={() => answer(i)}
-                  className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-sm transition ${tone}`}
-                >
-                  <span className="w-6 h-6 rounded-lg bg-black/30 flex items-center justify-center text-xs font-bold shrink-0">
-                    {reveal && a.correct ? <Check className="w-4 h-4" /> : reveal && picked ? <X className="w-4 h-4" /> : "ABCD"[pos]}
-                  </span>
-                  <span className="flex-1">{a.text}</span>
-                </button>
-              );
-            })}
-            {chosen !== null && (
-              <p className="rounded-xl bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-sm text-zinc-300">
-                {step.answers[chosen]?.why ?? step.explain}
-              </p>
-            )}
-          </div>
-        )}
-
-        {!finished && step.type === "free" && free && (
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>
-              Étoiles : <strong className="text-white tabular-nums">{step.targets.length - free.left.length}</strong> sur {step.targets.length}
-              <span className="mx-2 text-zinc-700">·</span>
-              Coups : <strong className="text-white tabular-nums">{free.moves}</strong>
-              {step.par !== undefined && <span className="text-zinc-500"> / {step.par}</span>}
-            </span>
-            {free.moves > 0 && (
-              <button type="button" onClick={restartFree} className="inline-flex items-center gap-1 hover:text-white">
-                <RotateCcw className="w-3.5 h-3.5" /> Recommencer
-              </button>
-            )}
-          </div>
-        )}
-
-        {!finished && step.type === "game" && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-xs text-zinc-400">
-              <span>
-                {step.goal === "mate" ? "Mater" : step.goal === "promote" ? "Promouvoir un pion" : "Tenir sans être maté"} · bot{" "}
-                {step.botElo.toLocaleString("fr-FR")}
-              </span>
-              <span>
-                Coups : <strong className="text-white tabular-nums">{myMoves()}</strong> / {step.moves}
-                {phase === "reply" && <span className="ml-2 text-amber-300">le bot réfléchit…</span>}
-              </span>
-            </div>
-            {gameOver && (
-              <button
-                type="button"
-                onClick={retryGame}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
-              >
-                <RotateCcw className="w-4 h-4" /> Recommencer la partie
-              </button>
-            )}
-          </div>
-        )}
-
-        {!finished && step.type === "move" && phase === "play" && hintLevel < 2 && (
-          <button
-            type="button"
-            onClick={askHint}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-100"
-          >
-            <Lightbulb className="w-4 h-4 text-amber-400" /> {hintLevel === 0 ? "Un indice" : "Montre-moi le coup"}
-          </button>
-        )}
-
-        {phase === "solved" && (
-          <button
-            type="button"
-            onClick={next}
-            autoFocus
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition"
-          >
-            {stepIdx + 1 < total ? "Continuer" : "Terminer la leçon"} <ArrowRight className="w-4 h-4" />
-          </button>
-        )}
-
-        {finished && (
-          <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-zinc-900 to-zinc-950 p-5 space-y-4 text-center">
-            <div className="mx-auto w-14 h-14 rounded-full bg-amber-500/15 ring-1 ring-amber-500/50 flex items-center justify-center">
-              {perfect ? <Sparkles className="w-7 h-7 text-amber-400" /> : <Check className="w-7 h-7 text-amber-400" />}
-            </div>
-            <div>
-              <p className="font-display text-lg font-black uppercase text-white">Leçon terminée</p>
-              <p className="text-sm text-zinc-400">
-                {perfect ? "Sans faute, sans indice." : `${total} étapes · ${mistakes.current} erreur${mistakes.current > 1 ? "s" : ""}`}
-              </p>
+        {finished ? (
+          <section aria-label={ending?.title ?? "Leçon terminée"} className="rounded-3xl bg-zinc-50 text-zinc-950 p-5 space-y-5">
+            <div className="flex items-center gap-4">
+              <Seal stamp className={`w-20 h-20 -rotate-6 ${perfect || ending ? "" : "seal-plain"}`} />
+              <div className="min-w-0">
+                <h2 className="font-display text-xl leading-tight !text-zinc-950">{ending?.title ?? (perfect ? "Sans une faute" : "Leçon terminée")}</h2>
+                <p className="text-sm text-zinc-700">
+                  {ending?.text ?? (perfect ? "Le cachet est à toi." : `${mistakes.current ? plural(mistakes.current, "erreur") : "Aucune erreur, mais un indice"}. Rejoue-la sans aide ni faute pour gagner le cachet.`)}
+                </p>
+              </div>
             </div>
             <div className="space-y-2">
               {onNext && (
-                <button
-                  type="button"
-                  onClick={onNext}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
-                >
-                  Leçon suivante <ArrowRight className="w-4 h-4" />
+                <button type="button" onClick={onNext} className={`${primary} !h-auto py-3 flex-col !gap-0`}>
+                  <span className="flex items-center gap-2">
+                    Leçon suivante <ArrowRight className="w-4 h-4" />
+                  </span>
+                  {nextTitle && <span className="text-sm font-normal">{nextTitle}</span>}
                 </button>
               )}
-              {onNext && nextTitle && <p className="text-xs text-zinc-500 -mt-1">{nextTitle}</p>}
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={restartLesson} className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-100">
+                <button type="button" onClick={restartLesson} className={`${secondary} !px-2 text-sm`}>
                   <RotateCcw className="w-4 h-4" /> Rejouer
                 </button>
-                <button type="button" onClick={onExit} className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-100">
-                  Les cours
+                <button type="button" onClick={onExit} className={`${onNext ? secondary : primary} !px-2 text-sm`}>
+                  {exitLabel}
                 </button>
               </div>
             </div>
-          </div>
+            <p className="text-sm italic text-zinc-600">« {line.text} » Maître Aurèle</p>
+          </section>
+        ) : (
+          <>
+            {/* Room for the longest text: the button below never moves while reading */}
+            <div className="lg:min-h-[9.5rem]">
+              <AureleSays line={line} />
+            </div>
+
+            {step.type === "move" && hintLevel >= 1 && phase !== "solved" && (
+              <p className="flex items-start gap-2.5 rounded-xl bg-amber-950/50 border border-amber-800/60 px-3.5 py-2.5 leading-snug text-amber-50">
+                <Lightbulb className="w-4 h-4 mt-1 shrink-0 text-amber-400" />
+                <span>{hintLevel >= 2 ? `${step.hint} Suis la flèche.` : step.hint}</span>
+              </p>
+            )}
+
+            {step.type === "quiz" && (
+              <div className="space-y-2">
+                {order.map((i, pos) => {
+                  const a = step.answers[i]!;
+                  const picked = chosen === i;
+                  const reveal = chosen !== null;
+                  const tone = !reveal
+                    ? "bg-zinc-900 border-white/15 hover:border-amber-500 hover:bg-zinc-800 text-zinc-100"
+                    : a.correct
+                      ? "bg-emerald-950/60 border-emerald-500/70 text-emerald-200"
+                      : picked
+                        ? "bg-red-950/50 border-red-500/60 text-red-100"
+                        : "bg-transparent border-white/5 text-zinc-500";
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      disabled={reveal}
+                      onClick={() => answer(i)}
+                      className={`w-full text-left flex items-center gap-3 px-3 py-2.5 min-h-[3.25rem] rounded-xl border leading-snug transition-colors ${tone}`}
+                    >
+                      <span className="w-7 h-7 rounded-lg bg-black/30 grid place-items-center text-sm font-bold shrink-0">
+                        {reveal && a.correct ? <Check className="w-4 h-4" aria-label="Bonne réponse" /> : reveal && picked ? <X className="w-4 h-4" aria-label="Ta réponse" /> : pos + 1}
+                      </span>
+                      <span className="flex-1">{a.text}</span>
+                    </button>
+                  );
+                })}
+                {chosen !== null && (
+                  <p ref={explained} className="scroll-mb-24 px-1 pt-1 leading-relaxed text-zinc-200">
+                    {step.answers[chosen]?.why ?? step.explain}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {step.type === "free" && free && (
+              <p className="flex justify-between text-sm text-zinc-300">
+                <span>
+                  Étoiles : <b className="text-white tabular-nums">{step.targets.length - free.left.length}</b> sur {step.targets.length}
+                </span>
+                <span>
+                  Coups : <b className="text-white tabular-nums">{free.moves}</b>
+                  {step.par !== undefined && ` (possible en ${step.par})`}
+                </span>
+              </p>
+            )}
+
+            {step.type === "game" && (
+              <p className="flex justify-between gap-3 text-sm text-zinc-300">
+                <span>
+                  {step.goal === "mate" ? "Mater" : step.goal === "promote" ? "Promouvoir un pion" : "Tenir sans être maté"}, bot {step.botElo.toLocaleString("fr-FR")}
+                </span>
+                <span className="whitespace-nowrap">
+                  {phase === "reply" ? <span className="text-amber-300">il réfléchit…</span> : <>Coup <b className="text-white tabular-nums">{myMoves()}</b> sur {step.moves}</>}
+                </span>
+              </p>
+            )}
+
+            {moves.length > 0 && step.type !== "free" && (
+              <MoveLine
+                moves={moves.map((m, i) => ({ san: m.san, ply: firstPly + i }))}
+                current={looking ? peek : moves.length - 1}
+                onPick={pickMove}
+                label="La ligne jusqu'ici"
+                className="order-last overflow-x-auto lg:flex-wrap lg:overflow-y-auto lg:max-h-32 [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0"
+              />
+            )}
+          </>
         )}
+
+        {action && (
+          <div className="sticky bottom-0 z-10 mt-auto lg:mt-0 lg:static -mx-4 px-4 lg:mx-0 lg:px-0 pt-2 pb-3 lg:py-0 bg-zinc-950 lg:bg-transparent">{action}</div>
+        )}
+        {!finished && <p className="order-last hidden lg:block text-xs text-zinc-500">← et → pour relire la ligne, Entrée pour continuer{step.type === "quiz" ? ", 1 à 4 pour répondre" : ""}.</p>}
       </aside>
-    </div>
+    </main>
   );
+}
+
+function Progress({ title, heading, total, done, at, onBack }: { title: string; heading?: boolean; total: number; done: number; at: number; onBack?: () => void }) {
+  const n = at < 0 ? total : at + 1;
+  return (
+    <>
+      <h1 className={heading ? "font-display text-2xl leading-tight text-white text-balance" : "font-semibold text-white truncate"}>{title}</h1>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={!onBack}
+          aria-label="Étape précédente"
+          title="Étape précédente"
+          className="-my-2 -ml-2 w-9 h-9 grid place-items-center rounded-lg text-zinc-300 hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+        <div className="flex-1 flex gap-[3px]" role="progressbar" aria-label="Avancement de la leçon" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className="h-1.5 flex-1 rounded-full bg-white/15 overflow-hidden">
+              <span className={`block h-full rounded-full origin-left transition-transform duration-300 motion-reduce:transition-none ${i < done ? "bg-amber-500" : "bg-zinc-400"}`} style={{ transform: `scaleX(${i < done ? 1 : i === at ? 0.35 : 0})` }} />
+            </span>
+          ))}
+        </div>
+        <span className="text-sm tabular-nums text-zinc-300">
+          {n}/{total}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** One ring leaving the square of a right answer. Drawn once, nothing for reduced motion. */
+function Ripple({ square, orientation }: { square: string; orientation: "white" | "black" }) {
+  const f = square.charCodeAt(0) - 97;
+  const r = Number(square[1]) - 1;
+  const x = orientation === "white" ? f : 7 - f;
+  const y = orientation === "white" ? 7 - r : r;
+  return <span aria-hidden="true" className="lesson-ripple" style={{ left: `${x * 12.5}%`, top: `${y * 12.5}%` }} />;
 }
 
 /** Ivory stars drawn over the board on the squares still to collect. */

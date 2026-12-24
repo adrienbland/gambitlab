@@ -60,7 +60,6 @@ export function BotPicker({
 
       {human !== null && human !== undefined && onHuman && (
         <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-zinc-950/60 px-3 py-2 cursor-pointer">
-          <input type="checkbox" checked={human} onChange={(e) => onHuman(e.target.checked)} className="mt-1 accent-amber-500" />
           <span className="min-w-0">
             <span className="block text-sm font-semibold text-zinc-100">Bot humain (Maia)</span>
             <span className="block text-xs text-zinc-400">
@@ -69,6 +68,7 @@ export function BotPicker({
                 : "Possible de 1 100 à 1 900 Elo seulement : ici, c'est le bot habituel qui joue."}
             </span>
           </span>
+          <input type="checkbox" role="switch" checked={human} onChange={(e) => onHuman(e.target.checked)} className="switch ml-auto" />
         </label>
       )}
 

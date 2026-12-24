@@ -434,7 +434,7 @@ export function StoryScreen({ look, onBack, onPlayBot }: { look: BoardLook; onBa
           className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 border border-white/10 px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200"
         >
           <Gauge className="w-3.5 h-3.5" /> Niveau Entraînement <strong className="text-zinc-100 tabular-nums">{fmt(r.r)}</strong>
-          {r.games < 20 && r.set && <span className="text-zinc-600">(provisoire)</span>}
+          {r.games < 20 && r.set && <span className="text-zinc-500">(provisoire)</span>}
         </button>
       </div>
       <h1 className="font-display text-3xl lg:text-4xl text-white">Histoire</h1>

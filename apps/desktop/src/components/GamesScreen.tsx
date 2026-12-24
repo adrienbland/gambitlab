@@ -7,13 +7,19 @@ import { BotPortrait } from "./bots/BotPortrait";
 import { PERSONAS } from "./bots/personas";
 const BOT_NAMES = Object.fromEntries(Object.values(PERSONAS).map((p) => [p.name, true]));
 import { serverUrlNow } from "../bridge/serverUrl";
-import { Bot, FileUp, Globe, Play, Search, Trash2, Users } from "lucide-react";
+import { Bot, ChevronRight, FileUp, Globe, Play, Search, Trash2, Users, X } from "lucide-react";
+import { INITIAL_FEN } from "@gambitlab/chess-core";
 import type { GameMode, SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
 import { MiniBoard } from "./MiniBoard";
 import { playedLevel } from "./GameSummary";
 import { cachedReviews } from "../bridge/reviewCache";
-import { Avatar, Btn, Card, SideDot } from "./ui";
+import { plain } from "./lessons/catalogue";
+import { openingFamily } from "./lessons/gameReport";
+import { plural } from "./lessons/parts";
+import { dayOf } from "./lessons/repertoire";
+import { OpeningTable, ResultBar } from "./OpeningTable";
+import { Avatar, Btn, SideDot } from "./ui";
 
 export const MODE_LABEL: Record<GameMode, string> = {
   bot: "Bot",
@@ -31,81 +37,50 @@ const CADENCES = [
 ] as const;
 
 const RESULT = {
-  win: { label: "Victoire", cls: "bg-emerald-500/15 text-emerald-300" },
-  loss: { label: "Défaite", cls: "bg-loss-500/15 text-loss-300" },
-  draw: { label: "Nulle", cls: "bg-zinc-700/50 text-zinc-200" },
+  win: { label: "Victoire", text: "text-emerald-300", bar: "bg-emerald-500" },
+  loss: { label: "Défaite", text: "text-loss-300", bar: "bg-loss-500" },
+  draw: { label: "Nulle", text: "text-zinc-200", bar: "bg-zinc-400" },
 } as const;
 
-export function GameRow({
-  game,
-  onReview,
-  onResume,
-  onDelete,
-}: {
-  game: SavedGameRecord;
-  onReview: (g: SavedGameRecord) => void;
-  onResume: (g: SavedGameRecord) => void;
-  onDelete?: (g: SavedGameRecord) => void;
-}) {
+/** "Aujourd'hui à 14:05", "Hier à 09:30", "21 décembre": when a game was played. `short`: without the time */
+export function playedWhen(g: Pick<SavedGameRecord, "timestamp" | "playedAt">, short = false): string {
+  if (!g.timestamp) return g.playedAt;
+  const at = new Date(g.timestamp);
+  const now = new Date();
+  const ago = dayOf(now.getTime()) - dayOf(g.timestamp);
+  const time = short ? "" : ` à ${at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+  if (ago <= 0) return `Aujourd'hui${time}`;
+  if (ago === 1) return `Hier${time}`;
+  if (ago < 7) return `${at.toLocaleDateString("fr-FR", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase())}${time}`;
+  return at.toLocaleDateString("fr-FR", { day: "numeric", month: "long", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+}
+
+/** One game on one line: the final position, the opponent, the result. The whole row opens it. */
+export function GameRow({ game, theme, fen, onOpen }: { game: SavedGameRecord; theme: BoardTheme; fen: string; onOpen: (g: SavedGameRecord) => void }) {
   const result = game.playerResult ? RESULT[game.playerResult] : null;
-  const canResume = game.inProgress && game.mode === "bot" && game.bot;
+  const acc = myAccuracy(game);
   return (
-    // On phones the buttons go under the text, so the names keep the full width
-    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 hover:border-zinc-600 transition">
-      <div className="min-w-0 space-y-1 basis-full sm:basis-auto">
-        <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100 min-w-0">
-          <OpponentAvatar game={game} size="w-6 h-6 text-[11px]" />
-          <SideDot side="white" /> <span className="truncate">{game.whiteName}</span>
-          <span className="text-zinc-500 font-normal">contre</span>
-          <SideDot side="black" /> <span className="truncate">{game.blackName}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-          <span className="px-1.5 py-0.5 rounded bg-zinc-800">{MODE_LABEL[game.mode]}</span>
-          {result && <span className={`px-1.5 py-0.5 rounded ${result.cls}`}>{result.label}</span>}
-          <span>{game.resultLabel}</span>
-          {game.openingName && <span className="truncate">{game.openingName}</span>}
-          {game.accuracy && (
-            <span>
-              Précision {game.accuracy.white}% / {game.accuracy.black}%
-            </span>
-          )}
-          <span className="text-zinc-500">{game.playedAt}</span>
-        </div>
-      </div>
-      <div className="flex gap-2 shrink-0 ml-auto">
-        {canResume ? (
-          <Btn kind="primary" onClick={() => onResume(game)}>
-            <Play className="w-4 h-4" /> Reprendre
-          </Btn>
-        ) : (
-          <Btn onClick={() => onReview(game)}>
-            <Search className="w-4 h-4" /> Résumé
-          </Btn>
-        )}
-        {onDelete && (
-          <Btn kind="ghost" title="Supprimer cette partie" onClick={() => onDelete(game)}>
-            <Trash2 className="w-4 h-4" />
-          </Btn>
-        )}
-      </div>
-    </div>
+    <button type="button" onClick={() => onOpen(game)} className="group w-full flex items-center gap-3.5 py-2.5 text-left">
+      <span className="w-14 shrink-0">
+        <MiniBoard fen={fen} theme={theme} flipped={game.playerColor === "black"} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 font-semibold text-white">
+          {game.playerColor && <SideDot side={game.playerColor} />}
+          <span className="truncate group-hover:underline underline-offset-4">{game.playerColor ? opponentOf(game) : `${game.whiteName} contre ${game.blackName}`}</span>
+        </span>
+        <span className="block text-sm text-zinc-400 truncate">{[game.openingName, MODE_LABEL[game.mode]].filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className={`block text-sm font-bold ${result?.text ?? "text-zinc-200"}`}>{result?.label ?? game.resultLabel}</span>
+        <span className="block text-sm text-zinc-400 tabular-nums">{acc === null ? "À analyser" : `${String(acc).replace(".", ",")} %`}</span>
+      </span>
+      <ChevronRight className="hidden sm:block w-5 h-5 shrink-0 text-zinc-500 group-hover:text-white" />
+    </button>
   );
 }
 
 const MODE_ICON: Record<GameMode, typeof Bot> = { bot: Bot, multiplayer: Users, chesscom: Globe, imported: FileUp };
-const PERIODS = ["Aujourd'hui", "Hier", "Cette semaine", "Ce mois-ci", "Plus ancien"] as const;
-
-/** "Aujourd'hui", "Hier"... from the game's timestamp */
-function periodOf(ts: number | undefined, now = new Date()): (typeof PERIODS)[number] {
-  if (!ts) return "Plus ancien";
-  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diff = Math.round((day(now) - day(new Date(ts))) / 86_400_000);
-  if (diff <= 0) return "Aujourd'hui";
-  if (diff === 1) return "Hier";
-  if (diff < 7) return "Cette semaine";
-  if (diff < 31) return "Ce mois-ci";
-  return "Plus ancien";
-}
 
 /** Opponent's side of the record: the name that is not the player's */
 export const opponentOf = (g: SavedGameRecord) => (g.playerColor === "black" ? g.whiteName : g.blackName);
@@ -194,80 +169,88 @@ export function GameCard({
       icon: TrashIcon,
       danger: true,
       hidden: !onDelete,
-      onClick: () => window.confirm("Supprimer cette partie ?") && onDelete?.(game),
+      onClick: () => onDelete?.(game),
     },
   ]);
+  const label = result?.label ?? (game.inProgress ? "En cours" : game.resultLabel);
   return (
-    <article
-      {...menu}
-      className={`group rounded-2xl border-2 bg-zinc-900/70 hover:brightness-110 transition overflow-hidden flex flex-col ${
-        game.playerResult === "win"
-          ? "border-emerald-500/70"
-          : game.playerResult === "loss"
-            ? "border-loss-500/70"
-            : game.playerResult === "draw"
-              ? "border-zinc-400/60"
-              : "border-amber-500/50"
-      }`}
-    >
-      <button type="button" title="Voir le résumé de la partie" onClick={() => (canResume ? onResume(game) : onReview(game))} className="relative block text-left">
-        <MiniBoard fen={fen} theme={theme} flipped={game.playerColor === "black"} />
-        <span className={`absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md text-xs font-bold backdrop-blur ${result ? result.cls : "bg-amber-500/20 text-amber-200"} bg-zinc-950/70`}>
-          {result ? result.label : game.inProgress ? "En cours" : game.resultLabel}
+    <article {...menu} className="group rounded-2xl border border-white/10 bg-zinc-900/80 hover:border-white/25 transition-colors overflow-hidden flex flex-col">
+      <button type="button" title={canResume ? "Reprendre la partie" : "Voir le résumé de la partie"} onClick={() => (canResume ? onResume(game) : onReview(game))} className="flex-1 flex flex-col text-left focus-visible:-outline-offset-2">
+        <span className="block w-full [&_.mini-board]:rounded-none">
+          <MiniBoard fen={fen} theme={theme} flipped={game.playerColor === "black"} />
         </span>
-        {level ? (
-          <span
-            title={usualElo ? `Niveau joué estimé, ton Elo habituel : ${usualElo}` : "Niveau joué estimé"}
-            className={`absolute top-2 right-2 z-10 px-2 py-0.5 rounded-md text-xs font-semibold bg-zinc-950/80 ${
-              usualElo && level - usualElo >= 150 ? "text-emerald-300" : usualElo && usualElo - level >= 150 ? "text-red-300" : "text-white"
-            }`}
-          >
-            ≈ {level.toLocaleString("fr-FR")}
-            {usualElo ? ` (${level - usualElo >= 0 ? "+" : "−"}${Math.abs(level - usualElo)})` : ""}
+        <span className={`block w-full h-1 ${result?.bar ?? "bg-amber-500"}`} />
+        <span className="w-full p-3 pb-1 flex flex-col gap-1.5">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+            <b className={result?.text ?? "text-amber-300"}>{label}</b>
+            {level ? (
+              <span
+                title={usualElo ? `Niveau joué estimé, ton Elo habituel : ${usualElo}` : "Niveau joué estimé"}
+                className={`tabular-nums font-semibold ${usualElo && level - usualElo >= 150 ? "text-emerald-300" : usualElo && usualElo - level >= 150 ? "text-red-300" : "text-zinc-200"}`}
+              >
+                ≈ {level.toLocaleString("fr-FR")}
+                {usualElo ? ` (${level - usualElo >= 0 ? "+" : "−"}${Math.abs(level - usualElo)})` : ""}
+              </span>
+            ) : acc !== null ? (
+              <span className="tabular-nums text-zinc-200" title="Ta précision">
+                {String(acc).replace(".", ",")} %
+              </span>
+            ) : null}
           </span>
-        ) : acc !== null ? (
-          <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-md text-xs font-semibold bg-zinc-950/80 text-white">
-            {String(acc).replace(".", ",")} %
+          <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-white">
+            <OpponentAvatar game={game} />
+            <span className="truncate">{opponentOf(game)}</span>
+            {game.playerColor && (
+              <span className="ml-auto flex" title={game.playerColor === "white" ? "Tu avais les blancs" : "Tu avais les noirs"}>
+                <SideDot side={game.playerColor} />
+              </span>
+            )}
           </span>
-        ) : null}
+          <span className="block text-sm text-zinc-400 truncate">{game.openingName ?? "Ouverture inconnue"}</span>
+        </span>
       </button>
-      <div className="p-3 space-y-1.5 flex-1 flex flex-col">
-        <p className="flex items-center gap-2 min-w-0 text-sm font-semibold text-white">
-          <OpponentAvatar game={game} />
-          {game.playerColor && <SideDot side={game.playerColor} />}
-          <span className="text-zinc-400 font-normal shrink-0">contre</span>
-          <span className="truncate">{opponentOf(game)}</span>
-        </p>
-        <p className="text-xs text-zinc-400 truncate">{game.openingName ?? "Ouverture inconnue"}</p>
-        <div className="mt-auto flex items-center gap-2 pt-1.5 text-xs text-zinc-500">
-          <span className="inline-flex items-center gap-1">
-            <Icon className="w-3.5 h-3.5" /> {MODE_LABEL[game.mode]}
-          </span>
-          {game.rated === false && <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">Amicale</span>}
-          <span className="truncate">{game.playedAt}</span>
-          <span className="ml-auto flex gap-1">
-            {canResume && (
-              <button type="button" title="Reprendre" onClick={() => onResume?.(game)} className="p-1.5 rounded-lg text-amber-400 hover:bg-zinc-800">
-                <Play className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {onDelete && (
-              <button type="button" title="Supprimer" onClick={() => onDelete(game)} className="p-1.5 rounded-lg hover:bg-zinc-800 hover:text-red-300">
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </span>
-        </div>
+      <div className="flex items-center gap-1.5 pl-3 pr-1.5 pb-1.5 min-h-10 text-xs text-zinc-400">
+        <Icon className="w-3.5 h-3.5 shrink-0" aria-label={MODE_LABEL[game.mode]} />
+        <span className="truncate" title={game.playedAt}>
+          {playedWhen(game, true)}
+        </span>
+        {game.rated === false && <span className="shrink-0 text-zinc-300">Amicale</span>}
+        {onDelete && (
+          <button type="button" title="Supprimer" aria-label="Supprimer cette partie" onClick={() => onDelete(game)} className="ml-auto shrink-0 w-9 h-9 grid place-items-center rounded-lg hover:bg-zinc-800 hover:text-red-300">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </article>
   );
 }
+
+/** The list as it was left: a summary's "Retour" comes back to the same games */
+interface ListState {
+  view: "games" | "openings";
+  mode: GameMode | "all";
+  outcome: "all" | "win" | "loss" | "draw" | "playing";
+  rated: "all" | "rated" | "casual";
+  cadence: string;
+  query: string;
+  opening: { name: string; side: "white" | "black" } | null;
+  limit: number;
+}
+const START: ListState = { view: "games", mode: "all", outcome: "all", rated: "all", cadence: "all", query: "", opening: null, limit: 24 };
+let left = START;
+/** The next visit opens on the results by opening */
+export const showOpenings = () => {
+  left = { ...START, view: "openings" };
+};
 
 export function GamesScreen({
   games,
   onReview,
   onResume,
   onDelete,
+  onImport,
+  onPlay,
+  onCourse,
   boardTheme,
   finalFen,
   usualElo,
@@ -282,15 +265,16 @@ export function GamesScreen({
   onReview: (g: SavedGameRecord) => void;
   onResume: (g: SavedGameRecord) => void;
   onDelete: (g: SavedGameRecord) => void;
+  /** Opens a .pgn file */
+  onImport: () => void;
+  onPlay: () => void;
+  onCourse: (course: string) => void;
   boardTheme: BoardTheme;
   finalFen: (g: SavedGameRecord) => string;
 }) {
-  const [mode, setMode] = useState<GameMode | "all">("all");
-  const [outcome, setOutcome] = useState<"all" | "win" | "loss" | "draw" | "playing">("all");
-  const [rated, setRated] = useState<"all" | "rated" | "casual">("all");
-  const [cadence, setCadence] = useState<string>("all");
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(24);
+  const [state, setState] = useState<ListState>(left);
+  const set = (patch: Partial<ListState>) => setState((s) => (left = { ...s, limit: START.limit, ...patch }));
+  const { view, mode, outcome, rated, cadence, query, opening, limit } = state;
   // Level played in each game already analysed on this device
   const levels = useMemo(() => {
     const reviews = cachedReviews(games.map((g) => g.pgn));
@@ -302,148 +286,224 @@ export function GamesScreen({
     }
     return out;
   }, [games]);
-  const q = query.trim().toLowerCase();
-  const shown = games.filter(
-    (g) =>
-      (mode === "all" ? !(hideBots && g.mode === "bot") : g.mode === mode) &&
-      (outcome === "all" || (outcome === "playing" ? g.inProgress : g.playerResult === outcome)) &&
-      (mode !== "chesscom" || rated === "all" || g.rated === (rated === "rated")) &&
-      (mode !== "chesscom" || cadence === "all" || g.resultLabel === cadence) &&
-      (!q || `${g.whiteName} ${g.blackName} ${g.openingName ?? ""}`.toLowerCase().includes(q)),
-  );
-  // Summary of what is shown: results and the player's average accuracy
+  /** Every filter but the result: the results bar counts these, and filters them */
+  const base = useMemo(() => {
+    const q = plain(query.trim());
+    return games.filter(
+      (g) =>
+        (mode === "all" ? !(hideBots && g.mode === "bot") : g.mode === mode) &&
+        (mode !== "chesscom" || rated === "all" || g.rated === (rated === "rated")) &&
+        (mode !== "chesscom" || cadence === "all" || g.resultLabel === cadence) &&
+        (!opening || (g.playerColor === opening.side && !!g.openingName && openingFamily(g.openingName) === opening.name)) &&
+        (!q || plain(`${g.whiteName} ${g.blackName} ${g.openingName ?? ""}`).includes(q)),
+    );
+  }, [games, mode, hideBots, rated, cadence, opening, query]);
+  const shown = outcome === "all" ? base : base.filter((g) => (outcome === "playing" ? g.inProgress : g.playerResult === outcome));
   const stats = useMemo(() => {
-    const done = shown.filter((g) => g.playerResult);
-    const count = (r: string) => done.filter((g) => g.playerResult === r).length;
-    const accs = shown.map(myAccuracy).filter((a): a is number => a !== null);
-    const w = count("win");
-    const d = count("draw");
+    const count = (r: string) => base.filter((g) => g.playerResult === r).length;
+    const accs = base.map(myAccuracy).filter((a): a is number => a !== null);
+    const [w, d, l] = [count("win"), count("draw"), count("loss")];
+    const total = w + d + l;
     return {
       w,
       d,
-      l: count("loss"),
-      total: done.length,
-      score: done.length ? Math.round(((w + d / 2) / done.length) * 100) : 0,
+      l,
+      total,
+      playing: base.filter((g) => g.inProgress).length,
+      score: total ? Math.round(((w + d / 2) / total) * 100) : 0,
       accuracy: accs.length ? Math.round((accs.reduce((a, b) => a + b, 0) / accs.length) * 10) / 10 : null,
     };
-  }, [shown]);
-  const groups = PERIODS.map((p) => ({ p, list: shown.slice(0, limit).filter((g) => periodOf(g.timestamp) === p) })).filter((g) => g.list.length);
+  }, [base]);
+  const sources = (["bot", "multiplayer", "chesscom", "imported"] as const).filter((m) => m === mode || games.some((g) => g.mode === m));
+  const filtered = mode !== "all" || outcome !== "all" || query.trim() !== "" || !!opening;
   const chip = (active: boolean) =>
-    `px-3 py-1.5 rounded-lg text-sm transition ${active ? "bg-amber-500 text-white font-bold" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"}`;
+    `shrink-0 whitespace-nowrap px-3.5 h-10 rounded-xl text-sm font-semibold transition-colors ${active ? "bg-amber-500 text-white" : "bg-zinc-900 text-zinc-200 hover:bg-zinc-800"}`;
+  const row = "flex gap-1.5 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap [scrollbar-width:none]";
+
+  if (games.length === 0)
+    return (
+      <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6">
+        <h1 className="sr-only sm:not-sr-only font-display text-3xl lg:text-4xl text-white">Mes parties</h1>
+        <div className="sm:mt-6 rounded-3xl border border-dashed border-white/15 px-5 py-12 flex flex-col items-center gap-4 text-center">
+          <span className="w-36">
+            <MiniBoard fen={INITIAL_FEN} theme={boardTheme} />
+          </span>
+          <p className="max-w-md text-zinc-300">Chaque partie jouée arrive ici toute seule, avec son résumé et tes erreurs à rejouer.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Btn kind="primary" onClick={onPlay}>
+              <Play className="w-4 h-4" /> Jouer une partie
+            </Btn>
+            <Btn onClick={onImport}>
+              <FileUp className="w-4 h-4" /> Ouvrir un .pgn
+            </Btn>
+          </div>
+        </div>
+      </div>
+    );
 
   return (
-    <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl text-white">Mes parties</h1>
-          <p className="text-sm text-zinc-400">{shown.length} partie{shown.length > 1 ? "s" : ""} · clique une partie pour voir son résumé</p>
-        </div>
-        <label className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <input
-            className="rounded-xl bg-zinc-950 border border-zinc-800 pl-9 pr-3 py-2 text-sm w-64 max-w-full"
-            placeholder="Adversaire ou ouverture"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-      </div>
-
-      {stats.total > 0 && (
-        <Card className="!p-4 grid sm:grid-cols-[1fr_auto_auto] gap-4 items-center">
-          <div className="space-y-1.5">
-            <div className="flex h-3 rounded-full overflow-hidden bg-zinc-800">
-              <span className="bg-emerald-500" style={{ width: `${(stats.w / stats.total) * 100}%` }} />
-              <span className="bg-zinc-400" style={{ width: `${(stats.d / stats.total) * 100}%` }} />
-              <span className="bg-loss-500" style={{ width: `${(stats.l / stats.total) * 100}%` }} />
-            </div>
-            <p className="text-xs text-zinc-400">
-              <span className="text-emerald-400 font-semibold">{stats.w} victoire{stats.w > 1 ? "s" : ""}</span> ·{" "}
-              {stats.d} nulle{stats.d > 1 ? "s" : ""} · <span className="text-loss-400 font-semibold">{stats.l} défaite{stats.l > 1 ? "s" : ""}</span>
-            </p>
-          </div>
-          <div className="text-center px-3">
-            <p className="text-2xl font-black text-white">{stats.score} %</p>
-            <p className="text-xs text-zinc-500">des points</p>
-          </div>
-          <div className="text-center px-3">
-            <p className="text-2xl font-black text-white">{stats.accuracy === null ? "—" : `${String(stats.accuracy).replace(".", ",")} %`}</p>
-            <p className="text-xs text-zinc-500">précision moyenne</p>
-          </div>
-        </Card>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {(["all", "bot", "multiplayer", "chesscom", "imported"] as const).map((m) => (
-          <button key={m} type="button" onClick={() => setMode(m)} className={chip(mode === m)}>
-            {m === "all" ? "Toutes" : MODE_LABEL[m]}
-          </button>
-        ))}
-        {onHideBots && mode === "all" && (
-          <button type="button" aria-pressed={hideBots} onClick={() => onHideBots(!hideBots)} className={chip(hideBots)}>
-            Sans les bots
-          </button>
-        )}
-        <span className="w-px bg-zinc-800 mx-1" />
-        {(
-          [
-            ["all", "Tous résultats"],
-            ["win", "Victoires"],
-            ["draw", "Nulles"],
-            ["loss", "Défaites"],
-            ["playing", "En cours"],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setOutcome(id)} className={chip(outcome === id)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {mode === "chesscom" && (
-        <div className="flex flex-wrap gap-2 -mt-3" aria-label="Filtres Chess.com">
+    <div className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-5 lg:py-8 space-y-5">
+      <h1 className="sr-only sm:not-sr-only font-display text-3xl lg:text-4xl text-white">Mes parties</h1>
+      <div className="!mt-0 sm:!mt-5 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex rounded-xl bg-zinc-900 p-1" role="group" aria-label="Affichage">
           {(
             [
-              ["all", "Classées et amicales"],
-              ["rated", "Classées"],
-              ["casual", "Amicales"],
+              ["games", "Parties"],
+              ["openings", "Ouvertures"],
             ] as const
           ).map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setRated(id)} className={chip(rated === id)}>
-              {label}
-            </button>
-          ))}
-          <span className="w-px bg-zinc-800 mx-1" />
-          {[["all", "Toutes cadences"] as const, ...CADENCES].map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setCadence(id)} className={chip(cadence === id)}>
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              onClick={() => set({ view: id })}
+              className={`flex-1 h-9 px-4 rounded-lg text-sm font-semibold transition-colors ${view === id ? "bg-zinc-100 text-zinc-950" : "text-zinc-300 hover:text-white"}`}
+            >
               {label}
             </button>
           ))}
         </div>
+        <label className="relative sm:ml-auto sm:w-72">
+          <span className="sr-only">Chercher un adversaire ou une ouverture</span>
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+          <input
+            type="search"
+            className="w-full h-11 rounded-xl bg-zinc-900 border border-white/15 pl-10 pr-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-500"
+            placeholder="Adversaire ou ouverture"
+            value={query}
+            onChange={(e) => set({ query: e.target.value })}
+          />
+        </label>
+        <Btn className="hidden sm:flex h-11" onClick={onImport}>
+          <FileUp className="w-4 h-4" /> Ouvrir un .pgn
+        </Btn>
+      </div>
+
+      <div className={row} role="group" aria-label="Origine des parties">
+        <button type="button" aria-pressed={mode === "all"} onClick={() => set({ mode: "all" })} className={chip(mode === "all")}>
+          Toutes
+        </button>
+        {sources.map((m) => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => set({ mode: m })} className={chip(mode === m)}>
+            {MODE_LABEL[m]}
+          </button>
+        ))}
+        {onHideBots && mode === "all" && sources.includes("bot") && sources.length > 1 && (
+          <label className="shrink-0 whitespace-nowrap flex items-center gap-2.5 pl-3 h-10 text-sm text-zinc-300 cursor-pointer">
+            <input type="checkbox" role="switch" className="switch" checked={hideBots} onChange={(e) => onHideBots(e.target.checked)} />
+            Sans les bots
+          </label>
+        )}
+      </div>
+      {mode === "chesscom" && (
+        <div className={`${row} !mt-2`} role="group" aria-label="Filtres Chess.com">
+          <select aria-label="Classées ou amicales" className={SELECT} value={rated} onChange={(e) => set({ rated: e.target.value as ListState["rated"] })}>
+            <option value="all">Classées et amicales</option>
+            <option value="rated">Classées</option>
+            <option value="casual">Amicales</option>
+          </select>
+          <select aria-label="Cadence" className={SELECT} value={cadence} onChange={(e) => set({ cadence: e.target.value })}>
+            <option value="all">Toutes cadences</option>
+            {CADENCES.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
 
-      {shown.length === 0 ? (
-        <Card>
-          <p className="text-sm text-zinc-400 text-center">Aucune partie ici. Chaque partie jouée est enregistrée automatiquement.</p>
-        </Card>
+      {view === "openings" ? (
+        <OpeningTable games={base} onGames={(name, side) => set({ view: "games", opening: { name, side }, outcome: "all" })} onCourse={onCourse} />
       ) : (
         <>
-          {groups.map(({ p, list }) => (
-            <section key={p} className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">{p}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {list.map((g) => (
+          {opening && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-200">
+              <span className="flex items-center gap-2 font-semibold text-white">
+                <SideDot side={opening.side} /> {opening.name}
+              </span>
+              <button type="button" onClick={() => set({ opening: null })} className="inline-flex items-center gap-1 text-sm text-zinc-300 hover:text-white underline underline-offset-4">
+                Toutes les ouvertures
+              </button>
+            </p>
+          )}
+
+          {/* The results: a summary, and the filter by result */}
+          {stats.total + stats.playing > 0 && (
+            <div className="space-y-2.5">
+              {stats.total > 0 && <ResultBar c={{ games: stats.total, wins: stats.w, draws: stats.d, losses: stats.l }} className="h-2.5" />}
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2" role="group" aria-label="Résultat">
+                {(
+                  [
+                    ["win", stats.w, "victoire", "bg-emerald-500"],
+                    ["draw", stats.d, "nulle", "bg-zinc-400"],
+                    ["loss", stats.l, "défaite", "bg-loss-500"],
+                    ["playing", stats.playing, "en cours", "bg-amber-500"],
+                  ] as const
+                ).map(([id, n, word, dot]) =>
+                  n || outcome === id ? (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={outcome === id}
+                      title={outcome === id ? "Voir tous les résultats" : "Ne voir que ces parties"}
+                      onClick={() => set({ outcome: outcome === id ? "all" : id })}
+                      className={`inline-flex items-center gap-2 h-9 px-3 rounded-lg text-sm transition-colors ${outcome === id ? "bg-zinc-100 text-zinc-950 font-semibold" : "text-zinc-200 hover:bg-zinc-800"}`}
+                    >
+                      <span className={`w-2.5 h-2.5 rounded-full ${dot}`} />
+                      <span className="tabular-nums">{id === "playing" ? `${n} ${word}` : plural(n, word)}</span>
+                      {outcome === id && <X className="w-3.5 h-3.5" />}
+                    </button>
+                  ) : null,
+                )}
+                {stats.total > 0 && (
+                  <p className="w-full sm:w-auto sm:ml-auto px-3 sm:px-0 text-sm text-zinc-400">
+                    <b className="text-white tabular-nums">{stats.score} %</b> des points
+                    {stats.accuracy !== null && (
+                      <>
+                        , précision moyenne <b className="text-white tabular-nums">{String(stats.accuracy).replace(".", ",")} %</b>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {shown.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center space-y-3">
+              <p className="text-zinc-300">Aucune partie ne correspond.</p>
+              {(filtered || hideBots) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    set({ ...START });
+                    if (hideBots) onHideBots?.(false);
+                  }}
+                  className="text-sm text-zinc-200 hover:text-white underline underline-offset-4"
+                >
+                  Voir toutes les parties
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 lg:gap-4">
+                {shown.slice(0, limit).map((g) => (
                   <GameCard key={g.id} level={levels.get(g.id)} usualElo={usualElo} game={g} theme={boardTheme} fen={finalFen(g)} onReview={onReview} onResume={onResume} onDelete={onDelete} />
                 ))}
               </div>
-            </section>
-          ))}
-          {shown.length > limit && (
-            <Btn className="w-full" onClick={() => setLimit((l) => l + 24)}>
-              Afficher plus ({shown.length - limit} restantes)
-            </Btn>
+              {shown.length > limit && (
+                <Btn className="w-full" onClick={() => set({ limit: limit + 24 })}>
+                  Afficher plus ({shown.length - limit} restantes)
+                </Btn>
+              )}
+            </>
           )}
         </>
       )}
     </div>
   );
 }
+
+const SELECT = "h-10 rounded-xl bg-zinc-900 border border-white/15 pl-3 pr-8 text-sm text-zinc-100 focus:outline-none focus:border-amber-500";

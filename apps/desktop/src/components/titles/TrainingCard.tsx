@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Crown, Flame, Star } from "lucide-react";
-import { LESSON_COUNT, STORY_LEVEL_COUNT, type PuzzleStats, type StorySummary } from "@gambitlab/protocol";
+import { STORY_LEVEL_COUNT, type PuzzleStats, type StorySummary } from "@gambitlab/protocol";
 import { loadStoryProgress } from "../story";
 import { levelsDone, starTotals } from "../story/progress";
+import { COURSES } from "../lessons/courses";
 import { loadProgress as loadLessonProgress } from "../lessons/progress";
 import { authed } from "../../bridge/account";
 import { Card } from "../ui";
@@ -28,7 +29,7 @@ export function TrainingCard({ serverUrl, signedIn }: { serverUrl?: string; sign
     bosses: BOSSES.filter(([id]) => won(id)).map(([, n]) => n),
     level: p.entrainementLevel.set ? p.entrainementLevel.r : null,
     lessonsDone: Object.keys(loadLessonProgress().done).length,
-    lessonCount: LESSON_COUNT,
+    lessonCount: COURSES.reduce((n, c) => n + (c.soon ? 0 : c.lessons.length), 0),
   };
   const [puzzles, setPuzzles] = useState<PuzzleStats | null>(null);
   useEffect(() => {
@@ -89,7 +90,7 @@ export function StorySummaryCard({ summary, puzzles }: { summary: StorySummary; 
         <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
           <p className="text-[11px] uppercase tracking-wider text-zinc-500">Séries et cours</p>
           <p className="flex items-center gap-2 text-sm text-zinc-100">
-            <Flame className={`w-4 h-4 ${streak > 0 ? "text-orange-400" : "text-zinc-600"}`} />
+            <Flame className={`w-4 h-4 ${streak > 0 ? "text-orange-400" : "text-zinc-500"}`} />
             {streak > 0 ? `${streak} jour${streak > 1 ? "s" : ""} d'affilée` : "Pas de série en cours"}
             {puzzles && puzzles.dailyBest > 0 && <span className="text-xs text-zinc-500">· record {puzzles.dailyBest}</span>}
           </p>

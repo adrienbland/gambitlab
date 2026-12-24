@@ -1,5 +1,5 @@
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { Bot, BookOpen, Check, FileUp, Flame, Globe, Lock, Pencil, Target, Trophy, Users } from "lucide-react";
+import { Bot, BookOpen, Check, FileUp, Globe, Lock, Pencil, Target, Trophy, Users } from "lucide-react";
 import type { PlayerProfile, ProfileInsights, PuzzleStats, ResultCount, StorySummary } from "@gambitlab/protocol";
 import { rarityOf, TitleAura, TitleButton, TitleTag } from "./titles/Titles";
 import { TitleStage } from "./titles/MythicFx";
@@ -8,6 +8,8 @@ import { StorySummaryCard, TrainingCard } from "./titles/TrainingCard";
 import type { SavedGameRecord } from "../bridge/storage";
 import type { BoardTheme } from "./Board2D";
 import { GameCard } from "./GamesScreen";
+import { ResultBar } from "./OpeningTable";
+import { plural } from "./lessons/parts";
 import { Avatar, Card } from "./ui";
 
 const MODES: Array<{ id: string; label: string; icon: typeof Bot }> = [
@@ -18,21 +20,9 @@ const MODES: Array<{ id: string; label: string; icon: typeof Bot }> = [
 ];
 const STREAK = { win: "victoire", loss: "défaite", draw: "nulle" } as const;
 
-const pct = (n: number, total: number) => (total ? `${(n / total) * 100}%` : "0%");
 const score = (c: ResultCount) => (c.games ? Math.round(((c.wins + c.draws / 2) / c.games) * 100) : 0);
 const monthYear = (ts: number) => new Date(ts).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const dayMonth = (ts: number) => new Date(ts).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
-
-/** Green / grey / red bar of a set of results */
-function ResultBar({ c, thick = false }: { c: ResultCount; thick?: boolean }) {
-  return (
-    <div className={`flex ${thick ? "h-3" : "h-2"} rounded-full overflow-hidden bg-zinc-800`}>
-      <span className="bg-emerald-500" style={{ width: pct(c.wins, c.games) }} />
-      <span className="bg-zinc-400" style={{ width: pct(c.draws, c.games) }} />
-      <span className="bg-loss-500" style={{ width: pct(c.losses, c.games) }} />
-    </div>
-  );
-}
 
 function Tile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -40,6 +30,17 @@ function Tile({ label, value, hint }: { label: string; value: string | number; h
       <div className="text-2xl font-black text-white">{value}</div>
       <div className="text-xs text-zinc-400">{label}</div>
       {hint && <div className="text-[11px] text-zinc-500 mt-0.5">{hint}</div>}
+    </div>
+  );
+}
+
+/** One figure on a card that already has its frame */
+function Figure({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="order-2 text-sm text-zinc-300">{label}</dt>
+      <dd className="order-1 text-2xl font-black text-white tabular-nums">{value}</dd>
+      {hint && <dd className="order-3 text-xs text-zinc-400">{hint}</dd>}
     </div>
   );
 }
@@ -67,6 +68,7 @@ export function PlayerPage({
   onBack,
   boardTheme,
   finalFen,
+  onOpenings,
 }: {
   name: string;
   /** The #number after the pseudo */
@@ -92,6 +94,8 @@ export function PlayerPage({
   onBack: () => void;
   boardTheme: BoardTheme;
   finalFen: (g: SavedGameRecord) => string;
+  /** Own page: every opening, with its games and its course */
+  onOpenings?: () => void;
 }) {
   const s = profile.stats;
   const total: ResultCount = { games: s.games, wins: s.wins, draws: s.draws, losses: s.losses };
@@ -199,30 +203,42 @@ export function PlayerPage({
 
       {/* Figures */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Sur GambitLab</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Tile label="Parties" value={s.games} />
-          <Tile label="Victoires" value={s.wins} />
-          <Tile label="Nulles" value={s.draws} />
-          <Tile label="Défaites" value={s.losses} />
-        </div>
-        {s.games > 0 && (
-          <Card className="!p-4 space-y-3">
-            <ResultBar c={total} thick />
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <Tile label="des points" value={`${score(total)} %`} />
-              <Tile
+        <h2 className="font-display text-xl text-white">Sur GambitLab</h2>
+        {s.games === 0 ? (
+          <p className="text-sm text-zinc-400">Aucune partie terminée pour l'instant.</p>
+        ) : (
+          <Card className="!p-4 sm:!p-5 space-y-5">
+            <div className="space-y-2.5">
+              <ResultBar c={total} className="h-3" />
+              <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-zinc-300">
+                <span className="text-white font-semibold">{plural(s.games, "partie")}</span>
+                {(
+                  [
+                    [s.wins, "victoire", "bg-emerald-500"],
+                    [s.draws, "nulle", "bg-zinc-400"],
+                    [s.losses, "défaite", "bg-loss-500"],
+                  ] as const
+                ).map(([n, word, dot]) => (
+                  <span key={word} className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${dot}`} /> {plural(n, word)}
+                  </span>
+                ))}
+              </p>
+            </div>
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-5">
+              <Figure label="des points" value={`${score(total)} %`} />
+              <Figure
                 label="précision moyenne"
                 value={insights?.accuracy != null ? `${String(insights.accuracy).replace(".", ",")} %` : "—"}
-                hint={insights?.analysed ? `sur ${insights.analysed} partie${insights.analysed > 1 ? "s" : ""} analysée${insights.analysed > 1 ? "s" : ""}` : "aucune partie analysée"}
+                hint={insights?.analysed ? `sur ${plural(insights.analysed, "partie analysée", "parties analysées")}` : "aucune partie analysée"}
               />
-              <Tile
+              <Figure
                 label="série en cours"
                 value={insights?.streak ? insights.streak.count : "—"}
                 hint={insights?.streak ? `${STREAK[insights.streak.result]}${insights.streak.count > 1 ? "s" : ""} d'affilée` : undefined}
               />
-              <Tile label="meilleure série" value={insights?.bestWinStreak ?? "—"} hint="victoires d'affilée" />
-            </div>
+              <Figure label="meilleure série" value={insights?.bestWinStreak ?? "—"} hint="victoires d'affilée" />
+            </dl>
           </Card>
         )}
       </section>
@@ -231,7 +247,7 @@ export function PlayerPage({
 
       {puzzles && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Problèmes</h2>
+          <h2 className="font-display text-xl text-white">Problèmes</h2>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <Tile label="classement" value={puzzles.rating} hint={puzzles.games < 20 ? "provisoire" : undefined} />
             <Tile label="résolus" value={puzzles.solved} />
@@ -270,6 +286,11 @@ export function PlayerPage({
             <Card className="space-y-3">
               <h2 className="flex items-center gap-2 font-bold text-white">
                 <Target className="w-4 h-4 text-amber-400" /> Ouvertures les plus jouées
+                {onOpenings && (
+                  <button type="button" onClick={onOpenings} className="ml-auto shrink-0 text-sm font-normal text-zinc-300 hover:text-white underline underline-offset-4">
+                    Voir toutes
+                  </button>
+                )}
               </h2>
               {insights!.openings.map((o) => (
                 <div key={o.name} className="space-y-1.5">
@@ -289,12 +310,9 @@ export function PlayerPage({
 
       {/* Last games */}
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-          <Flame className="w-4 h-4" /> Dernières parties
-        </h2>
+        <h2 className="font-display text-xl text-white">Dernières parties</h2>
         {games && games.length > 0 ? (
           <>
-            <p className="text-xs text-zinc-500">Clique une partie pour voir son résumé, puis l'analyse coup par coup.</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {games.map((g) => (
                 <GameCard key={g.id} game={g} theme={boardTheme} fen={finalFen(g)} onReview={onOpenGame} />

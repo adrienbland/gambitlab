@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, Dumbbell, Loader2, Search } from "lucide-react";
+import { ArrowLeft, Dumbbell, Loader2, RotateCcw, Search } from "lucide-react";
 import type { GameReviewResponse, ReviewedPly } from "@gambitlab/protocol";
 import type { SavedGameRecord } from "../bridge/storage";
 import { BadgeIcon, type BoardTheme } from "./Board2D";
+import { playedWhen } from "./GamesScreen";
 import { MiniBoard } from "./MiniBoard";
 import { EvalGraph } from "./EvalGraph";
 import { Btn, Card, SideDot } from "./ui";
@@ -116,6 +117,9 @@ export function GameSummary({
   usualElo,
   avatars,
   onTrain,
+  opening,
+  finalFen,
+  onRetry,
 }: {
   review: GameReviewResponse | null;
   loading: boolean;
@@ -136,12 +140,18 @@ export function GameSummary({
   avatars?: { me: ReactNode; opp: ReactNode };
   /** Targeted exercises: opens the puzzles of this theme */
   onTrain?: (theme: string) => void;
+  /** The game next to the course of its opening, when there is one */
+  opening?: ReactNode;
+  /** Shown while the review is missing: the end of the game */
+  finalFen?: string;
+  onRetry?: () => void;
 }) {
   /** Exercises whose answer the player chose to see */
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const header = (
     <div className="flex flex-wrap items-center gap-3">
-      <Btn kind="ghost" onClick={onBack}>
+      {/* On a phone, the top bar has its own */}
+      <Btn kind="ghost" className="hidden sm:flex" onClick={onBack}>
         <ArrowLeft className="w-4 h-4" /> Retour
       </Btn>
       {avatars && (
@@ -151,13 +161,12 @@ export function GameSummary({
         </div>
       )}
       <div className="min-w-0">
-        <p className="text-xs uppercase tracking-wide text-zinc-500">Résumé de la partie</p>
-        <h1 className="font-display text-2xl text-white truncate">
+        <h1 className="font-display text-xl sm:text-2xl leading-tight text-white text-balance">
           {record ? `${record.whiteName} contre ${record.blackName}` : review ? `${review.headers.white} contre ${review.headers.black}` : "Partie"}
         </h1>
         {record && (
           <p className="text-sm text-zinc-400">
-            {record.playedAt}
+            {playedWhen(record)}
             {record.playerResult && (
               <span className={`ml-2 font-semibold ${RESULT[record.playerResult][1]}`}>{RESULT[record.playerResult][0]}</span>
             )}
@@ -165,7 +174,7 @@ export function GameSummary({
           </p>
         )}
       </div>
-      <Btn className="ml-auto" onClick={() => onOpenPly(0)}>
+      <Btn kind={review ? "ivory" : "secondary"} className="w-full sm:w-auto sm:ml-auto h-11" onClick={() => onOpenPly(0)}>
         <Search className="w-4 h-4" /> Revoir coup par coup
       </Btn>
     </div>
@@ -175,16 +184,30 @@ export function GameSummary({
     return (
       <div className="flex-1 max-w-6xl w-full mx-auto px-4 lg:px-6 py-6 space-y-6">
         {header}
-        <Card className="text-center space-y-2 py-10">
+        <Card className="flex flex-col sm:flex-row items-center gap-5 sm:gap-7 sm:!p-7">
+          {finalFen && (
+            <span className="w-44 shrink-0">
+              <MiniBoard fen={finalFen} theme={boardTheme} flipped={me === "black"} />
+            </span>
+          )}
           {error ? (
-            <p className="text-red-300">{error}</p>
+            <div role="alert" className="space-y-3 text-center sm:text-left">
+              <p className="font-semibold text-lg text-white">Le bilan n'est pas arrivé</p>
+              <p className="max-w-md text-sm text-zinc-300">{error}</p>
+              {onRetry && (
+                <Btn kind="primary" className="mx-auto sm:mx-0" onClick={onRetry}>
+                  <RotateCcw className="w-4 h-4" /> Réessayer
+                </Btn>
+              )}
+            </div>
           ) : (
-            <p className="text-zinc-300 flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin" /> Stockfish analyse chaque coup de la partie...
+            <p role="status" className="text-zinc-200 flex items-center gap-2.5">
+              <Loader2 className="w-5 h-5 shrink-0 animate-spin" />
+              {loading ? "Stockfish analyse chaque coup. Quelques secondes." : "Ouverture du bilan…"}
             </p>
           )}
-          {loading && <p className="text-xs text-zinc-500">Quelques secondes.</p>}
         </Card>
+        {opening}
       </div>
     );
   }
@@ -337,6 +360,8 @@ export function GameSummary({
           ))}
         </div>
       </section>
+
+      {opening}
 
       <section className="space-y-3">
         <div>

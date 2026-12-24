@@ -2,6 +2,26 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.8.0] - 2026-12-24
+
+### Ajouté
+- **156 cours, 1 511 leçons** : 114 cours d'ouvertures avec les blancs et avec les noirs (Caro-Kann, sicilienne, française, est-indienne, Londres…), dont les gambits : Blackmar-Diemer, Evans, Smith-Morra, Stafford, Budapest, Englund, letton, éléphant, Cochrane, Halloween, Danois, Volga et bien d'autres.
+- **S'il joue autre chose** : chaque ouverture montre quoi faire quand l'adversaire ne joue pas ce qui était prévu, à partir des coups que jouent vraiment les joueurs, avec les plans du milieu de partie, les pièges et des problèmes tirés de vraies parties.
+- **16 cours d'attaque et 15 cours de défense** : voir la menace, les cinq réponses, le roi roqué, contre-attaquer, échec perpétuel, pat, forteresses, tenir une position perdue…
+- **Partie surprise** : depuis un cours, joue contre les coups des vrais joueurs, bons ou mauvais. Maître Aurèle t'arrête sur une erreur nette et fait le bilan.
+- **Mon répertoire** : mets une étoile sur tes ouvertures. Leurs lignes reviennent en révision après 1, 3, 7, 16 et 35 jours.
+- **Ton ouverture face au cours** : le résumé d'une partie dit à quel coup vous êtes sortis du cours, et quelle leçon relire.
+- **Mes parties › Ouvertures** : tes résultats par ouverture et par couleur.
+- **Entraînement** : le programme du jour et tes sept derniers jours.
+- **Analyser** : colle une position (FEN) ou une partie (PGN).
+- **Trois titres** pour ceux qui finissent 120, 300 et 700 leçons.
+
+### Changé
+- **Cours** : catalogue avec recherche par nom ou par coups, filtres, page pour chaque cours, et un nouveau lecteur de leçons (ligne jouée, clavier, sceau des leçons sans faute).
+- **Accueil, parties, analyse, profil et paramètres** plus clairs. Les paramètres ont un échiquier d'essai.
+- **Noms des ouvertures** mieux traduits (« gambit du fou », « variante des quatre cavaliers »).
+- **Tuto** : rubrique « Apprendre » et toutes les images refaites.
+
 ## [0.7.48] - 2026-12-23
 
 ### Corrigé

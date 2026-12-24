@@ -13,7 +13,10 @@ import { APP_VERSION } from "../bridge/identity";
 import { channel, isTestUrl } from "../bridge/channel";
 import { isDesktop } from "../bridge/native";
 import { BOARD_THEMES } from "./Board2D";
-import { Btn, Card, Field, INPUT, Toggle } from "./ui";
+import { Volume2 } from "lucide-react";
+import { soundEngine } from "../audio/sounds";
+import { BoardPreview } from "./BoardPreview";
+import { Btn, Card, Field, INPUT, Slider, Toggle } from "./ui";
 import { CSS_SET_PREVIEWS } from "./piecePreviews";
 
 /** A white knight and a black king of a piece set, on two squares, for the picker */
@@ -54,33 +57,26 @@ export function SettingsScreen({
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const range = (label: string, value: number, min: number, max: number, step: number, text: string, set: (v: number) => void): ReactNode => (
-    <Field label={`${label} : ${text}`}>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => set(Number(e.target.value))}
-        className="w-full accent-amber-500"
-      />
-    </Field>
+    <div className="py-2">
+      <span className="flex justify-between gap-3 text-sm text-zinc-100">
+        {label} <strong className="text-white tabular-nums">{text}</strong>
+      </span>
+      <Slider label={label} min={min} max={max} step={step} value={value} onChange={set} />
+    </div>
   );
 
   return (
-    <div className="max-w-3xl w-full mx-auto px-4 py-8 space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Paramètres</h1>
-        <p className="text-sm text-zinc-400">Enregistrés automatiquement sur cet appareil.</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
+    <div className={`${tab === "Échiquier" ? "max-w-5xl" : "max-w-3xl"} w-full mx-auto px-4 lg:px-6 py-5 lg:py-8 space-y-5`}>
+      <h1 className="sr-only sm:not-sr-only font-display text-3xl lg:text-4xl text-white">Paramètres</h1>
+      <div className="!mt-0 sm:!mt-5 flex gap-1.5 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none]" role="group" aria-label="Rubriques">
         {TABS.map((t) => (
           <button
             key={t}
             type="button"
+            aria-pressed={tab === t}
             onClick={() => setTab(t)}
-            className={`px-3.5 py-2 rounded-xl text-sm ${
-              tab === t ? "bg-amber-500 text-white font-bold" : "bg-zinc-900 text-zinc-300"
+            className={`shrink-0 whitespace-nowrap px-3.5 h-10 rounded-xl text-sm font-semibold transition-colors ${
+              tab === t ? "bg-amber-500 text-white" : "bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
             }`}
           >
             {t}
@@ -88,66 +84,69 @@ export function SettingsScreen({
         ))}
       </div>
 
+      <div className={tab === "Échiquier" ? "grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] items-start" : ""}>
+      {tab === "Échiquier" && (
+        <div className="lg:order-2 sticky top-0 lg:top-6 z-20 [@media(max-height:600px)]:static -mx-4 px-4 py-3 lg:m-0 lg:p-4 bg-zinc-950 lg:bg-zinc-900/80 border-b lg:border border-white/10 lg:rounded-2xl">
+          <BoardPreview settings={settings} />
+        </div>
+      )}
       <Card>
         {tab === "Échiquier" && (
           <>
-            <div className="py-2 space-y-2">
-              <span className="block text-sm text-zinc-100">Couleurs du plateau</span>
-              <div className="flex flex-wrap gap-2">
+            <fieldset className="pb-4 space-y-2.5">
+              <legend className="text-sm font-semibold text-white">Couleurs du plateau</legend>
+              <div className="grid grid-cols-4 gap-2">
                 {BOARD_THEMES.map((t) => (
                   <button
                     key={t.id}
                     type="button"
+                    aria-pressed={settings.boardTheme === t.id}
                     onClick={() => update({ boardTheme: t.id })}
-                    className={`rounded-xl p-2 border text-xs ${
-                      settings.boardTheme === t.id
-                        ? "border-amber-500 text-amber-300"
-                        : "border-zinc-800 text-zinc-400"
+                    className={`min-w-0 flex flex-col rounded-xl p-1.5 border text-xs leading-tight text-center transition-colors ${
+                      settings.boardTheme === t.id ? "border-amber-500 bg-amber-500/10 text-white font-semibold" : "border-white/10 text-zinc-300 hover:border-white/25"
                     }`}
                   >
-                    <span className="flex w-16 h-8 rounded overflow-hidden mb-1">
-                      <span className="flex-1" style={{ background: t.light }} />
-                      <span className="flex-1" style={{ background: t.dark }} />
+                    <span className="w-full grid grid-cols-2 aspect-[2/1] rounded-md overflow-hidden mb-1.5">
+                      <span style={{ background: t.light }} />
+                      <span style={{ background: t.dark }} />
                     </span>
-                    {t.label}
+                    <span>{t.label}</span>
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="py-2 space-y-2">
-              <span className="block text-sm text-zinc-100">Pièces</span>
-              <div className="flex flex-wrap gap-2">
+            </fieldset>
+            <fieldset className="pb-3 space-y-2.5">
+              <legend className="text-sm font-semibold text-white">Pièces</legend>
+              <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    ["net", "Net", "gras, lisible partout"],
-                    ["classic", "Classique", "traits fins"],
-                    ["merida", "Merida", "le style des livres d'échecs"],
-                    ["chessnut", "Chessnut", "moderne, contrasté"],
-                    ["celtic", "Celtique", "élégant, ombré"],
-                    ["fantasy", "Fantaisie", "détaillé, médiéval"],
-                    ["spatial", "Spatial", "lignes effilées"],
-                    ["papercut", "Papier", "doux, découpé"],
-                    ["mpchess", "Minimal", "silhouettes pleines"],
+                    ["net", "Net", "Gras, lisible partout"],
+                    ["classic", "Classique", "Traits fins"],
+                    ["merida", "Merida", "Le style des livres d'échecs"],
+                    ["chessnut", "Chessnut", "Moderne, contrasté"],
+                    ["celtic", "Celtique", "Élégant, ombré"],
+                    ["fantasy", "Fantaisie", "Détaillé, médiéval"],
+                    ["spatial", "Spatial", "Lignes effilées"],
+                    ["papercut", "Papier", "Doux, découpé"],
+                    ["mpchess", "Minimal", "Silhouettes pleines"],
                   ] as const
                 ).map(([id, label, hint]) => (
                   <button
                     key={id}
                     type="button"
+                    title={hint}
                     aria-pressed={settings.pieceSet === id}
                     onClick={() => update({ pieceSet: id })}
-                    className={`rounded-xl px-3 py-2 border text-left flex items-center gap-2.5 ${
-                      settings.pieceSet === id ? "border-amber-500 text-amber-300" : "border-zinc-800 text-zinc-300"
+                    className={`min-w-0 rounded-xl p-2 border flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm transition-colors ${
+                      settings.pieceSet === id ? "border-amber-500 bg-amber-500/10 text-white font-semibold" : "border-white/10 text-zinc-300 hover:border-white/25"
                     }`}
                   >
                     <SetPreview id={id} />
-                    <span>
-                      <span className="block text-sm font-semibold">{label}</span>
-                      <span className="block text-xs text-zinc-500">{hint}</span>
-                    </span>
+                    {label}
                   </button>
                 ))}
               </div>
-            </div>
+            </fieldset>
             <Toggle label="Coordonnées (a-h, 1-8)" value={settings.coordinates} onChange={(v) => update({ coordinates: v })} />
             <Toggle label="Montrer les coups possibles" value={settings.showDests} onChange={(v) => update({ showDests: v })} />
             <Toggle label="Surligner le dernier coup" value={settings.highlightLastMove} onChange={(v) => update({ highlightLastMove: v })} />
@@ -205,6 +204,20 @@ export function SettingsScreen({
           <>
             <Toggle label="Sons activés" value={!settings.muted} onChange={(v) => update({ muted: !v })} />
             {range("Volume", settings.volume, 0, 1, 0.05, `${Math.round(settings.volume * 100)} %`, (v) => update({ volume: v }))}
+            <div className="flex flex-wrap items-center gap-2 pt-3">
+              <span className="mr-1 text-sm text-zinc-300">Écouter</span>
+              {(
+                [
+                  ["Un coup", () => soundEngine.playMove()],
+                  ["Une prise", () => soundEngine.playCapture()],
+                  ["Un échec", () => soundEngine.playCheck()],
+                ] as const
+              ).map(([label, play]) => (
+                <Btn key={label} disabled={settings.muted} onClick={play}>
+                  <Volume2 className="w-4 h-4" /> {label}
+                </Btn>
+              ))}
+            </div>
           </>
         )}
 
@@ -330,10 +343,12 @@ export function SettingsScreen({
             <p className="text-xs text-zinc-500">
               Version {APP_VERSION}. Confidentialité et licences : gambitlab.fr
             </p>
-            {message && <p className="text-sm text-amber-300">{message}</p>}
+            {message && <p role="status" className="text-sm text-amber-300">{message}</p>}
           </div>
         )}
       </Card>
+      </div>
+      <p className="text-sm text-zinc-400">Chaque réglage s'enregistre tout seul sur cet appareil.</p>
     </div>
   );
 }
