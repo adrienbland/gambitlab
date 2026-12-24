@@ -618,7 +618,7 @@ q Pourquoi cette finale te plaît-elle ? | À l'aile dame, leurs quatre pions do
 - Leur roi va être maté bientôt
 - Tu as un pion de plus
 
-# scotch-gambit-autrement | Le gambit écossais, s'il joue autre chose | 4...h6, 4...Fc5, 4...d6, 4...Fb4+ et 5...Cg4.
+# ecossaise-gambit-autrement | Le gambit écossais, s'il joue autre chose | 4...h6, 4...Fc5, 4...d6, 4...Fb4+ et 5...Cg4.
 @ e4 e5 Nf3 Nc6 d4 exd4 Bc4 h6 | Plus d'un sur cinq joue ce coup de peur contre Cg5.
 ? Nxd4/O-O/c3 | Il a perdu un temps : reprends simplement. | Le cavalier. | Une écossaise normale où il a mis un pion en h6 : tu as un coup d'avance.
 > Nf6 | Ils visent e4.

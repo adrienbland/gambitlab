@@ -1468,7 +1468,7 @@ q Pourquoi ne pas jouer le Stafford en partie sérieuse ? | Avec f3 ou d4 et des
 - C'est interdit
 - On perd la dame par force
 
-# stafford-autrement | Le Stafford : s'il se défend | e5, Cc3, h3, d4, ou le refus 4.Cf3 : la vérité.
+# petroff-stafford-autrement | Le Stafford : s'il se défend | e5, Cc3, h3, d4, ou le refus 4.Cf3 : la vérité.
 @ e4 e5 Nf3 Nf6 Nxe5 Nc6 Nf3 | Il refuse le cadeau empoisonné et recule.
 ? Nxe4 | Reprends ton pion. | Le cavalier. | Égalité matérielle, et tu es déjà développé.
 > Qe2 | Il cloue ce cavalier.
@@ -2126,7 +2126,7 @@ q Quel est le marché de la Sveshnikov ? | Une faiblesse permanente contre une a
 - Un pion contre une attaque de mat
 - La sécurité du roi contre un cavalier
 
-# sveshnikov-autrement | Sveshnikov : s'il recule ailleurs | 6.Cxc6, 6.Cb3, 6.Cf3, 6.Cf5 : quatre fois ...d5.
+# sicilienne-sveshnikov-autrement | Sveshnikov : s'il recule ailleurs | 6.Cxc6, 6.Cb3, 6.Cf3, 6.Cf5 : quatre fois ...d5.
 @ e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Nxc6 | Un sur cinq échange. C'est ce que tu préfères.
 ? bxc6/dxc6 | Reprends vers le centre. | Le pion b. | d5 n'est plus un trou : ton pion c6 le garde, et ...d5 arrive.
 > Bg5 | Il cloue pour freiner ...d5.
