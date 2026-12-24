@@ -1644,6 +1644,17 @@ const nimzoLarsen = opening(
 ? Bb5 | Presse le défenseur. | Le fou f1. | L'espagnole version Larsen. e5 est sous pression.
 > Bd6 | Laid, mais e5 tient.
 ? Na3/Ne2/Nf3 | Continue, vers c4 ou d5. | Un cavalier. | Ca3-c4 attaquera ce fou d6 mal placé.
+> e4 | Il avance, et ouvre ta grande diagonale : le pion e5 n'est plus là.
+? Nc4/Ne2/d3 | Saute vers ce fou. | Le cavalier du bord revient au centre. | Il attaque d6. Ton cavalier va du bord à la meilleure place.
+> Be7 | Le fou recule.
+? Bxc6 | Ton fou b5 n'a plus de sortie. Que fais-tu de lui ? | Échange-le contre le cavalier. | Ses pions c sont doublés. Ce2, O-O, puis d3 ou f3 contre e4 : ton fou b2 règne sur la grande diagonale.
+! Ne2 | ...Cb8 ! Puis ...a6 et ...b5 : fou et cavalier attaqués par le même pion. Une pièce s'envole.
+> bxc6 | Il reprend.
+? Ne2/Ne5/a4/f3 | Finis de te développer. | L'autre cavalier, devant ton roi. | Il ira en g3 ou f4, contre e4. Et le trou en c5 et a5 est pour tes pièces.
+q Qui est la vedette de l'ouverture Larsen ? | Toute la partie, demande-toi si la diagonale a1-h8 est ouverte ou bouchée. Si elle est bouchée, ouvre-la.
++ Le fou b2
+- La dame | Elle entre plus tard, quand le fou a travaillé.
+- La tour a1 | Elle attendra que l'aile dame s'ouvre.
 
 # bird | L'ouverture Bird | 1.f4 : une Hollandaise avec un temps de plus.
 ? f4 | Avance le pion f. | Deux cases. | On contrôle e5 dès le premier coup.
@@ -1656,6 +1667,16 @@ const nimzoLarsen = opening(
 @ f4 e5 | Attention au gambit From !
 * worried
 ? fxe5 | Prends, en connaissant la suite. | Le pion f capture. | Après ...d6 et ...Fxd6, il menace ...Dh4+ : réponds Cf3 sans attendre.
+@ f4 d5 Nf3 Nf6 e3 g6 Be2 Bg7 O-O O-O | Reprenons la partie contre ...g6, sans gambit cette fois.
+? d3/d4/a4/Ne5 | Prépare e4. | Un petit pas du pion d. | La Hollandaise Leningrad ou classique, avec un coup de plus. La rupture s'appelle e4.
+> c5 | Il s'étend.
+? Qe1/a4/Nc3/c3/Nbd2 | La manœuvre typique. | La dame passe par la première rangée. | Elle soutient e4 et regarde h4. Le but : Dh4, f5, Cg5.
+* g:e1h4
+> Nc6 | Il vise d4 et e5.
+? a4/Nc3/c3/Nbd2/Na3/Qh4/h3 | Freine l'aile dame avant d'attaquer. | Le pion a avance de deux cases. | Puis Ca3 et c3, ou Cbd2 et e4. Sois honnête : il est un peu mieux, mais c'est toi qui attaques.
+q Quel est le prix de 1.f4 ? | Tu gagnes la case e5 et la colonne f. Mais roque vite : un échec en h4 fait mal.
++ La diagonale e1-h4 s'ouvre vers ton roi
+- Le pion f est perdu d'avance | Pas du tout, il est facile à garder.
 
 # colle | Le système Colle | d4, Cf3, e3, Fd3, c3, puis e4.
 @ d4 d5 Nf3 Nf6 | Un système facile, avec une seule idée : e4.
@@ -1668,6 +1689,13 @@ const nimzoLarsen = opening(
 ? Nbd2/O-O | Prépare e4. | L'autre cavalier. | Patience.
 > Bd6 O-O O-O | Tout est prêt.
 ? dxc5/e4/Re1 | Libère ton jeu. | Prends, ou pousse. | dxc5 puis e4 : ton centre avance et ton fou d3 se réveille.
+> Bxc5 | Il reprend.
+? e4 | Le coup que tout préparait. | Le pion e avance de deux cases. | Il a déplacé deux fois son fou. Toi, tu ouvres ton fou c1 et tu menaces e5.
+> Qc7 | Il surveille e5.
+? Qe2/exd5/h3/Bc2 | Soutiens l'avance. | La dame monte d'une case. | e5 chassera le cavalier f6, le gardien de h7. Fais attention à ...Cg4.
+q Tu as joué e5 et son cavalier f6 est parti. Que regardes-tu en premier ? | Fxh7+, Cg5+, Dh5 : le sacrifice grec. Compte bien, mais regarde-le toujours.
++ La case h7 : mon fou d3, mon cavalier f3 et ma dame y vont ensemble
+- Le pion b7 | Il ne se sauvera pas, mais il y a mieux à faire.
 
 # stonewall-attack | L'attaque Stonewall | d4, e3, f4, c3 : le mur.
 @ d4 d5 e3 Nf6 | Un mur de pions, et une attaque derrière.
@@ -1675,13 +1703,249 @@ const nimzoLarsen = opening(
 > c5 | Il attaque.
 ? c3 | Consolide. | Un petit pion. | Le mur monte.
 > Nc6 | Il se développe.
-? f4 | Termine le mur. | Le pion f avance de deux cases. | e5 est à toi. Ton cavalier s'y installera.
+? f4 | Termine le mur. | Le pion f avance de deux cases. | e5 est à toi. L'ordinateur trouve ça un peu raide, à cause de ...Fg4 et ...Ff5.
 > e6 Nf3 Bd6 O-O O-O | Le décor est posé.
 ? Ne5/Nbd2/Qe2 | Plante ton cavalier. | La case e5. | Puis Tf3-h3 et Dh5 : l'attaque du siège.
 q Quel est le défaut du Stonewall ? | Les pions c3, d4, e3, f4 sont sur cases noires, comme ce fou : il manque d'air.
 + Le fou c1 est enfermé
 - Le roi ne peut pas roquer
 - La colonne h est ouverte
+> Qc7 | Il attaque e5 une fois de plus.
+? Nd2/Rf3/b3 | Soutiens la forteresse. | Le cavalier dame. | Il garde e4 et peut renforcer e5 par Cdf3.
+> b6 | Il cherche à échanger son mauvais fou par a6.
+? Rf3/Qf3/g4/Ndf3/Qe2 | Amène la tour à l'attaque. | La tour f1 monte de deux cases. | Elle ira en h3. Une tour devant ses pions : c'est la signature du Stonewall.
+* g:f3h3 g:d3h7
+> Bb7 | Il continue son plan.
+? Rh3/Qe2 | Vise h7. | La tour glisse au bout. | Fou et tour sur h7. g4-g5 chassera le cavalier f6, et la dame viendra en h5.
+q Son cavalier échange le tien en e5. Avec quel pion reprends-tu, le plus souvent ? | fxe5 ouvre la colonne f à ta tour et chasse le cavalier f6. dxe5 est bon s'il y a un pion à gagner.
++ Le pion f
+- Aucun : je laisse ce cavalier | Il partirait avec un cavalier de plus !
+
+# larsen-d5 | Larsen contre ...e5, ...Cc6 et ...d5 | La réponse la plus jouée : Fb5, puis f4 !
+@ b3 e5 Bb2 Nc6 e3 d5 | Un joueur sur deux prend tout le centre.
+? Bb5 | Cloue le gardien de e5. | Le fou f1. | e5 n'a qu'un défenseur, et il ne peut plus bouger.
+* g:b5c6 g:b2e5
+> Bd6 | Il ajoute un gardien.
+? f4 | Attaque e5 une fois encore. | Le pion f avance de deux cases. | Voilà l'idée à retenir. S'il prend en f4, il découvre g7.
+> Qe7 | La dame aide.
+? Nf3 | Un attaquant de plus. | Le cavalier roi. | Fou, pion et cavalier contre e5. Il doit jouer ...f6, un coup qui affaiblit son roi.
+> f6 | Forcé, ou presque.
+? Nc3/O-O | Vise d5. | Le cavalier dame. | Son cavalier est cloué, sa dame bouche son propre roque. O-O suit, et d5 est sous pression.
+@ b3 e5 Bb2 Nc6 e3 d5 Bb5 Bd6 f4 exf4 | S'il prend, il te donne la diagonale.
+? Bxg7 | Sers-toi. | Le fou b2 traverse tout l'échiquier. | La tour h8 n'a pas de sortie.
+* g:b2g7 g:g7h8
+> Qh4+ | Il cherche l'échec avant de perdre sa tour.
+? Kf1 | Pas de panique. | Le roi fait un pas de côté. | Ton roi est un peu à l'air, mais h8 tombe. g3 fermerait mal : ses pions entreraient.
+@ b3 e5 Bb2 Nc6 e3 d5 Bb5 Bd6 f4 Qh4+ | L'échec d'abord : la meilleure réponse.
+? g3 | Couvre avec gain de temps. | Un petit pion. | La dame doit repartir.
+> Qe7 | Elle revient garder e5.
+? Nf3 | La même pression. | Le cavalier roi. | La partie est à peu près égale, et c'est toi qui connais le plan : O-O, Cc3, fxe5.
+@ b3 e5 Bb2 Nc6 e3 d5 Bb5 f6 | Il garde e5 par le pion.
+? d4/Nc3/Ne2/f4 | Attaque la chaîne. | Le pion d avance de deux cases. | S'il pousse ...e4, joue c4 contre d5. Dh5+ est dans l'air depuis ...f6.
+q Pourquoi f4 et pas d4 contre ...Fd6 ? | Contre ...f6, le fou b2 regarde un mur : là, d4 attaque la chaîne.
++ f4 attaque e5 et, s'il prend, ouvre la route vers g7
+- f4 protège mieux mon roi | Au contraire, il l'affaiblit un peu. C'est le prix.
+
+# larsen-autrement | S'il joue autre chose après 1.b3 e5 | ...d6, ...f6, ...e4, ...Fc5, et le pion oublié.
+@ b3 e5 Bb2 d6 | Il garde e5 du pion. Un joueur sur quatre.
+? e3/c4/g3/Nc3 | Ouvre ton fou. | Un petit pion. | Le fou b2 vise un mur : il faudra d4 ou f4 plus tard.
+> Nf6 | Il se développe.
+? c4/Nf3/d3/d4/Nc3 | Prends la case d5. | Le pion c avance de deux cases. | Cc3, d3, Cf3, Fe2 : une anglaise avec ton bon fou déjà dehors. Puis d4 quand tu es prêt.
+@ b3 e5 Bb2 f6 | Il ferme ta diagonale, mais ouvre celle de son roi.
+? e4/e3/d4 | Change de plan : prends le centre. | Le pion e avance de deux cases. | Le fou b2 est bouché, alors l'autre prend le relais, vers c4.
+> d5 | Il réagit.
+? exd5 | Ouvre. | Le pion e capture. | Sa dame va reprendre au centre, trop tôt.
+> Qxd5 | La voilà.
+? Nc3 | Chasse-la. | Le cavalier dame. | Un temps gagné. Cf3, Fc4 : la case g8 de son roi est déjà sous le feu.
+@ b3 e5 Bb2 e4 | Il passe devant ton fou.
+? e3/Nc3/d3/c4 | Bloque ce pion. | Un petit pion. | Il est loin de ses amis. Ton fou, lui, voit jusqu'à g7.
+> d5 | Il le soutient.
+? d3/c4/Ne2 | Attaque-le. | Un petit pas du pion d. | Le pion e4 doit choisir : être échangé, ou rester une cible.
+> Nf6 | Il le garde.
+? Nc3/Nd2/Ne2/dxe4 | Encore un attaquant. | Le cavalier dame. | e4 et d5 sont visés. Dd2, O-O-O est même possible.
+@ b3 e5 Bb2 Nc6 e3 Bc5 | Un joli fou, au mauvais endroit.
+? Nf3/Bb5/d4 | Attaque e5. | Le cavalier roi. | d4 arrive et chassera ce fou.
+> d6 | Il défend.
+? d4 | Gagne un temps. | Le pion d avance de deux cases. | Le pion e3 le soutient. Le fou devra reculer.
+> exd4 | Il échange.
+? exd4 | Reprends du pion. | Le pion e. | Le fou c5 est attaqué, la colonne e est ouverte. Fb5 et O-O suivent.
+@ b3 e5 Bb2 Nf6 | Il oublie que ton fou voit loin.
+? Bxe5 | Prends le pion. | Le fou b2. | Il était en prise depuis le deuxième coup. Un pion net.
+q Ton fou b2 est bouché par ...d6 ou ...f6. Que fais-tu ? | Un plan qui ne marche plus se remplace. Le centre d'abord, puis une rupture rouvrira la diagonale.
++ Je joue au centre avec c4, e4 ou d4
+- Je le ramène en c1 | Deux temps de perdus. Il s'éveillera tout seul après une rupture.
+
+# larsen-autrement-2 | Larsen : s'il ne joue pas 1...e5 | ...d5, ...Cf6, ...c5 et ...e6 : un seul montage.
+@ b3 d5 | Un joueur sur quatre.
+? Bb2/Nf3/e3 | Le fou d'abord. | La case b2. | Il garde e5 : ce sera la case de ton cavalier.
+> Nf6 | Il se développe.
+? e3/Nf3 | Ouvre l'autre fou. | Un petit pion. | Rien à calculer, tout à construire.
+> c5 | Il prend de la place.
+? Nf3/Bb5+/f4 | Contrôle e5. | Le cavalier roi. | Le fou et le cavalier regardent la même case.
+> Nc6 | Il lutte pour e5.
+? Bb5 | Cloue ce lutteur. | Le fou f1. | Une Nimzo-indienne à l'envers : tu échanges le gardien de e5.
+> Bd7 | Il se décloue.
+? O-O/Bxc6/a4 | Roque. | Petit roque. | Puis Fxc6, Ce5, f4 : ton cavalier en e5 sera le roi de la cave.
+> e6 | Il finit son mur.
+? d3/Bxc6/c4/Re1/a4/Qe2 | Tiens e4 et prépare la suite. | Un petit pas du pion d. | Cbd2, Fxc6 et seulement ensuite Ce5, f4, puis Tf3-h3 : l'attaque se monte pièce par pièce.
+@ b3 Nf6 | Il attend.
+? Bb2/Nf3 | Toujours lui. | La case b2. | Et regarde s'il fait ...g6.
+> g6 | Le pion g ne garde plus f6. Il ne reste que le pion e7.
+? Bxf6/Nf3/e3/g3/c4 | Tu peux doubler ses pions. | Le fou capture f6. | Un choix de goût : tu donnes ton bon fou contre une structure abîmée. Cf3 garde tout en main.
+> exf6 | Il reprend.
+? c4/e3/g3/Nf3/Nc3 | Prends d5. | Le pion c avance de deux cases. | La case d5 est à toi : Cc3, g3, Fg2, et e3 pour l'autre cavalier.
+@ b3 c5 | Une sicilienne contre rien.
+? Bb2/e3/c4/Nf3/e4 | Ton fou. | La case b2. | Son pion c5 ne gêne pas cette diagonale.
+> Nc6 | Il surveille d4 et e5.
+? e3/c4/Nf3/e4 | Ouvre Fb5. | Un petit pion. | Contre ...d5 ou ...e5, tu échanges ce cavalier par Fb5.
+@ b3 e6 | Il reste solide.
+? Bb2/Nf3/e3/c4 | Même montage. | La case b2. | Pas de cible en e5 ? Alors on se développe.
+> d5 | Une Française sans e4.
+? e3/Nf3/c4 | Un petit pion. | Le pion e d'une case. | Cf3, c4, Fe2, O-O, puis d4 ou Ce5 et f4.
+q Quel est le plan commun contre ...d5 ? | Les pions noirs d5 et c5 ne gardent plus e5. Tu y plantes un cavalier et tu le soutiens par f4.
++ Occuper e5 avec un cavalier
+- Avancer a4-a5 pour ouvrir l'aile dame | Parfois utile, jamais l'essentiel : tes pièces regardent le roi.
+
+# bird-from | Contre le gambit From : 1...e5 | Prendre, rendre s'il le faut, et surtout ne pas se faire mater.
+@ f4 e5 | Un pion contre l'attaque sur la diagonale e1-h4.
+? fxe5 | Prends. | Le pion f capture. | Si tu aimes le gambit du roi, 2.e4 t'y ramène. Sinon, prends et défends-toi bien.
+> d6 | Il ouvre son fou.
+? exd6/Nf3 | Prends encore. | Le pion e capture. | Un pion de plus. À toi de le garder sans dormir.
+> Bxd6 | Regarde h2, g3, et ton roi : l'orage est là.
+? Nf3 | Une seule priorité : la case h4. | Le cavalier roi. | Il garde h4 et h2. C'est LE coup à retenir de toute cette leçon.
+! Nc3 | ...Dh4+, g3 Dxg3+ !, hxg3 Fxg3 mat. Le cavalier roi doit sortir d'abord.
+> g5 | Il veut chasser ton gardien.
+? d4/g3/d3 | Réponds au centre. | Le pion d avance de deux cases. | Tu donnes une case à ton cavalier : e5.
+> g4 | Il le chasse.
+? Ne5 | Saute au centre. | Le cavalier. | Il bouche la colonne e et barre la diagonale du fou.
+> Bxe5 | Il l'échange.
+? dxe5 | Reprends. | Le pion d. | Les dames vont s'échanger, et son attaque avec.
+> Qxd1+ | Plus de dames.
+? Kxd1 | Reprends. | Le roi. | Ton roi ne craint plus rien. Un pion de plus et la paire de fous contre des pions g et h avancés.
+@ f4 e5 fxe5 d6 exd6 Bxd6 Nf3 Nf6 | Il se développe d'abord : le plus sérieux.
+? g3/Nc3/d4/e3/d3 | Ferme la diagonale. | Un petit pion. | Fg2 et O-O suivent. Rends le pion si besoin : ton roi à l'abri vaut plus.
+@ f4 e5 fxe5 Nc6 | Il attaque e5 du cavalier.
+? Nf3 | Garde-le, et garde h4. | Le cavalier roi. | Un coup, deux missions.
+> d6 | Il ouvre quand même.
+? exd6 | Prends. | Le pion e. | Fxd6, puis d4, g3, Fg2 : tu as un pion de plus et un centre.
+@ f4 e5 fxe5 d6 Nf3 dxe5 | S'il reprend tout de suite...
+? Nxe5 | Cueille le second pion. | Le cavalier. | Il n'a plus rien pour son pion. Après ...Dh4+, réponds g3, et Cf3 si la dame vient en e4.
+q Dans le From, quel coup noir surveilles-tu à chaque tour ? | Tant que ton roi est en e1 et ton pion f parti, cette case est la plus dangereuse de l'échiquier.
++ ...Dh4+
+- ...Fb4 | Ce fou est bien plus méchant en d6.
+- ...Dd5 | Elle ne menace rien de grave.
+
+# bird-autrement | S'il joue autre chose contre 1.f4 | ...c5, ...Cc6, ...Fg4, ...Ff5, et les coups sans ...d5.
+@ f4 d5 Nf3 c5 | Il prend l'aile dame.
+? e3/g3/d3 | Construis. | Un petit pion. | Fb5 devient possible dès que son cavalier sort.
+> Nc6 | Et le voilà.
+? Bb5 | Cloue, ou presque. | Le fou f1. | Un cavalier de moins pour garder e5 : c'est le même thème que dans l'ouverture Larsen.
+> Bd7 | Il se prépare à reprendre.
+? O-O/b3/Bxc6 | Roque. | Petit roque. | Puis b3, Fb2 et Ce5 : la case e5 est tenue par quatre pièces.
+@ f4 d5 Nf3 Nc6 | Il pense à ...e5... qui n'est plus possible.
+? e3/d4/g3 | Garde e5. | Un petit pion. | Fb5 et Ce5 sont dans l'air.
+> Bg4 | Il attaque un de tes gardiens de e5.
+? Bb5/Be2/d4 | Attaque le sien. | Le fou f1. | Fxc6 abîmerait ses pions. Fe2 est la version calme.
+@ f4 d5 Nf3 Bg4 | Le fou sort aussitôt.
+? e3/Ne5/g3 | Ouvre ton jeu. | Un petit pion. | Le cavalier n'est pas cloué tant que ton fou va en e2.
+> Bxf3 | Il échange, un joueur sur quatre.
+? Qxf3 | Reprends en te développant. | La dame. | La paire de fous, une dame active. Fe2, O-O, d3 et e4 : tout va bien.
+@ f4 d5 Nf3 Nf6 e3 Bf5 | Le fou empêche e4 et Fd3.
+? Be2/d3/g3/b3/d4 | Développe-toi autrement. | Le fou d'une seule case. | O-O, Ce5, d3 et g4 : son fou f5 peut servir de cible.
+> e6 | Il se construit.
+? O-O/Nh4/b3/d3/Ne5 | Roque. | Petit roque. | b3, Fb2, Ce5 : tu occupes e5, comme toujours.
+@ f4 d6 | Sans ...d5, la case e4 est libre.
+? e4/Nf3/d4 | Prends le grand centre. | Le pion e avance de deux cases. | Une Pirc ou une sicilienne où f4 est déjà joué. Rien ne t'oblige à rester dans la Bird.
+> Nf6 | Il attaque e4.
+? Nc3 | Protège. | Le cavalier dame. | Cf3, d4 : l'attaque des trois pions est en place.
+@ f4 c5 | Encore sans ...d5.
+? Nf3/e4/e3/g3 | Développe, e4 viendra. | Le cavalier roi. | S'il laisse passer e4, te voilà dans une sicilienne avec le plan f4.
+> Nc6 | Il laisse passer.
+? e4/e3/g3 | Alors ? | Le pion e avance de deux cases. | Fb5, O-O, d3, De1-h4 : l'attaque Grand Prix.
+q Il joue 1...d6 ou 1...c5. À quoi penses-tu tout de suite ? | ...d5 est le seul coup qui empêche vraiment e4. S'il manque, le centre est libre.
++ À jouer e4
+- À fermer par d4 et le Stonewall | Solide, mais tu te contentes de l'eau quand le vin est servi.
+
+# colle-autrement | S'il sort son fou : ...Fg4 et ...Ff5 | Le Colle ne marche pas toujours. c4 !
+@ d4 d5 Nf3 Nf6 e3 Bg4 | Un joueur sur quatre. Fd3 et e4 ne feront plus peur : ton cavalier est cloué.
+? c4/Be2/h3/Nbd2/Bd3 | Change de système. | Le pion c avance de deux cases. | Quand le fou c8 est sorti, l'aile dame est sans gardien. On y joue.
+* g:d1b3 g:b3b7
+> Bxf3 | Il échange.
+? Qxf3 | Reprends. | La dame. | La paire de fous, et d5 attaqué deux fois.
+> e6 | Il soutient d5.
+? Nc3/cxd5 | Mets encore de la pression. | Le cavalier dame. | Fd3, O-O, et Td1 : tu as les deux fous et lui n'a pas de jeu actif.
+@ d4 d5 Nf3 Nf6 e3 Bf5 | Il t'enlève la diagonale d3-h7.
+? c4/Bd3 | Même réponse. | Le pion c avance de deux cases. | Db3 va viser b7. Si tu veux rester simple, Fd3 échange ce bon fou.
+> e6 | Il est solide.
+? Qb3/Nc3/cxd5 | Pique b7. | La dame. | b7 et d5 à la fois. Le même remède que contre toutes les sorties précoces de ce fou.
+@ d4 d5 Nf3 Nf6 e3 Bf5 Bd3 Bxd3 | La version calme. Il échange.
+? cxd3/Qxd3 | Reprends du pion, pour changer. | Le pion c. | Surprise : tu gardes e4, et la colonne c est ouverte. Db3, Cc3, Fd2, Tac1.
+q Ton plan c3 et e4 attaque quoi, au fond ? | Si son fou c8 surveille cette diagonale, la batterie est morte avant d'être née. Passe à c4.
++ La case h7, par la diagonale du fou d3
+- Le pion a7 | Aucune de tes pièces ne le regarde.
+
+# colle-autrement-2 | Colle : s'il joue autre chose | ...Cc6, ...g6, ...Fe7, ...c4 et 1...Cf6 sans ...d5.
+@ d4 d5 Nf3 Nc6 | Un joueur sur cinq. Le pion c noir est bouché.
+? c4/Bf4/e3/g3 | Profites-en. | Le pion c avance de deux cases. | Il ne peut soutenir d5 qu'avec ...e6. Le Colle attendra.
+> dxc4 | Il prend, faute de mieux.
+? d5/e3/e4/Nc3 | Avance sur le cavalier. | Le pion d continue. | Un temps, puis e4 et Fxc4 : tu as tout le centre.
+@ d4 d5 Nf3 Nf6 e3 g6 | Son fou g7 et le pion g6 bouchent ta diagonale vers h7.
+? c4/Bd3/b3/Be2/Nbd2 | Joue sur d5. | Le pion c avance de deux cases. | Le plan e4 est moins fort ici. Cc3, Db3, cxd5 : on travaille à l'aile dame.
+> Bg7 | Il va roquer.
+? Nc3/cxd5/Be2 | Presse d5. | Le cavalier dame. | Fe2, O-O, b4 ou Db3 : une Grünfeld calme, facile à jouer.
+@ d4 d5 Nf3 Nf6 e3 e6 Bd3 Be7 | Sans ...c5, il ne te gêne pas.
+? O-O/Nbd2/c4/b3 | Roque. | Petit roque. | Tu n'as même pas besoin de c3.
+> O-O | Lui aussi.
+? Nbd2/c4/b3/Ne5/Qe2 | Prépare e4. | Le cavalier dame. | Un seul coup de préparation : l'avantage de sa lenteur.
+> b6 | Il prépare ...Fb7.
+? e4/b3/Ne5/Qe2/c4 | Joue-le. | Le pion e avance de deux cases. | S'il attend encore, e5 chasse le cavalier de f6.
+> dxe4 | Il prend.
+? Nxe4 | Reprends. | Le cavalier. | Plus d'espace, un fou d3 grand ouvert, De2 et c3 à suivre. Le Colle comme dans un rêve.
+@ d4 d5 Nf3 Nf6 e3 e6 Bd3 c5 c3 c4 | Il ferme et chasse ton fou.
+? Bc2 | Reste sur la diagonale. | Une case en arrière. | h7 reste dans ton viseur. Et son centre ne bouge plus : c'est le moment de e4.
+> b5 | Il court à l'aile dame.
+? Nbd2/Qe2/O-O/e4/a4/b3 | Prépare e4. | Le cavalier dame. | Le pion c4 ne presse plus d4. e4 arrive sans gêne, puis e5 et l'attaque sur son roi.
+@ d4 Nf6 | Il n'a pas encore joué ...d5.
+? Nf3/c4 | Reste souple. | Le cavalier roi. | Tu verras bien s'il joue ...d5.
+> g6 | Une est-indienne : le Colle n'a pas de cible ici.
+? c4/Bf4/g3/Nc3/Bg5/Nbd2 | Prends un autre chemin. | Le pion c avance de deux cases. | Ou Ff4, comme dans le système de Londres. Le mur c3-e3 contre ...g6 ne menace rien.
+q Quelle est la meilleure situation pour jouer le Colle ? | Avec ...e6 joué, son fou dort et ne garde pas la diagonale. C'est là que e4 frappe.
++ Quand il a joué ...d5 et ...e6, le fou c8 enfermé
+- Quand il a joué ...g6 | Le pion g6 ferme justement la route vers h7.
+- Contre n'importe quoi, les yeux fermés | Un système aide à bien commencer. Il ne remplace pas le regard.
+
+# stonewall-autrement | Stonewall : s'il joue autre chose | ...Cc6 et ...e5, ...Ff5, ...Fg4, ...g6, ...c4.
+@ d4 d5 e3 Nf6 Bd3 Nc6 | Il prépare ...e5, le seul coup qui casse ton mur.
+? f4/Nf3 | Arrête ...e5. | Le pion f avance de deux cases. | Le mur se monte dans l'ordre que l'adversaire impose.
+! c3 | ...e5 arrive aussitôt, et ton mur n'a plus de sens. D'abord f4 !
+> Nb4 | Il veut ton bon fou.
+? Nf3/Be2/Nc3/a3 | Laisse-le faire. | Le cavalier roi. | S'il prend en d3, reprends du pion c : tu gardes e4 et tu as une colonne ouverte.
+@ d4 d5 e3 Bf5 | Il se place sur ta diagonale avant toi.
+? c4/Bd3/Nf3 | Oublie le mur. | Le pion c avance de deux cases. | Le Stonewall sans la diagonale d3-h7, c'est une bouteille vide. c4 et Db3 visent b7.
+> e6 | Il garde d5.
+? Qb3/Nc3/cxd5/Nf3 | Pique b7. | La dame. | b7 et d5. Il doit jouer ...b6 ou ...Cc6, sans confort.
+@ d4 d5 e3 Bf5 Bd3 Bxd3 | Ou l'échange : une petite surprise t'attend.
+? Qxd3 | Reprends. | La dame. | Elle regarde b5 et f5.
+> e6 | Naturel... et fautif.
+? Qb5+ | Échec ! | La dame, dans le vide laissé par le fou c8. | Échec et attaque sur b7 : les deux ne se parent pas ensemble.
+* g:b5e8 g:b5b7
+> Nd7 | Il pare l'échec.
+? Qxb7 | Cueille. | Le pion b7. | Un pion net. Ramène ta dame en a6 ou b3 avant qu'il ne l'enferme.
+@ d4 d5 e3 Nf6 Bd3 Bg4 | Il attaque ta dame.
+? f3/Ne2/Nf3 | Demande-lui où il va. | Un petit pas du pion f. | Ce n'est plus un Stonewall : f3 prépare e4, un vrai centre.
+> Bh5 | Il garde la diagonale.
+? c4/Ne2/Nh3/c3 | Frappe d5. | Le pion c avance de deux cases. | Encore une fois, le fou est loin de b7 et de d5. Cc3 et Db3 suivent.
+@ d4 d5 e3 Nf6 Bd3 g6 | Le pion g6 ferme la route de h7.
+? Nf3/f4/c4/b3 | Garde le choix. | Le cavalier roi. | Contre ...g6, l'attaque Tf3-h3 tape dans un mur. c4 te donne une partie plus saine.
+> Bg7 | Il roque bientôt.
+? c4/O-O/b3/Nbd2 | Joue au centre. | Le pion c avance de deux cases. | Cc3, O-O, Db3 : un gambit dame tranquille.
+@ d4 d5 e3 Nf6 Bd3 c5 c3 c4 | Il chasse ton fou et ferme.
+? Bc2 | Reste sur la diagonale. | Un pas en arrière. | Il ne presse plus d4. Ton centre est libre d'avancer.
+> Nc6 | Il se développe.
+? f4/Nf3/Nd2/Ne2 | Termine le mur. | Le pion f avance de deux cases. | Ou Cd2 et e4 : avec le centre fermé par ...c4, cette rupture est souvent encore meilleure.
+q Quand le Stonewall est-il une mauvaise idée ? | La structure laisse un trou en e4. On ne l'accepte que si l'attaque sur h7 existe vraiment.
++ Quand son fou c8 est déjà dehors, ou qu'il a joué ...g6
+- Quand il a joué ...e6 | Au contraire ! C'est là qu'il marche le mieux.
 `,
 );
 
