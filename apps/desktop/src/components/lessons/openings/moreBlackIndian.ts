@@ -325,4 +325,181 @@ q Que faire si le cavalier blanc arrive en c4 ? | Il est sa meilleure pièce : e
 `,
 );
 
-export const MORE_BLACK_INDIAN = [oldIndian, modernBenoni];
+const benko = opening(
+  {
+    id: "benko",
+    title: "Le gambit Volga de A à Z",
+    description: "Accepté, à moitié accepté, refusé : les plans des colonnes a et b, l'avant-poste, la finale, et un mat étouffé.",
+    level: "advanced",
+    side: "black",
+    group: "black-d4",
+    moves: "d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 g6 Nc3 Bxa6",
+  },
+  `
+# benko-idea | Ce que tu achètes avec un pion | Deux colonnes, une diagonale, et aucune faiblesse.
+> d4 Nf6 c4 | Un gambit sans attaque de mat. C'est ce qui le rend si désagréable à affronter.
+? c5 | Demande une décision. | Le pion c, deux cases. | S'il avance, on pourra ouvrir l'aile dame.
+> d5 | Il avance.
+? b5 | Attaque la base de sa chaîne. | Le pion b, deux cases. | c4 soutient d5. Si c4 disparaît, d5 devient plus fragile.
+> cxb5 | Il prend.
+? a6/e6 | Ouvre toute l'aile dame. | Un petit pion. | La colonne a pour une tour, la colonne b pour l'autre.
+> bxa6 | Il prend encore.
+? g6/Bxa6/e6 | Prépare le troisième larron. | Un petit pion. | Le fou en g7 visera b2 : trois pièces lourdes et un fou sur la même aile.
+> Nc3 | Il se développe.
+? Bxa6 | Reprends. | Le fou c8. | Il regarde f1 : s'il joue e4, tu échanges et son roi perd le roque.
+q Que vaut ce gambit selon le moteur ? | Le moteur donne aux blancs un peu plus d'un demi-pion. Mais tes coups sont faciles à trouver, les siens non : c'est là ton bénéfice.
++ Un demi-pion de moins, contre une pression facile à jouer
+- Rien, c'est une erreur grossière
+- Les noirs sont déjà gagnants
+
+# benko-king-walk | Accepté : 7.e4 et le roi en g2 | Le roi blanc marche, tes tours arrivent.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 g6 Nc3 Bxa6 e4 | La ligne la plus ambitieuse : le centre, quitte à perdre le roque.
+? Bxf1/d6/Qa5 | Prive-le du roque. | Le fou prend f1. | Son roi va mettre deux ou trois coups à trouver g2.
+> Kxf1 | Il reprend.
+? d6 | Retiens e5. | Un petit pion. | Le premier devoir avant toute activité.
+> Nf3 | Il se développe.
+? Bg7/Qc8/Qd7 | Développe. | La grande diagonale. | Bien.
+> g3 | Il fait une maison à son roi.
+? O-O/Qb6/Nbd7 | Roque. | Petit roque. | Tes deux tours vont maintenant du bon côté : le gauche.
+> Kg2 | Le voilà en sécurité.
+? Qb6/Na6/Nbd7/Qc8 | Vise b2. | La dame devant la tour. | ...Tfb8 suivra. La dame passe ensuite par b7 ou b4.
+> Re1 | Il soutient e4.
+? Nbd7/Na6/Qb7 | Développe le dernier. | Le cavalier dame. | Il peut aller en e5 ou, par ...Cg4-e5, échanger le défenseur f3.
+> Qc2 | Il garde b2 et c3.
+? Rfb8 | Complète la batterie. | La tour f8. | a2 et b2 sont sous pression pour toute la partie. Prochain pas : ...Cg4-e5, puis ...c4.
+* g:f6g4 g:g4e5 r:b8b2
+
+# benko-fianchetto | Accepté : le fianchetto | g3 et Fg2 : il garde son roque, tu gardes ton fou.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 g6 Nc3 Bxa6 Nf3 | La version solide. Son fou ira en g2.
+? d6/Bg7 | Prépare le reste. | Un petit pion. | Bien.
+> g3 Bg7 Bg2 | Son fou défend d5 et e4.
+? O-O/Nbd7/Qa5 | Roque. | Petit roque. | Ton fou a6 reste : il pèse sur e2.
+> O-O | Il roque.
+? Nbd7/Qa5 | Développe. | Le cavalier dame. | Vers b6 pour attaquer d5, ou e5 pour viser c4.
+> Qc2 | Il prépare Tb1.
+? Qa5/Ng4/Rb8/Qb6/Nb6 | Pose la dame sur la colonne ouverte. | Au bord. | Puis ...Tfb8 : la dame et les deux tours font front à gauche.
+> Rb1 | Il protège b2.
+? Rfb8/Nb6/Ng4/Qb4 | Amène l'autre tour. | La tour du roi. | Chaque coup blanc est une défense. Ensuite, ...Cb6 et ...Fc4, contre a2 et d5.
+q Pourquoi mettre la tour f8 en b8, et non la tour a8 ? | La tour a8 regarde déjà a2. Les deux doivent travailler : une par colonne.
++ La tour a8 occupe déjà la colonne a
+- Pour laisser f8 au roi
+- Parce que la tour a8 est clouée
+
+# benko-plan | Le plan de milieu et de finale | Échanger les dames est souvent bon pour toi.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 g6 Nc3 Bxa6 e4 Bxf1 Kxf1 d6 Nf3 Bg7 g3 O-O Kg2 Qb6 Re1 Nbd7 Qc2 Rfb8 b3 | Tout est en place. Que fait-on à présent ?
+? Ng4 | Ouvre la diagonale de ton fou. | Le cavalier roi. | Il vise e5 et f2. Et c3 est maintenant sous le feu du fou g7.
+> h3 | Il chasse.
+? Nge5 | Va au centre. | Le cavalier bondit. | Il propose d'échanger son meilleur défenseur.
+> Nxe5 | Il échange.
+? Nxe5 | Reprends. | Le cavalier d7. | d3 et c4 sont à portée : sans fou de cases blanches, il ne les garde qu'avec sa dame.
+> f4 | Il chasse encore, et découvre son roi.
+? Nd7 | Rentre : la diagonale est ouverte. | Il retourne en d7. | Ton fou voit c3 et a1. Le pion de retard est oublié : ...c4 ! va ouvrir la dernière colonne.
+* g:g7c3 g:a8a2 g:c5c4
+q Avec un pion de moins, faut-il éviter l'échange des dames ? | D'habitude oui. Ici, a2 et b2 restent faibles en finale et ton roi est plus vite au jeu : la pression survit aux échanges.
++ Non : sans dames, a2 et b2 sont encore plus difficiles à défendre
+- Oui, toujours, un pion est un pion
+- Oui, car ton roi est exposé
+
+# benko-e6 | L'idée moderne : 5...e6 | Ouvrir le centre au lieu d'attendre.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 | Une autre façon de jouer, que les moteurs aiment bien.
+? e6/g6/Bxa6 | Attaque d5 tout de suite. | Un petit pion. | Le pion a6 ne s'enfuira pas. Son roi, lui, est encore au centre.
+> Nc3 | Il défend d5.
+? exd5 | Échange. | Le pion e6. | d5 va devoir être repris par une pièce.
+> Nxd5 | Il reprend.
+? Be7/Nxd5 | Développe et prépare le roque. | Une case. | Tu rattrapes ton retard, il n'a que des cavaliers dehors.
+> Nxe7 | Il prend la paire de fous.
+? Qxe7 | Reprends. | La dame. | La colonne e est ouverte face à son roi.
+> Nf3 | Il se hâte.
+? O-O/d5/Bxa6 | Roque. | Petit roque. | ...d5 et ...Fxa6 empêcheront ensuite e3 et le roque.
+> e3 | Il veut enfin roquer.
+? d5 | Prends le centre. | Deux cases. | Un gros centre et toutes tes pièces actives pour un pion. C'est une autre partie, plus franche.
+
+# benko-half | À moitié accepté : 5.e3 et 5.b6 | Il garde un pion et refuse les colonnes.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 e3 | Il veut garder b5 et ne pas te donner la colonne.
+? g6/axb5/e6 | Développe sans te presser. | Un petit pion. | Le pion b5 ne bougera pas. ...axb5 viendra au meilleur moment.
+> Nc3 | Il soutient b5.
+? Bg7/d6 | Développe. | La grande diagonale. | Bien.
+> Nf3 O-O a4 | Il bétonne b5.
+? d6/Bb7/axb5/e6 | Prépare la suite. | Un petit pion. | ...axb5 puis ...Fa6 ou ...Ca6-b4 : sa case b4 est un trou depuis a4.
+> Be2 | Il prépare le roque.
+? axb5 | Maintenant, prends. | Le pion a6. | Il doit choisir comment reprendre.
+> Bxb5 | Il reprend avec le fou.
+? Ba6 | Échange son meilleur défenseur. | Le fou c8. | Les cases blanches lui échappent, et tes tours trouvent leur colonne. Le pion reste, la pression aussi.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 b6 | Il rend le pion pour fermer la colonne a.
+? Qxb6/d6/e6 | Reprends-le tranquillement. | La dame, ou plus tard. | Matériel égal : tu as déjà obtenu une Benoni sans soucis.
+> Nc3 | Il se développe.
+? d6/g6 | Freine e5. | Un petit pion. | Bien.
+> e4 | Il prend le centre.
+? g6/e6 | Prépare ton fou. | Un petit pion. | Plan : ...Fg7, ...O-O, ...a5, ...Fa6 : échanger les fous de cases blanches.
+
+# benko-zaitsev | 5.Cc3 et 5.f3 : les lignes tranchantes | Un joueur sur cinq rend le pion pour attaquer.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3 | Il laisse b5 en prise. Un vrai choix, avec des pièges des deux côtés.
+? axb5/Qa5 | Prends. | Le pion a6. | Et regarde la suite : b4 menace.
+> e4 | Il offre e4 aussi.
+? b4 | Chasse le cavalier. | Avance encore. | Il n'a qu'une bonne case, et elle est piégée.
+> Nb5 | Le cavalier menace d6.
+? d6 | Le seul coup. | Un petit pion. | On ne touche pas au pion e4 : la leçon des pièges te montrera pourquoi.
+! Nxe4 | De2 ! et ton cavalier est cloué : s'il bouge, Cd6 est mat.
+> Bf4 | Il menace e5 et vise d6.
+? g5 | La célèbre réponse. | Le pion g, deux cases ! | Tu détournes ce fou de d6.
+> Bxg5 | Il prend.
+? Nxe4 | Maintenant, oui. | Le cavalier. | Le fou g5 est attaqué, et d6 est gardé. Tu es mieux.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 f3 | Il veut e4 avec un gros centre.
+? axb5 | Prends. | Le pion a6. | b5 est à toi pour l'instant.
+> e4 | Il joue son coup.
+? Qa5+ | Dérange-le. | Un échec. | Il voulait Fxb5 ? Pas tout de suite.
+> Bd2 | Il pare en attaquant ta dame.
+? b4 | Avance avec un but. | Le pion b. | Tu coupes son fou et prends c3 à son cavalier. Puis ...e6 contre son centre.
+
+# benko-traps | Le mat étouffé, et comment ne pas le subir | Un cavalier en d6, le roi derrière ses propres pièces.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3 axb5 e4 b4 Nb5 Nxe4 Qe2 Nf6 | Voici la catastrophe. Les noirs ont pris e4, puis reculé le cavalier.
+* r:b5d6 r:e2e7 worried
+> Nd6 | Mat ! Le pion e7 est cloué par la dame, et ton roi n'a pas une seule case.
+q Quel signal devait t'alerter ? | Une dame blanche face à ton roi sur la colonne e cloue le pion e7. Dès lors, d6 n'est plus gardé.
++ La dame en e2 cloue ton pion e7 sur le roi
+- Le fou blanc en f1
+- Ton pion b4 trop avancé
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3 axb5 Nxb5 | L'autre reprise, la plus jouée. Le cavalier est loin de la maison.
+? e6/Qa5+/Ba6 | Attaque son soutien d5. | Un petit pion. | Si d5 disparaît, tu prends tout le centre.
+> dxe6 | Il échange.
+? Qa5+/fxe6 | Un échec intermédiaire. | La dame, au bord. | Le cavalier b5 est attaqué en même temps que le roi.
+> Nc3 | Il rentre, tout honteux.
+? fxe6 | Reprends vers le centre. | Le pion f7. | Trois pions centraux et une dame active. ...d5 arrive.
+
+# benko-autrement | S'il refuse poliment : 4.b3, 4.e3, 4.Cf3 | Près de la moitié des joueurs soutiennent c4.
+@ d4 Nf6 c4 c5 d5 b5 b3 | La réponse préférée des amateurs qui n'aiment pas les gambits.
+? g6/bxc4/d6/e6 | Vise la case qu'il vient d'affaiblir. | Un petit pion. | Avec b3, la grande diagonale est ouverte jusqu'en a1. Merci.
+> Bb2 | Il s'y oppose.
+? Bg7 | Développe. | La grande diagonale. | Ces deux fous se regardent, mais le tien a de l'aide.
+> e4 | Il ose.
+? O-O/bxc4/d6 | Roque. | Petit roque. | Son centre est grand, mais son roi n'a pas bougé : ...d6, ...e6 et ...bxc4 l'attendent.
+> e5 | Il pousse encore.
+? Ne8 | Recule un instant. | Vers e8. | Son centre est trop avancé : ...d6 puis ...bxc4 vont le démolir.
+@ d4 Nf6 c4 c5 d5 b5 e3 | Un soutien modeste.
+? bxc4/e6 | Clarifie. | Prends. | La colonne b s'ouvre gratuitement.
+> Bxc4 | Il reprend.
+? g6/d6/Bb7 | Développe. | Un petit pion. | Une Benko sans pion de moins ! ...Fg7, ...O-O, ...Fa6 pour échanger son fou.
+> Nc3 | Il se développe.
+? Bg7/d6 | Continue. | La grande diagonale. | Puis ...Fa6, et tes tours iront en b8 et c8.
+
+# benko-autrement-2 | S'il s'écarte plus tôt : 4.Cc3, 4.a4, 4.Fg5 | Le coup naturel 4.Cc3 est une erreur.
+@ d4 Nf6 c4 c5 d5 b5 Nc3 | Développer, défendre... et tomber sur un coup de pion.
+? b4 | Chasse-le. | Avance. | Ce cavalier n'a que de mauvaises cases.
+> Na4 | Au bord, comme la plupart. En b1, il ferait encore moins.
+? d6 | Protège c5. | Un petit pion. | Ce cavalier a4 est enfermé : ni b2 ni c5 n'ont d'avenir pour lui.
+> b3 | Il défend.
+? g6/e5/e6 | Prends la diagonale. | Un petit pion. | b3 et a4 affaiblissent les cases noires. Tu es déjà un peu mieux, sans rien sacrifier.
+@ d4 Nf6 c4 c5 d5 b5 a4 | Il veut clarifier l'aile dame.
+? bxc4/b4 | Prends. | Le pion b5. | a4 a affaibli b4 : retiens cette case.
+> Nc3 | Il prépare e4.
+? d6/Ba6/g6 | Retiens e5. | Un petit pion. | Bien.
+> e4 | Le voilà.
+? g6/Ba6 | Garde c4 un moment. | Un petit pion, ou le fou. | Il devra perdre du temps pour reprendre c4. Ensuite, ...Ca6-b4 : la case de tes rêves.
+@ d4 Nf6 c4 c5 d5 b5 Bg5 | Il veut abîmer tes pions.
+? Ne4/Qa5+/b4 | Attaque ce fou. | Le cavalier s'installe. | Comme contre la Trompowsky : son fou doit bouger une seconde fois.
+> Bf4 | Il recule.
+? Qa5+/bxc4 | Ajoute un échec gênant. | La dame, au bord. | Sur Cd2, ...g5 ! attaque encore ce fou. L'initiative est à toi, et rien n'est sacrifié.
+`,
+);
+
+export const MORE_BLACK_INDIAN = [oldIndian, modernBenoni, benko];
