@@ -212,3 +212,331 @@ q 4.Fd3 est le coup le plus joué par les amateurs. Que donne-t-il aux noirs ? |
 - Un mat en trois coups
 `,
 );
+
+export const beatFrench = opening(
+  {
+    id: "beat-french",
+    title: "Battre la française",
+    description: "1.e4 e6. Trois réponses complètes : l'avance pour l'espace, la Tarrasch pour la sécurité, 3.Cc3 pour l'attaque.",
+    level: "intermediate",
+    side: "white",
+    group: "white-e4",
+    moves: "e4 e6 d4 d5",
+  },
+  `
+# beatfrench-idea | Le point faible : le fou c8 | Toute la française tourne autour d'une pièce enfermée.
+> e4 e6 | Une muraille, avec un prisonnier à l'intérieur.
+? d4 | Prends le centre. | Le pion d, deux cases. | Il va frapper e4 au coup suivant.
+> d5 | Voilà. Regarde son fou c8 : le pion e6 lui barre la route.
+* r:c8 y:e6
+? e5/Nc3/Nd2/exd5 | Avance, ou défends e4. | Le pion e pour l'espace, un cavalier pour la tension. | Trois grandes routes. Échanger est jouable, mais c'est lui ouvrir la cellule du fou c8.
+> c5 | Quoi que tu joues, il frappera d4 par ce coup. C'est la base de ta chaîne.
+? c3/Nf3/dxc5 | Soutiens la base. | Un petit pion. | Tant que d4 tient, e5 tient. Tant que e5 tient, son aile roi étouffe.
+q Pourquoi les noirs veulent-ils échanger leur fou c8 ? | Ses propres pions e6 et d5 sont sur cases blanches, comme lui. Ne l'aide pas à s'échanger contre ton bon fou d3.
++ Ses pions sont sur sa couleur : il est mauvais
+- Parce qu'il attaque f2
+- Pour pouvoir roquer du côté dame
+
+# beatfrench-advance-qb6 | L'avance contre ...Db6 : 6.a3 et b4 | La réponse la plus jouée, et le plan d'espace total.
+@ e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 | Il attaque d4 et b2. Plus d'un joueur sur deux.
+? a3/Be2/Na3 | Prépare b4. | Un petit pion au bord. | b4 gagne de l'espace et chasse la pression sur d4 d'un seul coup.
+> cxd4 | Il échange tout de suite.
+? cxd4 | Reprends. | Le pion c3. | Et maintenant la case c3 est libre pour ton cavalier.
+> Nh6 | Le cavalier va en f5 viser d4.
+? Nc3 | Vise a4 et b5. | Le cavalier dame. | Ca4 chassera la dame de la diagonale de d4.
+> Nf5 | Il ajoute un attaquant.
+? Na4 | Chasse la dame. | Le cavalier au bord, avec un temps. | d4 respire. Plan : Ff4 ou Fe3, Fd3 pour échanger ce cavalier, puis Tc1 et l'aile dame.
+@ e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 c4 | S'il ferme pour empêcher b4.
+? Nbd2/Be2/g3 | Change d'aile. | Le cavalier dame. | Il n'attaque plus d4 : c'est toi qui as les mains libres. Plan : g3, Fg2 ou Fh3, O-O, Ch4 et f4-f5.
+
+# beatfrench-advance-bd7 | L'avance contre ...Fd7 et ...Cge7 | Développer sans se presser.
+@ e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Bd7 | Il garde ses options et connecte ses pièces.
+? Be2/a3/Bd3 | Prépare le roque. | Le fou f1, une case. | En e2, il laisse la dame défendre d4.
+> Nge7 | Direction f5 ou g6.
+? O-O/Na3 | Mets ton roi à l'abri. | Petit roque. | Tu es prêt à recevoir ...Cf5.
+> cxd4 | Il fixe d4.
+? cxd4 | Reprends. | Le pion. | La colonne c s'ouvre : elle sera disputée.
+> Nf5 | Il vise d4.
+? Nc3 | Développe : d4 est défendu par la dame. | Le cavalier dame. | Puis Rh1 et g4 pour chasser ce cavalier, ou Ca4-c5. Ton espace rend chaque plan possible.
+@ e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Nge7 | Sans Fd7, il va directement vers f5.
+? Bd3/Na3/h4/dxc5 | Contrôle f5. | Le fou f1. | S'il joue ...Cf5, tu échanges ce cavalier et ses pions se dédoublent.
+> cxd4 | Il échange.
+? cxd4 | Reprends. | Le pion. | Plan : O-O, Cc3, Fe3. Tu es mieux placé partout, sauf en d4 : garde-le.
+
+# beatfrench-milner | L'avance en gambit : Milner-Barry | 6.Fd3 : un pion contre le roi noir. Honnêtement.
+@ e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 | Tu aimes l'attaque ? Laisse-lui d4.
+? Bd3/a3 | Développe sans défendre d4. | Le fou, vers h7. | Le gambit Milner-Barry. Le pion d4 ne tombe pas tout de suite...
+> cxd4 | Il échange.
+? cxd4 | Reprends. | Le pion. | ... car s'il le prend maintenant, il y a un échec caché.
+q Et s'il joue tout de suite 7...Cxd4 8.Cxd4 Dxd4 ? | 9.Fb5+ ! à la découverte : le roi est en échec et ta dame d1 prend la sienne.
++ 9.Fb5+ gagne la dame
+- Les noirs gagnent un pion
+- Rien, la position est égale
+> Bd7 | Il pare cette découverte.
+? O-O | Roque, le pion est à prendre. | Petit roque. | Cette fois il peut le prendre pour de bon.
+> Nxd4 | Il accepte.
+? Nbd2/Nxd4 | Développe sans reprendre. | Le cavalier dame. | La version moderne : tu reviendras chercher la dame avec Cf3.
+> Ne7 | Il se défend bien.
+? Nxd4 | Maintenant. | Prends. | La dame reprend, et Cf3 la chassera.
+> Qxd4 Nf3 | Un temps, puis un autre. Tu as un pion de moins, une forte pression : à peu près l'égalité contre un jeu exact.
+
+# beatfrench-tarrasch | La Tarrasch : 3.Cd2 Cf6 | Pas de clouage, un centre qu'on nourrit.
+@ e4 e6 d4 d5 | Si tu détestes ...Fb4, sors ce cavalier par l'autre porte.
+? Nd2/e5/Nc3 | Défends e4 sans te faire clouer. | Le cavalier dame, vers d2. | La Tarrasch. Le prix : il ne presse pas d5, et bouche un peu ton fou c1.
+> Nf6 | Le plus joué.
+? e5 | Gagne de l'espace. | Le pion e. | Son cavalier recule.
+> Nfd7 | La bonne case.
+? Bd3/c3/f4/Ngf3 | Vise h7. | Le fou f1. | Et laisse e2 à l'autre cavalier : c'est l'idée clé.
+> c5 | Il attaque la base.
+? c3 | Tu connais ce coup. | Un petit pion. | d4 tiendra.
+> Nc6 | Un attaquant de plus.
+? Ne2/Ngf3 | Développe sans gêner ton cavalier d2. | Le cavalier roi, par e2. | L'autre ira en f3 : les deux soutiennent d4.
+> cxd4 cxd4 f6 | Il ouvre la colonne f pour respirer.
+? exf6/Nf4 | Prends. | Le pion e. | Son pion e6 devient faible, en retard sur une colonne ouverte.
+> Nxf6 | Il reprend.
+? O-O/Nf3/Bc2 | Roque. | Petit roque. | Plan : Cf3, Ff4 pour échanger son bon fou, Te1 contre e6. Il a de l'activité, tu as la structure.
+
+# beatfrench-tarrasch-c5 | La Tarrasch : 3...c5 et 3...dxe4 | Le pion isolé noir, et le camp sans soucis.
+@ e4 e6 d4 d5 Nd2 c5 | Il frappe d4 tout de suite.
+? exd5/Ngf3 | Prends pour lui donner un pion isolé. | Le pion e4. | S'il reprend du pion, d5 sera seul toute la partie.
+> exd5 | Il accepte la faiblesse contre des pièces libres.
+? Ngf3/Bb5+ | Développe. | Le cavalier roi. | On n'attaque pas d5 tout de suite. On finit d'abord sa mise en place.
+> Nc6 | Il développe aussi.
+? Bb5 | Presse le défenseur. | Le fou f1. | d4 et d5 sont en jeu en même temps.
+> Bd6 | Il garde e5.
+? dxc5/O-O | Isole d5 pour de bon. | Prends c5. | Son fou devra bouger une deuxième fois.
+> Bxc5 | Il reprend.
+? O-O/Nb3 | Roque. | Petit roque. | Plan : Cb3 pour chasser le fou, un cavalier en d4 devant le pion, et échanges sur échanges.
+@ e4 e6 d4 d5 Nd2 dxe4 | Il simplifie. Un joueur sur quatre.
+? Nxe4 | Reprends. | Le cavalier. | Tu as un pion central, lui n'en a pas en face.
+> Nf6 | Il attaque ton cavalier.
+? Nxf6+/Bd3 | Échange. | Prends avec échec. | S'il reprend du pion, son roque est abîmé ; de la dame, elle sera chassée par Fg5.
+> Qxf6 | La dame reprend.
+? Nf3 | Développe, prépare Fg5. | Le cavalier roi. | Fd3, O-O, De2 : tu as de l'avance et plus d'espace. Un avantage tout simple.
+
+# beatfrench-winawer | 3.Cc3 Fb4 : la Winawer | La chasse à g7 : Dg4 !
+@ e4 e6 d4 d5 Nc3 Bb4 | Il cloue le défenseur de e4. Mais son fou de cases noires ne gardera plus g7.
+? e5/exd5 | Ferme le centre. | Le pion e. | Et maintenant g7 rêve d'être défendu.
+> c5 | Trois joueurs sur quatre.
+? a3/Qg4 | Oblige-le à choisir. | Un petit pion. | Dg4 tout de suite est fort aussi.
+> Bxc3+ | Il prend.
+? bxc3 | Reprends. | Le pion b. | Tes pions sont doublés, mais ton fou c1 n'a plus d'adversaire : toutes les cases noires sont à toi.
+> Ne7 | Le meilleur : le cavalier peut aller en f5 ou g6.
+? Qg4/Nf3/h4 | Attaque g7. | La dame file à l'aile roi. | Il doit choisir entre donner ses pions et risquer son roi.
+* g:g4g7
+> O-O | Il roque sous l'orage.
+? Bd3/Nf3 | Vise h7. | Le fou f1. | Fh6 et Dh5 menacent. Son roi n'a que des pions pour le garder.
+> f5 | La bonne défense.
+? Qg3/exf6/Qh3 | Garde l'attaque. | Recule sur la colonne g. | Plan : Cf3, h4-h5, Fg5. Ses pièces de l'aile dame arrivent trop tard.
+@ e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 Qc7 | L'autre choix : il donne ses pions pour attaquer ton centre.
+? Qxg7 | Sers-toi. | La dame. | La variante « empoisonnée ». Deux pions tombent.
+> Rg8 | La tour chasse la dame.
+? Qxh7 | Encore un. | Elle prend. | Ton pion h devient passé : il courra plus tard.
+> cxd4 | Sa contrepartie.
+? Ne2/Rb1 | Garde c3 et g3. | Le cavalier roi. | Tu acceptes de perdre c3. Plan : f4 pour tenir e5, Dd3, et le pion h.
+
+# beatfrench-classical | 3.Cc3 Cf6 4.e5 : la variante Steinitz | Un centre de quatre pions et un grand roque.
+@ e4 e6 d4 d5 Nc3 Nf6 | La classique : il attaque e4 avec un cavalier.
+? e5/Bg5 | Chasse-le. | Le pion e. | Fg5, plus ancien, est tout aussi bon.
+> Nfd7 | Il se replie.
+? f4/Nce2/Nf3 | Soutiens la pointe. | Le pion f, deux cases. | d4, e5, f4 : un mur qui avance.
+> c5 | Toujours la base.
+? Nf3 | Défends d4 en développant. | Le cavalier roi. | Pas besoin de c3 : ton cavalier y est déjà.
+> Nc6 | Un attaquant de plus.
+? Be3 | Un défenseur de plus. | Le fou c1. | Comptez : d4 est attaqué deux fois, gardé trois fois.
+> cxd4 | Il échange.
+? Nxd4 | Reprends du cavalier. | Au centre. | Il domine, et ta dame aura d2.
+> Bc5 | Il insiste.
+? Qd2 | Garde tout et prépare le grand roque. | La dame, une case. | Plan : O-O-O, h4, Th3, et l'aile roi. Lui jouera ...a6, ...b5 : la course est lancée.
+q Où est le meilleur roque pour toi ici ? | Tes pions e5 et f4 pointent vers l'aile roi. En roquant long, ta tour h1 participe à l'attaque dès h4.
++ Du côté dame, pour attaquer avec les pions g et h
+- Du côté roi, pour défendre f4
+- Nulle part, le centre est fermé
+
+# beatfrench-autrement | S'il joue autre chose après d4 | ...c5, ...b6, ...d6, ...Cf6 : un ...e6 sans ...d5.
+@ e4 e6 d4 c5 | Il passe à une sorte de Benoni ou de sicilienne.
+? d5/Nf3/c3 | Prends l'espace. | Le pion d avance. | S'il prend, ton pion e reprend et gêne son développement.
+> Nf6 | Il attaque e4.
+? Nc3 | Défends. | Le cavalier dame. | Plan : Cf3, Fe2, O-O. Ton pion d5 lui coupe l'échiquier en deux.
+@ e4 e6 d4 b6 | Un fianchetto dame. Il te laisse tout le centre.
+? Nf3/Bd3/Nc3/c4 | Développe derrière tes pions. | Le cavalier roi. | Pas de hâte. Un centre doublé se garde.
+> Bb7 | Il vise e4.
+? Bd3/Nc3 | Protège e4 et vise h7. | Le fou f1. | Plan : O-O, De2, c4 ou c3. Son fou b7 mord dans du granit.
+@ e4 e6 d4 Nf6 | Il attaque e4 avant ...d5 : une erreur d'ordre.
+? e5/Bd3 | Punis-la. | Le pion e. | Sans pion en d5, le cavalier n'aura pas de case tranquille : c4 le chassera.
+> Nd5 | Le voilà.
+? c4/Nf3 | Encore ! | Le pion c. | Il devra aller en b6 ou e7. Tu as trois pions au centre et rien à craindre.
+@ e4 e6 d4 d6 | Tout petit, tout serré.
+? Nf3/Bd3/Nc3/c4/c3 | Développe. | Le cavalier roi. | Fd3, O-O, Te1 et e5 au bon moment. Contre une position passive, prends ton temps mais garde l'espace.
+
+# beatfrench-autrement-2 | S'il dévie dans l'avance | ...Cc6, ...f6, ...Fb4+ et ...c4.
+@ e4 e6 d4 d5 e5 Nc6 | Il bloque son pion c : sa seule bonne rupture disparaît.
+? c3/Nf3 | Garde d4 et attends. | Un petit pion. | Sans ...c5, il ne lui reste que ...f6. Prépare-toi à l'accueillir.
+> f6 | Justement.
+? Bd3/Bb5/f4 | Vise h5 et h7. | Le fou f1. | Dh5+ est dans l'air : son roi n'a plus de pion f.
+* g:d1h5
+@ e4 e6 d4 d5 e5 f6 | Tout de suite ! Il ouvre lui-même la diagonale de son roi.
+? Bd3/Nf3/Bb5+/f4/c3 | Prépare Dh5+. | Le fou f1. | Ne prends pas f6 : tu l'aiderais à se développer.
+> fxe5 | Il ne voit rien venir.
+? Qh5+ | L'échec. | La dame, au bord. | Son roi bouge ou ...g6 tombe : Fxg6+ et tout s'effondre.
+@ e4 e6 d4 d5 e5 Bb4+ | Un échec sans suite.
+? c3 | Bloque et chasse. | Un petit pion. | Il t'offre le coup que tu voulais jouer.
+> Ba5 | Il garde le clouage.
+? Qg4/b4 | g7 n'a plus de gardien. | La dame. | La même leçon que la Winawer, avec un temps de plus pour toi.
+@ e4 e6 d4 d5 e5 c5 c3 c4 | Il ferme, et ne pourra plus jamais attaquer d4.
+? b3/Nf3/Be2 | Démonte sa chaîne. | Un petit pion à l'aile dame. | Sa chaîne aussi a une base. Et à l'aile roi, tu as tout ton temps pour f4-f5.
+
+# beatfrench-traps | Pièges à poser et à éviter | La découverte sur d4, et le clouage fatal en c3.
+@ e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4 Nxd4 | Il croit le pion gratuit.
+* happy
+? Nxd4 | Prends d'abord. | Le cavalier. | Il doit reprendre pour récupérer sa pièce...
+> Qxd4 | ... et voilà la dame au mauvais endroit.
+? Bb5+ | Découvre ! | Le fou s'écarte avec échec. | Ta dame d1 regarde la sienne. Elle tombe.
+@ e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 cxd4 | Il laisse son fou en prise, comptant sur ton cavalier cloué... qui ne l'est pas vraiment.
+? axb4 | Prends. | Le pion a. | Il prendra c3 : ton cavalier contre son fou. Et son aile roi est sans défense.
+> dxc3 | Comme prévu.
+? Qg4/bxc3/Nf3 | Attaque g7. | La dame. | g7 tombe, puis h7. Sans fou de cases noires, il ne peut plus rien boucher.
+@ e4 e6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Nxf6+ Qxf6 Nf3 | Il a repris avec la dame. Elle est belle, mais seule.
+> Bd6 | Il se développe et oublie sa dame.
+? Bg5 | Chasse-la. | Le fou c1. | Elle n'a que deux cases, et chacune te donne un temps : Fd3 suivra.
+> Qg6 | Elle attaque g5... et se met en face du danger.
+? Bd3 | Encore ! | L'autre fou. | Si elle prend g2 ? Tg1 et elle ne ressort plus. Elle devra fuir vers h5.
+`,
+);
+
+export const beatScandinavian = opening(
+  {
+    id: "beat-scandinavian",
+    title: "Battre la scandinave",
+    description: "1.e4 d5 2.exd5. Chaque sortie de dame a sa punition : Da5, Dd6, Dd8, les échecs en e5 et e6, et 2...Cf6.",
+    level: "beginner",
+    side: "white",
+    group: "white-e4",
+    moves: "e4 d5 exd5 Qxd5 Nc3",
+  },
+  `
+# beatscandi-idea | L'idée : gagner des temps, pas la dame | Trois coups gratuits et un grand centre.
+> e4 d5 | Il frappe au premier coup, sans rien demander.
+? exd5 | Prends. | Le pion e4. | Il devra perdre un temps pour récupérer le pion.
+> Qxd5 | Trois joueurs sur quatre.
+? Nc3 | Développe avec menace. | Le cavalier dame. | Un temps gagné. Ton pion d avancera ensuite de deux cases, sans opposition.
+* g:c3d5
+> Qa5 | Elle s'éloigne.
+? d4/Nf3 | Prends le centre. | Le pion d, deux cases. | Le seul pion central de l'échiquier est à toi.
+q Que faire de cette avance de développement ? | Une avance de temps s'évapore si on ne crée rien. Cf3, Fc4, O-O, puis Ce5 ou d5 : on ouvre avant qu'il ne roque.
++ Sortir les pièces, puis ouvrir le centre
+- Chasser la dame à chaque coup
+- Échanger les dames au plus vite
+
+# beatscandi-qa5 | Contre 3...Da5 : Ce5 et g4 | La ligne principale, version ambitieuse.
+@ e4 d5 exd5 Qxd5 Nc3 Qa5 d4 | La vieille retraite. La dame cloue à moitié ton cavalier c3.
+> Nf6 | Il se développe.
+? Nf3/Bd2/Bc4 | Développe. | Le cavalier roi. | Il vise e5, son futur poste.
+> c6 | Une porte de sortie pour la dame.
+? Bc4/Ne5/Bd2 | Vise f7. | Le fou f1. | L'autre moitié du plan : fou en c4, cavalier en e5.
+> Bf5 | Son bon fou est dehors.
+? Ne5/Bd2/O-O | Plante le cavalier. | Au centre. | f7 est attaqué deux fois, et g4 devient possible.
+* g:e5f7 g:c4f7
+> e6 | Il ferme la diagonale.
+? g4 | Chasse son fou ! | Le pion g, deux cases. | Ton cavalier e5 empêche le fou de se poser tranquillement en g6.
+> Bg6 | Sa seule bonne case.
+? h4 | Menace de l'enfermer. | Le pion h. | h5 gagne le fou s'il ne réagit pas. Plan : De2, Fd2 et O-O-O. Tes pions avancent avec des menaces.
+
+# beatscandi-qa5-bg4 | Contre 3...Da5 et ...Fg4 | Le clouage qui se retourne contre lui.
+@ e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bg4 | Il cloue ton cavalier. Naturel, et imprudent.
+? h3/Bd2 | Demande-lui. | Un petit pion. | S'il échange, tu as les deux fous et b7 est faible.
+> Bh5 | Il garde le clouage : la mauvaise décision.
+? g4 | Chasse encore. | Le pion g. | Ton roi roquera de l'autre côté : ces pions sont faits pour avancer.
+> Bg6 | Il recule.
+? Ne5 | Le coup de maître. | Le cavalier, libéré. | Df3, h4 et Cc4 menacent tous à la fois.
+> e6 | Il ouvre à sa dame et son fou.
+? h4/Bg2/Nc4 | Le pion h arrive. | Deux cases. | h5 enfermera le fou. Il devra affaiblir son aile roi pour le sauver.
+q Pourquoi peux-tu avancer g4 et h4 sans danger ? | Il n'a presque rien de développé et sa dame est loin. Ton roi ira en c1, derrière Fd2.
++ Ton roi roquera côté dame et lui est en retard
+- Parce que les dames sont échangées
+- Parce que ton roi est déjà en g1
+
+# beatscandi-qd6 | Contre 3...Dd6 | La version moderne : ne laisse pas la dame tranquille.
+@ e4 d5 exd5 Qxd5 Nc3 Qd6 d4 Nf6 Nf3 | La dame surveille d4 et la diagonale vers h2.
+> a6 | Il empêche Cb5 et prépare ...b5.
+? g3/Bd3/Be3 | Prends la grande diagonale. | Un petit pion à l'aile roi. | Le fou en g2 visera b7, et Ff4 chassera la dame.
+> Bg4 | Il sort son fou.
+? Bg2/h3 | Installe le tien. | La case prévue. | b7 est dans le viseur.
+> Nc6 | Il presse d4.
+? O-O/d5 | Roque : d4 se défend tout seul. | Petit roque. | S'il prend, d4 ouvre les lignes sur son roi. Plan : Ff4, d5, Te1.
+@ e4 d5 exd5 Qxd5 Nc3 Qd6 d4 Nf6 Nf3 Bg4 | Le clouage, encore.
+? h3 | Même réponse. | Un petit pion. | Il doit choisir entre donner un fou et se faire chasser.
+> Bxf3 | Il échange.
+? Qxf3 | Reprends. | La dame vise b7. | Paire de fous, avance de développement.
+> c6 | Il défend.
+? Be3/Bf4 | Prépare le grand roque. | Le fou c1. | O-O-O, Fd3, Ce4 : ta position se joue toute seule.
+
+# beatscandi-checks | Contre ...De5+ et ...De6+ | Un joueur sur trois donne un échec pour rien.
+@ e4 d5 exd5 Qxd5 Nc3 Qe5+ | L'échec fait plaisir. Il coûte cher.
+? Be2/Nge2 | Pare en développant. | Le fou, devant ton roi. | Son échec t'a aidé, et sa dame sera chassée au prochain coup.
+> Bg4 | Il veut échanger ce fou.
+? d4 | Chasse la dame en ouvrant ton jeu. | Le pion d. | Encore un temps.
+> Bxe2 | Il échange.
+? Ngxe2 | Reprends du cavalier. | Le cavalier roi. | Deux cavaliers sortis, un pion au centre, le roque au prochain coup.
+> Qa5 | La dame a joué trois fois.
+? O-O/Bd2/Bf4 | Roque. | Petit roque. | Compte : quatre pièces actives contre une. Suite : Ff4, d5, Te1.
+@ e4 d5 exd5 Qxd5 Nc3 Qe6+ | L'autre échec. La dame bouche son propre pion e.
+? Be2 | Même réponse. | Le fou. | La colonne e est à toi : après O-O et Te1, sa dame et son roi seront en ligne.
+> Nf6 | Il se développe.
+? Nf3/d4 | Développe, prépare O-O. | Le cavalier roi. | Dès que tu as roqué, Te1 attaque la dame à travers ton fou.
+> g6 | Sa dame l'empêche de jouer ...e6.
+? O-O/d4 | Roque. | Petit roque. | Te1 suit, et ton fou e2 s'écartera au bon moment en découvrant l'attaque sur la dame.
+
+# beatscandi-nf6 | Contre 2...Cf6 | Ne t'accroche pas : prends le centre avec c4.
+@ e4 d5 exd5 Nf6 | Il compte reprendre avec le cavalier.
+? d4/Nf3/Bb5+ | Occupe le centre. | Le pion d. | Le pion d5 repartira, mais ton centre restera.
+> Nxd5 | Il reprend.
+? c4/Nf3 | Chasse-le. | Le pion c, deux cases. | Il recule, et tu as deux pions au centre.
+> Nb6 | Une case passive.
+? Nf3/Nc3 | Développe. | Le cavalier roi. | Il devra attaquer tes pions ou étouffer.
+> g6 | Son fou visera d4.
+? Nc3/h3/Be2/c5 | Continue. | Le cavalier dame. | c5 pourra chasser le cavalier au bon moment.
+> Bg7 | Il presse d4.
+? h3/Be3/Be2/c5 | Empêche ...Fg4. | Un petit pion. | Sans ce clouage, d4 est solide. Plan : Fe3, Dd2, Td1 et la poussée d5.
+@ e4 d5 exd5 Nf6 d4 Bg4 | La variante portugaise : il attaque ta dame en laissant d5.
+? f3/Bb5+/Ne2 | Chasse-le. | Un petit pion. | Oui, f3 affaiblit un peu. Mais tu gagnes un temps après l'autre.
+> Bf5 | Il se place.
+? g4/Bb5+/c4 | Continue ! | Le pion g. | Il recule encore, et c4 gardera ton pion de plus. Joue vite : il aura du jeu si tu dors.
+
+# beatscandi-autrement | S'il joue autre chose : ...Dd8, ...c6, ...e6, ...e5 | Retraite sage et gambits.
+@ e4 d5 exd5 Qxd5 Nc3 Qd8 | Un joueur sur trois rentre à la maison. Solide, mais il n'a rien développé.
+? d4/Nf3 | Prends le centre. | Le pion d. | Tu as deux temps d'avance. Développe sans fioritures.
+> Nf6 | Il commence enfin.
+? Nf3 | Développe. | Le cavalier roi. | Simple.
+> Bg4 | Le clouage habituel.
+? h3 | Toujours le même remède. | Un petit pion. | S'il prend, ta dame reprend et vise b7. S'il recule en h5, g4 puis Ce5.
+@ e4 d5 exd5 c6 | Il offre un pion pour se développer.
+? dxc6 | Accepte. | Le pion. | Il aura un peu d'avance, tu as un pion sain.
+> Nxc6 | Il reprend.
+? Nf3/Bb5/Nc3 | Développe. | Le cavalier roi. | Il cherche ...e5-e4 : tu répondras Fb5 et O-O, puis d3. Le pion de plus reste.
+> e5 | Il prend le centre.
+? Bb5 | Cloue. | Le fou f1. | Ce qu'on fait toujours contre e5 et c6. Puis O-O et Te1 : e5 tremble.
+@ e4 d5 exd5 e6 | Un autre gambit. Prends et rends la vie simple.
+? dxe6 | Prends. | Le pion. | Ses pièces sortent, mais il a un pion de moins pour toujours.
+> Bxe6 | Il reprend.
+? Nf3/d4 | Développe et prépare d4. | Le cavalier roi. | d4, Fe2 ou Fd3, O-O. Rends-lui l'initiative un moment : le pion restera.
+@ e4 d5 exd5 e5 | Il ouvre une deuxième colonne.
+? dxe6/Nc3/Nf3/Bb5+ | En passant ! | Le pion d5 prend e6. | Ne laisse pas ...e4 et son centre s'installer.
+
+# beatscandi-traps | Pièges à poser et à éviter | La dame clouée en c6, et le duo Fd2-Cd5.
+@ e4 d5 exd5 Qxd5 Nc3 Qc6 | Elle vise g2 et se croit maligne. Regarde la diagonale derrière elle.
+* happy
+? Bb5 | Cloue la dame au roi ! | Le fou f1. | Elle ne peut pas quitter la diagonale. Si elle prend le fou, ton cavalier la prend.
+* g:b5e8
+@ e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bf5 Bd2 | Ton fou se cache derrière le cavalier, en face de la dame. Un piège bien rangé.
+> c6 | Il ouvre une porte. À temps.
+? Bc4/Ne4/Ne5 | Garde la menace d'une découverte. | Le fou f1. | Tout saut du cavalier c3 attaquera la dame a5. Il doit y penser à chaque coup.
+* g:d2a5 g:c3d5
+> e6 | Il ferme.
+? Qe2/Ne5 | Prépare Cd5 ou d5. | La dame, colonne e. | Si son roi traîne au centre, d5 fait sauter toute la structure.
+q Et toi, que ne faut-il pas faire contre 3...Da5 ? | b4 offre un pion pour des complications, et chasser sans fin la dame ne développe rien. Le centre d'abord.
++ Courir après la dame au lieu de développer
+- Jouer d4
+- Roquer
+`,
+);
