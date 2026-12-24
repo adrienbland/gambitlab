@@ -680,7 +680,7 @@ q Foie frit ou Lolli ? | Contre la meilleure défense, 6.Cxf7 vaut plus que 6.d4
 > h6 | Le plus joué. Ce n'est pas le plus précis.
 ? Ne4 | Voilà pourquoi le fou est en d3. | Le cavalier recule au centre. | Dans la ligne 8.Fe2, il devait rentrer en f3 et ...e4 le chassait encore.
 > Nd5 | Il évite l'échange, car il est mené d'un pion.
-? O-O/Nbc3/Qf3/c4/b3 | Range ton roi. | Petit roque. | Plan : Cbc3, Te1, b3 et Fb2. Ton pion d avancera plus tard. Aucune hâte, tu as un pion de plus.
+? O-O/Nbc3/b3 | Range ton roi. | Petit roque. | Plan : Cbc3, Te1, b3 et Fb2. Ton pion d avancera plus tard. Aucune hâte, tu as un pion de plus.
 > Nf4 | Il court après ton fou.
 ? Be2/Re1 | Garde-le si tu peux. | Une case en arrière. | d3 ou d4 ouvrira ton fou c1 contre ce cavalier. Lui doit prouver que son activité vaut un pion.
 q Quel est ton plan général dans cette ligne ? | Le temps joue pour le pion de plus. Développe, échange des pièces, et vise c6 et a7, pions isolés.
