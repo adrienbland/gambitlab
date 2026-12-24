@@ -452,19 +452,19 @@ q Avec un pion de moins, faut-il éviter l'échange des dames ? | D'habitude oui
 ? b4 | Avance avec un but. | Le pion b. | Tu coupes son fou et prends c3 à son cavalier. Puis ...e6 contre son centre.
 
 # benko-traps | Le mat étouffé, et comment ne pas le subir | Un cavalier en d6, le roi derrière ses propres pièces.
-@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3 axb5 e4 b4 Nb5 Nxe4 Qe2 Nf6 | Voici la catastrophe. Les noirs ont pris e4, puis reculé le cavalier.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3 axb5 Nxb5 | Il reprend aussitôt : c'est le plus joué. Son cavalier est loin de la maison.
+? e6/Qa5+/Ba6 | Attaque son soutien d5. | Un petit pion. | Si d5 disparaît, tu prends tout le centre.
+> dxe6 | Il échange.
+? Qa5+/fxe6 | Un échec intermédiaire. | La dame, au bord. | Le cavalier b5 est attaqué en même temps que le roi.
+> Nc3 | Il rentre, tout honteux.
+? fxe6 | Reprends vers le centre. | Le pion f7. | Trois pions centraux et une dame active. ...d5 arrive.
+@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3 axb5 e4 b4 Nb5 Nxe4 Qe2 Nf6 | Et voici la catastrophe à éviter après 6.e4 b4 : les noirs ont pris e4, puis reculé le cavalier.
 * r:b5d6 r:e2e7 worried
 > Nd6 | Mat ! Le pion e7 est cloué par la dame, et ton roi n'a pas une seule case.
 q Quel signal devait t'alerter ? | Une dame blanche face à ton roi sur la colonne e cloue le pion e7. Dès lors, d6 n'est plus gardé.
 + La dame en e2 cloue ton pion e7 sur le roi
 - Le fou blanc en f1
 - Ton pion b4 trop avancé
-@ d4 Nf6 c4 c5 d5 b5 cxb5 a6 Nc3 axb5 Nxb5 | L'autre reprise, la plus jouée. Le cavalier est loin de la maison.
-? e6/Qa5+/Ba6 | Attaque son soutien d5. | Un petit pion. | Si d5 disparaît, tu prends tout le centre.
-> dxe6 | Il échange.
-? Qa5+/fxe6 | Un échec intermédiaire. | La dame, au bord. | Le cavalier b5 est attaqué en même temps que le roi.
-> Nc3 | Il rentre, tout honteux.
-? fxe6 | Reprends vers le centre. | Le pion f7. | Trois pions centraux et une dame active. ...d5 arrive.
 
 # benko-autrement | S'il refuse poliment : 4.b3, 4.e3, 4.Cf3 | Près de la moitié des joueurs soutiennent c4.
 @ d4 Nf6 c4 c5 d5 b5 b3 | La réponse préférée des amateurs qui n'aiment pas les gambits.

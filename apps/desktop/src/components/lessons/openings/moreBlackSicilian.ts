@@ -76,19 +76,19 @@ q Pourquoi f3 affaiblit-il le blanc ici ? | f3 ne développe rien et ouvre g1-a7
 - Le roi noir est plus rapide
 
 # accelerated-dragon-ca5 | À éviter : ...Ca5 et la case e6 | La combinaison qui a fait le tour du monde.
-@ e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 | On aimerait chasser ce fou. Attention, chaque ordre de coups compte.
+@ e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 | On aimerait chasser ce fou par ...Ca5. Mais chaque ordre de coups compte : prépare-toi d'abord.
+? d6/a5/Re8/Qa5/d5 | Empêche e5 une fois pour toutes. | Le petit pion d. | Avec e5 contrôlé, ...Ca5 redeviendra un bon coup.
+! Na5 | e5 ! chasse ton cavalier f6, et la suite peut faire très mal. Prépare d'abord.
 q Que se passe-t-il après 8...Ca5 9.e5 Ce8 ? | 10.Fxf7+ ! Et si Txf7 ou Rxf7, le cavalier saute en e6 : la dame d8 est prise, car d7xe6 laisse Dxd8.
 + 10.Fxf7+ et Ce6 gagne la dame
 - Les blancs perdent leur pion e5
 - Rien, les noirs sont mieux
-> Na5 e5 Ne8 Bxf7+ | Regarde. Bobby Fischer a gagné ainsi contre Reshevsky, en 1958.
+@ e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 Na5 e5 Ne8 Bxf7+ | Regarde. Bobby Fischer a gagné ainsi contre Reshevsky, en 1958.
 > Kxf7 Ne6 | La dame est prise. Si ...dxe6, alors Dxd8. Une cave bien rangée se vide en deux coups.
 * r:e6d8 r:d1d8 worried
 @ e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 Na5 e5 | Et si tu as déjà joué ...Ca5 ? Il y a mieux que reculer.
 ? Nxb3 | Limite la casse. | Prends d'abord. | Le fou qui visait f7 disparaît : plus de Fxf7+. Tu restes un peu moins bien, mais vivant.
 ! Ne8 | Fxf7+ ! puis Ce6 : ta dame est perdue.
-@ e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 | Mieux : ne tente pas le diable.
-? d6/a5/Re8/Qa5/d5 | Empêche e5 une fois pour toutes. | Le petit pion d. | Avec e5 contrôlé, ...Ca5 redeviendra un bon coup.
 
 # accelerated-dragon-maroczy | L'étau de Maroczy, version Gurgenidze | ...Cxd4 et ...a5-a4 : échanger, puis serrer c4.
 @ e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 c4 | La réponse la plus sérieuse : c4 et e4 interdisent ...d5. Mais ses pions c4 et b2 ne bougeront plus.

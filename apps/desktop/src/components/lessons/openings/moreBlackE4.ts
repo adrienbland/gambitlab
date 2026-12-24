@@ -224,17 +224,16 @@ q Et si le centre se ferme par ...d5 et e5, que devient ton fou b7 ? | Le fou b7
 ? dxe6/fxe6 | Reprends et rouvre tout. | Le pion d7. | Ton fou b7 attaque e4. S'il échange les dames, ton roi en d8 ne risque rien.
 
 # owen-f5-trap | Le piège à éviter : 3...f5 ? | Une miniature de quatre siècles.
-@ e4 b6 d4 Bb7 Bd3 | L'idée semble géniale : ...f5, il prend, et ...Fxg2 gagne la tour.
+@ e4 b6 d4 Bb7 Bd3 | Une idée semble géniale : ...f5, il prend, et ...Fxg2 gagne la tour. Laisse-la au voisin et joue le coup sain.
+? e6/Nf6/d6 | Garde la diagonale e8-h5 fermée. | Un petit pion. | f7 et g6 restent solides. ...f5 a sa place ailleurs : dans la défense anglaise.
+! f5 | exf5 Fxg2 Dh5+ ! et ton roi ne s'en remet pas.
 q Que se passe-t-il après 3...f5 4.exf5 Fxg2 5.Dh5+ ? | 5...g6 6.fxg6 et la dame blanche reste en h5. Si ...Cf6, alors gxh7+ Cxh5 et Fg6 mat.
 + Le roi noir est mal pris : g6, fxg6 et l'attaque gagne
 - Les noirs gagnent une tour nette
 - La dame blanche est enfermée
-> f5 exf5 Bxg2 Qh5+ g6 fxg6 Nf6 | Il attaque la dame. Tout a l'air d'aller bien...
+@ e4 b6 d4 Bb7 Bd3 f5 exf5 Bxg2 Qh5+ g6 fxg6 Nf6 | Voici la suite. Le cavalier attaque la dame. Tout a l'air d'aller bien...
 > gxh7+ Nxh5 Bg6 | Mat. Ce modèle est déjà dans les cahiers de Gioachino Greco, au dix-septième siècle.
 * worried
-@ e4 b6 d4 Bb7 Bd3 | Retour au calme. Joue le coup sain.
-? e6/Nf6/d6 | Garde la diagonale e8-h5 fermée. | Un petit pion. | f7 et g6 restent solides. ...f5 a sa place ailleurs : dans la défense anglaise.
-! f5 | exf5 Fxg2 Dh5+ ! et ton roi ne s'en remet pas.
 
 # owen-traps | Les pièges à poser | e4 n'est pas toujours défendu.
 @ e4 b6 Nf3 Bb7 d4 | Il pousse d4 au mauvais moment. Regarde ta diagonale.
