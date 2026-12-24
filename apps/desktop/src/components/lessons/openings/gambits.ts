@@ -776,68 +776,6 @@ q Il a pris en b4 et recule dans un coin inconnu. Que fais-tu ? | Quel que soit 
 ! Nxe5 | ...Dg5 attaque e5 et g2. C'est le piège qui remplit les vidéos.
 @ e4 e5 Nf3 Nc6 Bc4 Be7 | Il se met à l'abri tout de suite.
 ? d4/Nc3/O-O | Prends le centre. | Deux cases. | Il a une position saine mais étroite. Sers-toi de l'espace.
-
-# evans-declined-2 | S'il joue autre chose : le refus maladroit | a5, Cd4, Cf6 et Cxb4 après 5.a4.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 Nf6 | Il se développe et oublie la menace. Beaucoup le font.
-? a5 | Exécute. | Le pion a. | Le fou n'a plus de case ! Il ne peut que se vendre en f2.
-> Bxf2+ | Il se vend.
-? Kxf2 | Prends-le. | Le roi. | Une pièce pour deux pions. Rentre ton roi en g1, et tu as gagné la moitié du chemin.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 Nxb4 | Il prend le pion avec retard.
-? a5 | La même idée. | Le pion a. | Le fou est attaqué, et la tour a1 regarde a7 à travers le pion.
-> d5 | Il contre-attaque ton fou : le meilleur essai.
-? axb6 | Prends le sien. | Le pion a5. | Pièce contre pièce, mais ta colonne a s'ouvre toute seule.
-> dxc4 | Il prend le tien.
-? Rxa7/bxc7/Nxe5 | Exploite la colonne a. | La tour a1. | Sa tour est attaquée : après l'échange, ton pion b6 devient un monstre en a7.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 Nd4 | Il saute au centre, très fier.
-? a5 | Ne te laisse pas distraire. | Toujours le même pion. | Le fou b6 est enfermé derrière ses propres pions. Tout simplement.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 a5 | Il bloque ton pion a.
-? b5 | Avance l'autre. | Le pion b. | Le cavalier c6 perd sa place, et ton pion b5 le gênera longtemps.
-> Nd4 | Il va au centre.
-? Nxd4/O-O/d3 | Échange-le. | Le cavalier. | Après ...Fxd4, c3 gagne un temps et d4 te donne le centre.
-
-# evans-autrement | S'il joue autre chose : au 4e et au 5e coup | 4...Cxb4, 4...Fe7, 4...Fd4, 4...d5, 5...Fd6, 5...Ff8.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Nxb4 | Il prend avec le cavalier plutôt qu'avec le fou.
-? c3/O-O | Chasse-le. | Le pion c. | Le cavalier rentre en c6, et d4 frappe le fou : on retrouve la leçon « Contre 5...Fc5 ».
-! Nxe5 | ...Dg5 ou ...d5 : tu rends l'initiative pour un pion. C'est lui qui s'amuserait.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Be7 | Le plus prudent des refus.
-? a3/O-O/a4 | Garde ton pion b4. | Un petit pas. | Fb2, d3 et le roque : un jeu calme, avec un peu plus d'espace que lui.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bd4 | Il veut échanger au centre.
-? c3/Nxd4 | Gagne un temps. | Le pion c. | Le fou repart, et ton centre avance gratuitement.
-> Bb6 | Il s'en va.
-? a4/d4 | La menace que tu connais. | Le pion a. | a5 menace d'enfermer le fou. Cette fois, tu as c3 en plus.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 d5 | Un contre-gambit ! Il veut tout ouvrir le premier.
-? exd5 | Prends. | Le pion e4. | Le cavalier c6 et le fou c5 sont tous deux attaqués.
-> Nxb4 | Il s'en sort.
-? O-O | Roque. | Petit roque. | e5 est sans défense, et ton roi est le seul à l'abri.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bd6 | Un coup laid, mais jouable : il protège e5.
-? d4/O-O | Prends le centre. | Deux cases. | Son fou bouche son pion d7, donc son fou c8. Tu joueras O-O, Te1, Cbd2.
-@ e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bf8 | Il remballe tout ! Quatre coups de fou pour rien.
-? d4 | Prends le centre. | Deux cases. | Roque ensuite. Tu as quatre temps d'avance pour un pion.
-q Il a pris en b4 et recule dans un coin inconnu. Que fais-tu ? | Quel que soit le recul, d4 gagne le centre. L'Evans, c'est b4, c3, d4 et roque : quatre coups à savoir par cœur.
-+ d4, puis le petit roque
-- Reprendre le pion au plus vite
-- Attaquer f7 avec un cavalier seul
-
-# evans-sans-fc5 | S'il joue autre chose : pas de 3...Fc5 | 3...Cf6, 3...h6, 3...d6, 3...Fe7, 3...Cd4.
-@ e4 e5 Nf3 Nc6 Bc4 Nf6 | Les deux cavaliers. Pas de fou en c5, pas d'Evans : un tiers des joueurs.
-? d3/Ng5/d4 | Joue calmement, ou va chercher f7. | Le pion d, une case. | Italienne tranquille : c3, O-O, Te1. Cg5 est l'autre choix, bien plus violent.
-@ e4 e5 Nf3 Nc6 Bc4 h6 | Il a peur de Cg5. Un joueur sur cinq. C'est un coup de développement en moins.
-? d4/O-O/Nc3 | Ouvre le centre. | Deux cases. | Quand il perd un temps, on ouvre : le centre appartient au plus développé.
-> exd4 | Il prend.
-? O-O/Nxd4 | Garde l'esprit gambit. | Petit roque. | Le pion d4 reviendra. En attendant, Te1 et e5 arrivent.
-> Bc5 | Il défend son pion.
-? c3 | Ouvre encore. | Un petit pion. | S'il prend, tu prendras f7 avec échec, puis Dd5+ ramasse le fou c5.
-> dxc3 | Il prend, justement.
-? Bxf7+ | À toi. | Le fou, avec échec. | Kxf7 Dd5+ et Dxc5 : la pièce revient, et son roi se promène.
-@ e4 e5 Nf3 Nc6 Bc4 d6 | Solide, un peu serré.
-? c3/d4/O-O | Prépare le centre. | Un petit pion. | d4 viendra avec le soutien du pion c3.
-> Bg4 | Il cloue.
-? Qb3/h3/d4 | Punis le fou absent. | La dame. | f7 et b7 : le fou parti ne garde plus son aile dame.
-@ e4 e5 Nf3 Nc6 Bc4 Nd4 | Un piège de partie rapide : il t'offre e5.
-? Nxd4/O-O/Nc3 | Refuse le cadeau. | Échange le cavalier. | Il a joué deux fois la même pièce. Roque ensuite, tu es bien mieux.
-! Nxe5 | ...Dg5 attaque e5 et g2. C'est le piège qui remplit les vidéos.
-@ e4 e5 Nf3 Nc6 Bc4 Be7 | Il se met à l'abri tout de suite.
-? d4/Nc3/O-O | Prends le centre. | Deux cases. | Il a une position saine mais étroite. Sers-toi de l'espace.
 `,
 );
 
