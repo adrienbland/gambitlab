@@ -197,6 +197,24 @@ await step("parametres", async (page) => {
   await page.locator('input[value^="http"]').first().evaluate((e) => (e.value = "https://gambitlab.fr"));
   await shot(page, "param-coach");
 });
+await step("cours", async (page) => {
+  await nav(page, "training");
+  await page.locator('[data-tour="training-lessons"]').click();
+  await page.waitForTimeout(900);
+  await shot(page, "cours");
+  await page.getByPlaceholder(/^Un nom/).fill("caro");
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: /^La Caro-Kann/ }).first().click();
+  await page.waitForTimeout(700);
+  await shot(page, "cours-page");
+  await page.getByRole("button", { name: /^Continuer/ }).locator("visible=true").first().click();
+  await page.waitForTimeout(3500);
+  await shot(page, "cours-lecon");
+  await page.locator("header button", { hasText: "Retour" }).first().click();
+  await page.getByRole("button", { name: /^Partie surprise/ }).locator("visible=true").first().click();
+  await page.waitForTimeout(3500);
+  await shot(page, "surprise");
+});
 await step("diagnostic", async (page) => {
   await nav(page, "training");
   await button(page, /mes points faibles/i).click();

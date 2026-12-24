@@ -186,6 +186,71 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
     ],
   },
   {
+    id: "learn",
+    label: "Apprendre",
+    guides: [
+      {
+        id: "courses",
+        title: "Les cours",
+        summary: "Trouver un cours, le suivre, comprendre les réponses de Maître Aurèle.",
+        blocks: [
+          { p: "Entraînement › Cours réunit les ouvertures, les gambits, l'attaque, la défense, la tactique et les finales. Pas besoin de compte." },
+          { img: "cours", caption: "Le catalogue : ton prochain cours, ton répertoire, la recherche et les filtres." },
+          {
+            steps: [
+              "Cherche un cours par son nom (« caro ») ou par ses coups (« e4 c5 »), ou trie par niveau, camp ou avancement.",
+              "Ouvre-le : l'idée de l'ouverture, ses leçons dans l'ordre, et de quoi t'entraîner.",
+              "Dans une leçon, joue les coups demandés sur l'échiquier. Une erreur ne bloque jamais : Aurèle explique pourquoi, puis tu recommences.",
+              "« Un indice » montre d'abord la pièce, puis la flèche.",
+            ],
+          },
+          { img: "cours-lecon", caption: "Une leçon : la ligne jouée s'écrit au fur et à mesure, clique un coup pour y revenir." },
+          {
+            list: [
+              "Les leçons « S'il joue autre chose » montrent quoi faire quand l'adversaire ne joue pas ce qui était prévu, à partir des coups des vrais joueurs.",
+              "Un sceau rouge : la leçon est faite sans faute.",
+              "Dans le résumé d'une partie, « Ton ouverture face au cours » dit à quel coup vous en êtes sortis, et quelle leçon relire.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "repertoire",
+        title: "Mon répertoire et la révision du jour",
+        summary: "Garder tes ouvertures en mémoire, cinq minutes par jour.",
+        blocks: [
+          { img: "cours-page", caption: "La page d'un cours : l'étoile le met dans ton répertoire." },
+          {
+            steps: [
+              "Ouvre un cours d'ouverture et mets-lui une étoile. Deux ou trois ouvertures suffisent : une avec les blancs, une contre 1.e4, une contre 1.d4.",
+              "Fais ses leçons : leurs lignes entrent dans la révision dès le lendemain.",
+              "Quand Aurèle a des lignes à te faire revoir, le bouton « Réviser » apparaît dans les cours et dans Entraînement.",
+            ],
+          },
+          { p: "Une ligne réussie revient après 1, 3, 7, 16 puis 35 jours. Une ligne ratée recommence au début : elle revient le lendemain." },
+          { tip: "12 lignes au plus par séance : mieux vaut un peu chaque jour." },
+        ],
+      },
+      {
+        id: "surprise",
+        title: "La partie surprise",
+        summary: "Jouer ton ouverture contre les coups des vrais joueurs.",
+        blocks: [
+          { img: "surprise", caption: "Une partie surprise : l'adversaire joue ce qui se joue vraiment, même les erreurs." },
+          {
+            steps: [
+              "Ouvre un cours d'ouverture, puis « Partie surprise ».",
+              "Joue 12 coups. Aurèle te prévient quand l'adversaire sort du cours, et donne la part des joueurs qui jouent ce coup.",
+              "Si ton coup coûte cher, il t'arrête : reprends-le, ou continue.",
+              "Le bilan dit qui a quitté le cours, tes erreurs, et la leçon à relire.",
+            ],
+          },
+          { tip: "Pour une partie complète depuis la même position, choisis « Partie contre un bot » au même endroit." },
+        ],
+      },
+    ],
+  },
+  {
     id: "analyse",
     label: "Analyser et progresser",
     guides: [

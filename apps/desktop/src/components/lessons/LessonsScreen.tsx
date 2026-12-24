@@ -539,7 +539,7 @@ function Tab({ on, onClick, children }: { on: boolean; onClick: () => void; chil
   );
 }
 
-const SIDES: Array<[OpeningFilter, string]> = [["white", "Avec les Blancs"], ["black", "Avec les Noirs"], ...OPENING_GROUPS.map((g): [OpeningFilter, string] => [g.id, g.label])];
+const SIDES: Array<[OpeningFilter, string]> = [["white", "Avec les blancs"], ["black", "Avec les noirs"], ...OPENING_GROUPS.map((g): [OpeningFilter, string] => [g.id, g.label])];
 const STATES: Array<[CourseState, string]> = [["todo", "À commencer"], ["doing", "En cours"], ["done", "Terminés"]];
 const SORTS: Array<[Sort, string]> = [["path", "Par rayon"], ["name", "Par nom"], ["level", "Par niveau"], ["recent", "Derniers ouverts"]];
 
