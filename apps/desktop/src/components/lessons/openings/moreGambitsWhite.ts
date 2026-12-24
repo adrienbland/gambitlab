@@ -867,7 +867,7 @@ q Où va ton roi après tout cela ? | La tour arrive en d1 du même coup, et ton
 @ e4 e5 Nc3 Nf6 f4 exf4 e5 Ng8 Nf3 Be7 | Il prépare un échec en h4.
 ? d4 | Laisse-le venir. | Le pion d. | L'échec va lui coûter plus qu'à toi.
 > Bh4+ | Il le donne.
-? g3/Ke2 | Offre un pion de plus pour ouvrir. | Le pion g. | S'il mange tout, tes tours et tes fous ont l'échiquier pour eux.
+? g3 | Offre un pion de plus pour ouvrir. | Le pion g. | S'il mange tout, tes tours et tes fous ont l'échiquier pour eux.
 
 # vienna-gambit-de7 | 4...De7 et 4...Cg4 | Il refuse de rentrer. Punis-le.
 @ e4 e5 Nc3 Nf6 f4 exf4 e5 Qe7 | Un tiers des joueurs : le pion e5 serait cloué.
@@ -987,7 +987,7 @@ q Que choisir contre 3...d5 ? | Les deux sont égales. 5.Cf3 se joue par princip
 > h6 | Il enferme ton cavalier.
 ? Nxf7 | Il fallait bien. | Le cavalier se sacrifie. | Le roi sort. Objectivement insuffisant, très difficile à défendre à la pendule.
 > Kxf7 | Il prend.
-? d4/Bc4+ | Ouvre tout. | Le pion d. | Fxf4, Fc4+, O-O : une pièce de moins, trois lignes ouvertes vers son roi.
+? d4 | Ouvre tout. | Le pion d. | Fxf4, Fc4+, O-O : une pièce de moins, trois lignes ouvertes vers son roi.
 q Que vaut le Hamppe-Allgaier ? | Le moteur donne plus d'un pion aux Noirs. Pour gagner sérieusement contre 2...Cc6, c'est 3.Fc4, d3 puis f4.
 + Amusant en blitz, douteux en partie sérieuse
 - Gagnant par force
@@ -1007,10 +1007,10 @@ q Que vaut le Hamppe-Allgaier ? | Le moteur donne plus d'un pion aux Noirs. Pour
 ? Nf3 | Développe. | Le cavalier roi. | Impossible de roquer tout de suite : le fou c5 regarde g1.
 > Nc6 | Il se développe.
 ? Bb5 | Cloue. | Le fou f1. | Ca4 est ton autre idée : supprimer ce fou, puis roquer.
-@ e4 e5 Nc3 d6 f4 | Contre 2...d6, f4 donne un gambit du roi amélioré.
+@ e4 e5 Nc3 d6 f4 | Contre 2...d6, f4 est jouable, sans le temps gagné par e5. 3.d4 est plus simple et plus fort.
 > exf4 | Il prend.
-? Nf3 | Couvre h4. | Le cavalier roi. | Toujours lui avant le reste.
-> Bg4 | Il cloue.
+? Nf3/Qf3 | Couvre h4. | Le cavalier roi. | Toujours lui avant le reste. S'il répond ...g5, c'est un vrai gambit du roi : g3 ou d4.
+> Bg4 | Il cloue. Le coup le plus fréquent, et une erreur.
 ? d4 | Prends le centre. | Le pion d. | Fxf4 et tu as déjà tout récupéré, avec l'avantage.
 q Contre quel deuxième coup f4 est-il le plus fort ? | Contre 2...Cf6, e5 gagne un temps sur le cavalier. C'est toute la raison d'être du gambit viennois.
 + 2...Cf6
