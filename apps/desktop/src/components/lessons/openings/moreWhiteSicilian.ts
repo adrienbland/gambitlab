@@ -330,7 +330,7 @@ q Que gagnes-tu en donnant ton fou contre ce cavalier ? | Les pions c5 et c6 ne 
 > Bg7 | Le fou regarde b2.
 ? h3/O-O/a4 | Empêche ...Fg4. | Un petit pion au bord. | S'il échangeait son mauvais fou c8 contre ton cavalier, son problème serait réglé. On refuse.
 > Nf6 | Il se développe.
-? Nc3/O-O/Be3 | Développe. | Le cavalier dame. | Le schéma : Fe3, Dd2, Fh6 pour échanger le fou g7.
+? Nc3/O-O | Développe. | Le cavalier dame. | Le schéma : Fe3, Dd2, Fh6 pour échanger le fou g7.
 > O-O | Il roque.
 ? Be3/Qe2/Bf4 | Vise c5 et prépare Dd2. | Le fou c1. | c5 doit être défendu par ...b6 : encore un pion fixé sur case noire.
 > b6 | Comme prévu.
@@ -425,7 +425,7 @@ q Combien de fois ce cavalier a-t-il joué ? | Deux coups pour être échangé :
 > e6 | Il se construit.
 ? Bxc6+/c3/d3/Qg3 | Abîme maintenant. | Le fou. | Ses pions sont doublés et il a déjà donné un fou. Tout est pour toi.
 @ e4 c5 Nf3 Nc6 Bb5 a6 Bxc6 bxc6 O-O d5 | Il prend le centre trop vite, sans une pièce dehors.
-? Re1/d3/exd5/e5 | Mets la pression sur la colonne. | La tour. | Son roi est derrière un seul pion.
+? Re1/d3/e5 | Mets la pression sur la colonne. | La tour. | Son roi est derrière un seul pion.
 > Bg4 | Il développe en clouant.
 ? h3/exd5/d3 | Chasse-le d'abord. | Un petit pion. | S'il recule, exd5 cxd5 puis c4 : son centre explose.
 q Quand prendre en c6, en règle générale ? | Le mieux : quand il reprendra du pion, ou quand il a perdu un temps par ...a6. Contre ...Cge7, garde plutôt ton fou.
@@ -488,7 +488,8 @@ q Que prépare la poussée f4-f5 ? | f5 menace f6 ou fxg6, et rouvre le fou c1. 
 > Rb8 | Il prépare ...b5-b4.
 ? f4/Nge2/Bh6/Nf3 | Avance de ton côté. | Le pion f. | Cf3, O-O, g4, f5 : le rouleau compresseur. S'il joue ...b4, ton cavalier recule en d1 ou e2 et revient à l'attaque.
 > b5 | La course est lancée.
-? Nf3/Nge2 | Développe avant d'attaquer. | Le cavalier roi. | Ne réponds pas à l'aile dame. Une seule règle : chaque coup doit rapprocher une pièce de son roi.
+? e5 | Mais il a dégarni c6. Frappe au centre ! | Le pion e avance. | Ton fou g2 voit c6 et ton pion attaque f6. S'il prend en e5, Fxc6 gagne une pièce.
+* g:g2c6 g:e5f6
 q Il joue ...b4 et attaque ton cavalier c3. Où va-t-il ? | De d1 il soutient e3 et f2, de e2 il va en f4 ou h4. Il ne retourne jamais en b1.
 + En d1 ou e2, vers l'aile roi
 - En a4, pour gêner c5
@@ -553,7 +554,6 @@ q Quand ouvrir par d4 malgré le nom de l'ouverture ? | Fermée ne veut pas dire
 ? Nd5/Na4/Nce2 | Reste au centre. | Il saute en d5. | S'il le chasse par ...e6, Cf4 ou Ce3 le replace vers son roi. Rien n'est perdu.
 @ e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 f4 e5 | Il bloque ton pion f. Ne te précipite pas.
 ? Nh3/Nf3/fxe5 | Développe : garde la tension. | Le cavalier roi, par le côté. | De h3, il laisse passer la dame et la tour, et peut aller en g5 ou f2.
-! f5 | ...gxf5 exf5 Fxf5 : tu donnes un pion sans être prêt. Pas encore roqué, pas encore f5.
 > Nge7 | Il se développe.
 ? O-O/Be3 | Roque. | Petit roque. | Maintenant ta tour soutient f5 : la poussée devient une vraie menace.
 `,
