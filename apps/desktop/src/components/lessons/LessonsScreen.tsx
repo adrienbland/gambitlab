@@ -539,7 +539,7 @@ function Tab({ on, onClick, children }: { on: boolean; onClick: () => void; chil
   );
 }
 
-const SIDES: Array<[OpeningFilter, string]> = [["white", "Tous les blancs"], ["black", "Tous les noirs"], ...OPENING_GROUPS.map((g): [OpeningFilter, string] => [g.id, g.label])];
+const SIDES: Array<[OpeningFilter, string]> = [["white", "Avec les Blancs"], ["black", "Avec les Noirs"], ...OPENING_GROUPS.map((g): [OpeningFilter, string] => [g.id, g.label])];
 const STATES: Array<[CourseState, string]> = [["todo", "À commencer"], ["doing", "En cours"], ["done", "Terminés"]];
 const SORTS: Array<[Sort, string]> = [["path", "Par rayon"], ["name", "Par nom"], ["level", "Par niveau"], ["recent", "Derniers ouverts"]];
 
@@ -569,7 +569,7 @@ function Selects({ filters, set }: { filters: Filters; set: (p: Partial<Filters>
         ))}
       </select>
       <select aria-label="Avancement" className={cls(!!filters.state)} value={filters.state ?? ""} onChange={(e) => set({ state: (e.target.value || null) as CourseState | null })}>
-        <option value="">Tous</option>
+        <option value="">Finis ou non</option>
         {STATES.map(([id, label]) => (
           <option key={id} value={id}>
             {label}

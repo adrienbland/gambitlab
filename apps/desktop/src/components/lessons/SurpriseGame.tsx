@@ -220,7 +220,7 @@ function Game({ course, look, serverUrl, onExit, onLesson, onAgain }: { course: 
 
   const primary = "w-full flex items-center justify-center gap-2 px-4 h-[3.25rem] rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-colors";
   const secondary = "w-full flex items-center justify-center gap-2 px-4 h-[3.25rem] rounded-xl bg-zinc-800 hover:bg-zinc-700 font-semibold text-zinc-100 transition-colors";
-  const reread = phase === "over" ? lessonToReread(book, moves.slice(startPly - 1).map((m) => m.fen)) : null;
+  const reread = phase === "over" ? lessonToReread(book, moves.slice(Math.max(0, startPly - 1)).map((m) => m.fen)) : null;
   const left = LENGTH - count.mine;
 
   return (

@@ -138,54 +138,132 @@ const FAMILY_FR: Record<string, string> = {
   "Portuguese Opening": "Ouverture portugaise",
   "Mieses Opening": "Ouverture Mieses",
 };
-const WORDS_FR: Array<[RegExp, string]> = [
-  [/\bMain Line\b/g, "ligne principale"],
-  [/\bAccepted\b/g, "accepté"],
-  [/\bDeclined\b/g, "refusé"],
-  [/\bExchange\b/g, "d'échange"],
-  [/\bAdvance\b/g, "d'avance"],
-  [/\bClassical\b/g, "classique"],
-  [/\bModern\b/g, "moderne"],
-  [/\bClosed\b/g, "fermée"],
-  [/\bOpen\b/g, "ouverte"],
-  [/\bDefense\b/g, "défense"],
-  [/\bOpening\b/g, "ouverture"],
-  [/\bCountergambit\b/g, "contre-gambit"],
-  [/\bSystem\b/g, "système"],
-  [/\bDeferred\b/g, "différée"],
-  [/\bwith\b/g, "avec"],
-  [/\bEnglish\b/g, "anglaise"],
-  [/\bChigorin\b/g, "Tchigorine"],
+/** What a part of a name is ("… Variation"), in French, with its gender */
+const KINDS_FR: Array<[RegExp, string, "m" | "f"]> = [
+  [/^(.*)\bMain Line$/, "ligne principale", "f"],
+  [/^(.*)\bCounter-?gambit$/i, "contre-gambit", "m"],
+  [/^(.*)\bCounterattack$/, "contre-attaque", "f"],
+  [/^(.*)\bVariation$/, "variante", "f"],
+  [/^(.*)\bDefense$/, "défense", "f"],
+  [/^(.*)\bAttack$/, "attaque", "f"],
+  [/^(.*)\bGambit$/, "gambit", "m"],
+  [/^(.*)\bSystem$/, "système", "m"],
+  [/^(.*)\bOpening$/, "ouverture", "f"],
+  [/^(.*)\bGame$/, "partie", "f"],
+  [/^(.*)\bFormation$/, "formation", "f"],
+  [/^(.*)\bTrap$/, "piège", "m"],
+  [/^(.*)\bInvitation$/, "invitation", "f"],
+  [/^(.*)\bSacrifice$/, "sacrifice", "m"],
+  [/^(.*)\bLine$/, "ligne", "f"],
 ];
+/** Names that are words, not people: masculine and feminine, or one form for both */
+const NAMES_FR: Record<string, string | [string, string]> = {
+  "Bishop's": "du fou",
+  Bishop: "du fou",
+  "Knight's": "du cavalier",
+  "King's Knight's": "du cavalier roi",
+  "King's Knight": "du cavalier roi",
+  "King's Bishop": "du fou roi",
+  "Queen's Knight": "du cavalier dame",
+  "Queen's Pawn": "du pion dame",
+  "King's Pawn": "du pion roi",
+  "King's Indian": ["est-indien", "est-indienne"],
+  "Queen's Indian": ["ouest-indien", "ouest-indienne"],
+  "Two Knights": "des deux cavaliers",
+  "Three Knights": "des trois cavaliers",
+  "Four Knights": "des quatre cavaliers",
+  "Three Pawns": "des trois pions",
+  "Four Pawns": "des quatre pions",
+  "Poisoned Pawn": "du pion empoisonné",
+  Wing: "de l'aile",
+  Flank: "de l'aile",
+  Center: "du centre",
+  Kingside: "de l'aile roi",
+  Queenside: "de l'aile dame",
+  Fianchetto: "du fianchetto",
+  "Double Fianchetto": "du double fianchetto",
+  "Fishing Pole": "de la canne à pêche",
+  "Berlin Wall": "du mur de Berlin",
+  Dragon: "du dragon",
+  Exchange: "d'échange",
+  Advance: "d'avance",
+  "Modern Exchange": "d'échange moderne",
+  Classical: "classique",
+  Modern: "moderne",
+  Symmetrical: "symétrique",
+  Orthodox: "orthodoxe",
+  Quiet: "calme",
+  Accelerated: ["accéléré", "accélérée"],
+  "Accelerated Dragon": "du dragon accéléré",
+  Closed: ["fermé", "fermée"],
+  Open: ["ouvert", "ouverte"],
+  Normal: ["normal", "normale"],
+  Old: ["ancien", "ancienne"],
+  Traditional: ["traditionnel", "traditionnelle"],
+  Positional: ["positionnel", "positionnelle"],
+  Central: ["central", "centrale"],
+  Long: ["long", "longue"],
+  English: ["anglais", "anglaise"],
+  French: ["français", "française"],
+  Spanish: ["espagnol", "espagnole"],
+  Italian: ["italien", "italienne"],
+  Russian: ["russe", "russe"],
+  Scotch: ["écossais", "écossaise"],
+  Vienna: ["viennois", "viennoise"],
+  Dutch: ["hollandais", "hollandaise"],
+  Sicilian: ["sicilien", "sicilienne"],
+  Portuguese: ["portugais", "portugaise"],
+  Polish: ["polonais", "polonaise"],
+  Hungarian: ["hongrois", "hongroise"],
+  Swedish: ["suédois", "suédoise"],
+  Yugoslav: "yougoslave",
+  Czech: "tchèque",
+  Baltic: "balte",
+  Chigorin: "Tchigorine",
+  Lion: "du lion",
+  Scandinavian: "scandinave",
+  Mexican: ["mexicain", "mexicaine"],
+  Declined: ["refusé", "refusée"],
+  "Fully Accepted": ["accepté", "acceptée"],
+  "Semi-Classical": ["semi-classique", "semi-classique"],
+  Endgame: "de la finale",
+};
+const STATES_FR: Record<string, [string, string]> = { Accepted: ["accepté", "acceptée"], Declined: ["refusé", "refusée"], Deferred: ["différé", "différée"], Reversed: ["inversé", "inversée"] };
+
+/** One part of a name after the family: "Bishop's Gambit" → "gambit du fou" */
+function partFr(part: string): string {
+  let name = part.trim();
+  let state = "";
+  const move = /^(.*?),? with (.*)$/.exec(name);
+  if (move?.[1]) return `${partFr(move[1])} avec ${move[2]}`;
+  if (name.startsWith("with ")) return `avec ${partFr(name.slice(5))}`;
+  const last = /^(.+) (Accepted|Declined|Deferred|Reversed)$/.exec(name);
+  if (last) [, name = "", state = ""] = last;
+  let kind = "";
+  let gender: "m" | "f" = "f";
+  for (const [re, fr, g] of KINDS_FR) {
+    const m = re.exec(name);
+    if (!m) continue;
+    [kind, gender, name] = [fr, g, m[1]!.trim()];
+    break;
+  }
+  const form = (v: string | [string, string]) => (typeof v === "string" ? v : v[gender === "m" ? 0 : 1]);
+  const known = NAMES_FR[name];
+  // A name known only with its kind: "Bishop's" alone means nothing
+  const said = known && (kind || typeof known !== "string") ? form(known) : name.replace(/\bChigorin\b/g, "Tchigorine").replace(/'s$/, "");
+  return [kind, said, state && STATES_FR[state]![gender === "m" ? 0 : 1]].filter(Boolean).join(" ");
+}
 
 /** "Sicilian Defense: Najdorf Variation" → "Défense sicilienne : variante Najdorf" */
 export function openingNameFr(name: string): string {
   const [family = name, ...rest] = name.split(": ");
-  const head =
-    FAMILY_FR[family] ??
-    family
-      .replace(/^(.*) Opening$/, "Ouverture $1")
-      .replace(/^(.*) Defense$/, "Défense $1")
-      .replace(/^(.*) Countergambit$/, "Contre-gambit $1")
-      .replace(/^(.*) Gambit$/, "Gambit $1")
-      .replace(/^(.*) Game$/, "Partie $1")
-      .replace(/^(.*) Attack$/, "Attaque $1")
-      .replace(/^(.*) System$/, "Système $1");
-  const tail = rest
-    .join(", ")
-    .split(", ")
-    .map((part) => {
-      let t = part
-        .replace(/^(.*) Variation$/, "variante $1")
-        .replace(/^(.*) Defense$/, "défense $1")
-        .replace(/^(.*) Attack$/, "attaque $1")
-        .replace(/^(.*) Gambit$/, "gambit $1")
-        .replace(/^(.*) Line$/, "ligne $1");
-      for (const [re, fr] of WORDS_FR) t = t.replace(re, fr);
-      return t;
-    })
-    .filter(Boolean)
-    .join(", ");
+  // "Queen's Indian Defense, with e3": the moves come after the family
+  const [base = family, ...more] = family.split(", ");
+  const own = (f: string) => FAMILY_FR[f] ?? partFr(f).replace(/^./, (c) => c.toUpperCase());
+  const last = / (Accepted|Declined|Deferred|Reversed)$/.exec(base);
+  const root = last && !FAMILY_FR[base] ? base.slice(0, last.index) : base;
+  const head = root !== base && FAMILY_FR[root] ? `${FAMILY_FR[root]} ${STATES_FR[last![1]!]![/^(Défense|Partie|Ouverture|Attaque)/.test(FAMILY_FR[root]!) ? 1 : 0]}` : own(base);
+  const tail = [...more, ...rest.join(", ").split(", ")].filter(Boolean).map(partFr).join(", ");
   return tail ? `${head} : ${tail}` : head;
 }
 
