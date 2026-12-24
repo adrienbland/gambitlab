@@ -210,6 +210,7 @@ export function opening(info: OpeningInfo, text: string): Course {
             goal: "hold",
             moves: 12,
             botElo: 1300,
+            book: true,
             say: "Et maintenant, la suite sans filet : joue 12 coups contre le bot avec tes idées de l'ouverture.",
             success: "Douze coups tenus. L'ouverture est faite pour ça : arriver au milieu de partie en bon état.",
           },

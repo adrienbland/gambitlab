@@ -97,6 +97,8 @@ export interface GameStep extends StepBase {
   moves: number;
   /** The bot's strength */
   botElo: number;
+  /** The opponent first plays the moves real players play there, then the bot takes over */
+  book?: boolean;
   success?: string;
 }
 

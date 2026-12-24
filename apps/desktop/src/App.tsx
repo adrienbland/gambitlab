@@ -93,7 +93,7 @@ import { Portrait } from "./components/story/portraits";
 import { BotPortrait } from "./components/bots/BotPortrait";
 import { BotPicker } from "./components/bots/BotPicker";
 import { botLabel, personaOf } from "./components/bots/personas";
-import { LessonsScreen } from "./components/lessons/LessonsScreen";
+import { LessonsScreen, type LessonsView } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
 import { TutorialGuides } from "./components/tutorial/TutorialGuides";
 import { PuzzlesScreen } from "./components/puzzles/PuzzlesScreen";
@@ -359,6 +359,8 @@ export function App() {
   const matchedRef = useRef<(code: string) => void>(() => {});
   /** Targeted exercises: the theme the puzzles open on */
   const [puzzleTheme, setPuzzleTheme] = useState<string | null>(null);
+  /** Cours opened straight on a course, a lesson or the review of the day */
+  const [lessonsStart, setLessonsStart] = useState<LessonsView | null>(null);
   serverUrlRef.current = serverUrl;
   /** Story games with an accuracy bonus: what Stockfish measured once the game was won */
   const [storyAccuracy, setStoryAccuracy] = useState<{
@@ -2423,8 +2425,13 @@ export function App() {
   const boardScreen =
     screen === "bot_match" || (screen === "multiplayer_match" && !roomFailed) || (screen === "analysis" && !analysisHome);
 
+  const openLessons = (view: LessonsView) => {
+    setLessonsStart(view);
+    navigate("lessons");
+  };
   const goTo = (s: ScreenMode, root = false) => {
     if (s === "puzzles") setPuzzleTheme(null);
+    if (s === "lessons") setLessonsStart(null);
     if (s === "analysis" && !review) resetCoach();
     // The Analyser tab always opens on its choices; the game in progress is one of them
     if (s === "analysis") setAnalysisHome(!drill);
@@ -3737,14 +3744,22 @@ export function App() {
         </main>
       )}
 
-      {screen === "lessons" && <LessonsScreen onBack={goBack} serverUrl={serverUrl} look={{
+      {screen === "lessons" && (
+        <LessonsScreen
+          serverUrl={serverUrl}
+          games={games}
+          start={lessonsStart}
+          onPlayBot={(fen, side) => startMatch(side, { fen })}
+          look={{
             theme: settings.boardTheme,
             coordinates: settings.coordinates,
             showDests: settings.showDests,
             highlightLastMove: settings.highlightLastMove,
             animationMs: settings.animationMs,
             autoQueen: settings.autoQueen,
-          }} />}
+          }}
+        />
+      )}
       {screen === "story" && (
         <StoryScreen
           onBack={() => goTo("training", true)}

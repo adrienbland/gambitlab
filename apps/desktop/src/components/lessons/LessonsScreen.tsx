@@ -1,343 +1,578 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Lock, Play, Sparkles } from "lucide-react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Play, Search, SlidersHorizontal, X } from "lucide-react";
+import type { SavedGameRecord } from "../../bridge/storage";
+import { MiniBoard } from "../MiniBoard";
 import type { BoardLook } from "../puzzles/PuzzlePlayer";
-import { AureleSays } from "./Aurele";
-import { aureleLine } from "./aureleArt";
+import { cardFen, findCourses, lastWorked, NO_FILTERS, sectionsOf, suggestFromGames, courseState, type CourseState, type Filters, type Hit, type OpeningFilter, type Sort } from "./catalogue";
+import { CourseCard } from "./CourseCard";
+import { CoursePage } from "./CoursePage";
 import { COURSES } from "./courses";
+import { INITIAL_FEN } from "@gambitlab/chess-core";
 import { LessonPlayer } from "./LessonPlayer";
-import { categoryPercent, coursePercent, globalPercent, loadProgress, markLessonDone, nextLessonIndex, type LessonProgress } from "./progress";
-import { CATEGORIES, LEVELS, type Course, type LessonCategory, type LessonLevel } from "./types";
+import { plural } from "./parts";
+import { loadProgress, markLessonDone, nextLessonIndex, type LessonProgress } from "./progress";
+import { buildReview, dayOf, dueLines, gradeLine, isExtra, lineKey, lineOf, loadRepertoire, nextDue, saveRepertoire, toggleStar, type Repertoire } from "./repertoire";
+import { RepertoirePanel } from "./RepertoirePanel";
+import { SurpriseGame } from "./SurpriseGame";
+import { CATEGORIES, LEVELS, OPENING_GROUPS, type Course, type LessonLevel, type MoveStep } from "./types";
 
-const levelLabel = (id: LessonLevel) => LEVELS.find((l) => l.id === id)?.label ?? id;
-const categoryLabel = (id: LessonCategory) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
+/** What the Cours screen shows. Kept in the browser history, so Back works as everywhere else. */
+export type LessonsView = { at: "list" } | { at: "course"; course: string } | { at: "lesson"; course: string; index: number } | { at: "surprise"; course: string } | { at: "review" };
+type Entry = LessonsView & {
+  /** Steps taken inside this screen: 0 when it was opened straight on this view */
+  steps: number;
+};
+
+const byId = (id: string) => COURSES.find((c) => c.id === id);
+const entryNow = (): Entry | null => (window.history.state as { lessons?: Entry } | null)?.lessons ?? null;
+const writeEntry = (e: Entry, how: "pushState" | "replaceState") => window.history[how]({ ...(window.history.state as object | null), lessons: e }, "", window.location.pathname);
+
+/** The catalogue as it was left, for the next visit of the session */
+let left: { filters: Filters; expanded: string[]; scroll: number } = { filters: NO_FILTERS, expanded: [], scroll: 0 };
+
+/** Cards of a section shown before "Tout voir" */
+const PEEK = 6;
 
 /**
- * Entraînement › Cours. The catalogue (filters by level and category, a card per course with its
- * lessons) and, once a lesson is opened, the lesson itself with Maître Aurèle.
+ * Entraînement › Cours: the catalogue, the page of a course, its lessons with Maître Aurèle, the
+ * review of the day and the surprise games.
  */
-export function LessonsScreen({ look, onBack, serverUrl }: { look: BoardLook; onBack: () => void; serverUrl?: string }) {
-  const [progress, setProgress] = useState<LessonProgress>(() => loadProgress());
-  const [open, setOpen] = useState<{ courseId: string; index: number } | null>(null);
-  const [level, setLevel] = useState<LessonLevel | null>(null);
-  const [category, setCategory] = useState<LessonCategory | null>(null);
-  const [welcome] = useState(() => aureleLine("welcome"));
+export function LessonsScreen({
+  look,
+  serverUrl,
+  games = [],
+  start,
+  onPlayBot,
+}: {
+  look: BoardLook;
+  serverUrl?: string;
+  /** To suggest the openings the player meets */
+  games?: SavedGameRecord[];
+  /** Opened straight on a course, a lesson or the review */
+  start?: LessonsView | null;
+  onPlayBot?: (fen: string, side: "white" | "black") => void;
+}) {
+  const [progress, setProgress] = useState<LessonProgress>(loadProgress);
+  const [repertoire, setRepertoire] = useState<Repertoire>(loadRepertoire);
+  const [view, setView] = useState<Entry>(() => entryNow() ?? { ...(start ?? { at: "list" as const }), steps: 0 });
+  const root = useRef<HTMLDivElement | null>(null);
+  const listScroll = useRef(left.scroll);
 
-  // The course being worked on: started and not finished, else the first not finished
-  const currentCourse = useMemo(() => {
-    const live = COURSES.filter((c) => !c.soon && coursePercent(c, progress) < 100);
-    return (live.find((c) => c.lessons.some((l) => progress.done[l.id])) ?? live[0])?.id ?? null;
-  }, [progress]);
-  const shown = useMemo(
-    () => COURSES.filter((c) => (!level || c.level === level) && (!category || c.category === category)),
-    [level, category],
+  useEffect(() => {
+    if (!entryNow()) writeEntry(view, "replaceState");
+    const onPop = () => {
+      const e = entryNow();
+      if (e) setView(e);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const go = useCallback((next: LessonsView, replace = false) => {
+    const e: Entry = { ...next, steps: (entryNow()?.steps ?? 0) + (replace ? 0 : 1) };
+    writeEntry(e, replace ? "replaceState" : "pushState");
+    setView(e);
+  }, []);
+  /** Back to where this view was opened from; a view opened from another screen leads to `parent` */
+  const leave = useCallback(
+    (parent: LessonsView) => {
+      if ((entryNow()?.steps ?? 0) > 0) window.history.back();
+      else go(parent, true);
+    },
+    [go],
   );
 
-  if (open) {
-    const course = COURSES.find((c) => c.id === open.courseId);
-    const lesson = course?.lessons[open.index];
-    if (course && lesson) {
-      const nextLesson = course.lessons[open.index + 1];
-      return (
-        <main className="w-full max-w-[1500px] mx-auto px-3 lg:px-6 py-4 lg:py-6">
-          <LessonPlayer
-            key={lesson.id}
-            lesson={lesson}
-            serverUrl={serverUrl}
-            courseTitle={`${course.title} · ${open.index + 1}/${course.lessons.length}`}
-            look={look}
-            onExit={() => setOpen(null)}
-            onComplete={(perfect) => setProgress((p) => markLessonDone(p, lesson.id, perfect))}
-            onNext={nextLesson ? () => setOpen({ courseId: course.id, index: open.index + 1 }) : undefined}
-            nextTitle={nextLesson?.title}
-          />
-        </main>
-      );
-    }
-  }
+  // The catalogue comes back where it was; everything else opens at its top
+  const key = view.at === "list" || view.at === "review" ? view.at : `${view.at}:${view.course}:${"index" in view ? view.index : ""}`;
+  useLayoutEffect(() => {
+    const el = root.current?.closest(".app-scroll");
+    if (!el) return;
+    el.scrollTo(0, view.at === "list" ? listScroll.current : 0);
+    if (view.at !== "list") return;
+    const onScroll = () => {
+      listScroll.current = left.scroll = el.scrollTop;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
-  const global = globalPercent(progress);
-  const doneCount = COURSES.reduce((n, c) => n + c.lessons.filter((l) => progress.done[l.id]).length, 0);
-  const usedCategories = CATEGORIES.filter((c) => COURSES.some((x) => x.category === c.id));
+  const today = dayOf(Date.now());
+  const updateLines = useCallback((change: (r: Repertoire) => Repertoire) => setRepertoire((r) => saveRepertoire(change(r))), []);
+  const star = useCallback((c: Course) => updateLines((r) => toggleStar(r, c.id)), [updateLines]);
+  const openCourse = useCallback((c: Course) => go({ at: "course", course: c.id }), [go]);
+
+  /** Built when the review opens, and kept while it runs whatever the answers change */
+  const review = useMemo(() => {
+    if (view.at !== "review") return null;
+    const r = loadRepertoire();
+    return buildReview(dueLines(r, loadProgress(), COURSES, dayOf(Date.now())));
+  }, [view.at]);
+  useEffect(() => {
+    if (review?.without.length) updateLines((r) => ({ ...r, lines: { ...r.lines, ...Object.fromEntries(review.without.map((id) => [id, null])) } }));
+  }, [review, updateLines]);
+  const [score, setScore] = useState<{ known: string[]; missed: string[] }>({ known: [], missed: [] });
+  useEffect(() => setScore({ known: [], missed: [] }), [review]);
+
+  /** Any line played from memory counts, in its lesson as in the review of the course */
+  const gradeInCourse = (course: Course, lessonId: string, step: MoveStep, clean: boolean) => {
+    if (step.fen !== INITIAL_FEN || !course.side) return;
+    const lesson = course.lessons.find((l) => l.id === lessonId);
+    const owner = lesson && !isExtra(course, lesson) ? lesson : course.lessons.find((l) => !isExtra(course, l) && lineKeyOf(l) === lineKey(step));
+    if (owner) updateLines((r) => gradeLine(r, owner.id, clean, today));
+  };
+
+  const course = "course" in view ? byId(view.course) : undefined;
+  let body: JSX.Element | null = null;
+
+  if (view.at === "review") {
+    body = review?.lesson ? (
+      <LessonPlayer
+        key="review"
+        lesson={review.lesson}
+        serverUrl={serverUrl}
+        courseTitle="Mon répertoire"
+        look={look}
+        exitLabel="Les cours"
+        onExit={() => leave({ at: "list" })}
+        onComplete={() => {}}
+        onStep={(i, _step, clean) => {
+          const id = review.ids[i]!;
+          // A line learned before it was ever noted here has waited its first day already
+          updateLines((r) => gradeLine(r.lines[id] ? r : { ...r, lines: { ...r.lines, [id]: { box: 0, due: today } } }, id, clean, today));
+          setScore((s) => ({ known: clean ? [...s.known, id] : s.known, missed: clean ? s.missed : [...s.missed, id] }));
+        }}
+        ending={{
+          title: "Révision terminée",
+          text:
+            score.missed.length === 0
+              ? `${plural(score.known.length, "ligne sue", "lignes sues")} sans une faute. Elles reviendront plus tard, de plus en plus rarement.`
+              : `${plural(score.known.length, "ligne sue", "lignes sues")}, ${score.missed.length} à revoir demain.`,
+        }}
+      />
+    ) : (
+      <main className="max-w-lg mx-auto px-4 py-16 text-center space-y-4">
+        <h1 className="font-display text-2xl text-white">Rien à réviser aujourd'hui</h1>
+        <p className="text-zinc-300">Les lignes reviennent le jour où tu commences à les oublier. En attendant, une leçon de plus en ajoutera une.</p>
+        <button type="button" onClick={() => leave({ at: "list" })} className="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold">
+          Voir les cours
+        </button>
+      </main>
+    );
+  } else if (view.at === "lesson" && course?.lessons[view.index]) {
+    const lesson = course.lessons[view.index]!;
+    const next = course.lessons[view.index + 1];
+    body = (
+      <LessonPlayer
+        key={lesson.id}
+        lesson={lesson}
+        serverUrl={serverUrl}
+        courseTitle={course.title}
+        place={`Leçon ${view.index + 1} sur ${course.lessons.length}`}
+        opening={course.moves}
+        look={look}
+        exitLabel="Le cours"
+        onExit={() => leave({ at: "course", course: course.id })}
+        onComplete={(perfect) => setProgress((p) => markLessonDone(p, lesson.id, perfect))}
+        onStep={(_i, step, clean) => gradeInCourse(course, lesson.id, step, clean)}
+        onNext={next ? () => go({ at: "lesson", course: course.id, index: view.index + 1 }, true) : undefined}
+        nextTitle={next?.title}
+      />
+    );
+  } else if (view.at === "surprise" && course?.moves) {
+    body = (
+      <SurpriseGame
+        course={course}
+        look={look}
+        serverUrl={serverUrl ?? ""}
+        onExit={() => leave({ at: "course", course: course.id })}
+        onLesson={(index) => go({ at: "lesson", course: course.id, index }, true)}
+      />
+    );
+  } else if (course) {
+    body = (
+      <CoursePage
+        key={course.id}
+        course={course}
+        progress={progress}
+        look={look}
+        starred={repertoire.stars.includes(course.id)}
+        onStar={() => star(course)}
+        onLesson={(index) => go({ at: "lesson", course: course.id, index })}
+        onSurprise={() => go({ at: "surprise", course: course.id })}
+        onPlayBot={onPlayBot && course.side ? () => onPlayBot(cardFen(course), course.side!) : undefined}
+      />
+    );
+  } else {
+    body = (
+      <Catalogue
+        progress={progress}
+        repertoire={repertoire}
+        today={today}
+        games={games}
+        look={look}
+        onOpen={openCourse}
+        onStar={star}
+        onLesson={(c, index) => go({ at: "lesson", course: c.id, index })}
+        onReview={() => go({ at: "review" })}
+      />
+    );
+  }
+  return <div ref={root}>{body}</div>;
+}
+
+const keys = new WeakMap<Course["lessons"][number], string>();
+function lineKeyOf(lesson: Course["lessons"][number]): string {
+  let k = keys.get(lesson);
+  if (k === undefined) {
+    const line = lineOf(lesson);
+    keys.set(lesson, (k = line ? lineKey(line) : ""));
+  }
+  return k;
+}
+
+// ------------------------------------------------------------------------------------ Catalogue
+
+function Catalogue({
+  progress,
+  repertoire,
+  today,
+  games,
+  look,
+  onOpen,
+  onStar,
+  onLesson,
+  onReview,
+}: {
+  progress: LessonProgress;
+  repertoire: Repertoire;
+  today: number;
+  games: SavedGameRecord[];
+  look: BoardLook;
+  onOpen: (c: Course) => void;
+  onStar: (c: Course) => void;
+  onLesson: (c: Course, index: number) => void;
+  onReview: () => void;
+}) {
+  const [filters, setFilters] = useState<Filters>(left.filters);
+  const [expanded, setExpanded] = useState<string[]>(left.expanded);
+  const [more, setMore] = useState(false);
+  const results = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    left = { ...left, filters, expanded };
+  }, [filters, expanded]);
+  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+
+  const query = useDeferredValue(filters.query);
+  const hits = useMemo(() => findCourses(COURSES, { ...filters, query }, progress), [filters, query, progress]);
+  // Named sections while browsing; a plain list once something precise is asked
+  const flat = query.trim() !== "" || filters.sort !== "path";
+  const sections = useMemo(() => (flat ? [] : sectionsOf(hits)), [flat, hits]);
+  const narrowed = !!(filters.level || filters.state || filters.opening || filters.category);
+  const filterCount = [filters.level, filters.state, filters.opening, filters.sort !== "path"].filter(Boolean).length;
+
+  const doing = useMemo(() => COURSES.filter((c) => !c.soon && courseState(c, progress) === "doing").sort((a, b) => lastWorked(b, progress) - lastWorked(a, progress)), [progress]);
+  const suggestions = useMemo(() => suggestFromGames(COURSES, games.filter((g) => !g.inProgress).slice(0, 150), progress), [games, progress]);
+  const starred = useMemo(() => repertoire.stars.map(byId).filter((c): c is Course => !!c), [repertoire.stars]);
+  const due = useMemo(() => dueLines(repertoire, progress, COURSES, today).length, [repertoire, progress, today]);
+  const upcoming = useMemo(() => nextDue(repertoire, progress, COURSES), [repertoire, progress]);
+  const doneOf = (c: Course) => c.lessons.reduce((n, l) => n + (progress.done[l.id] ? 1 : 0), 0);
+  const counts = useMemo(() => new Map(CATEGORIES.map((c) => [c.id, COURSES.filter((x) => x.category === c.id).length])), []);
+
+  const card = (h: Hit) => (
+    <CourseCard
+      key={h.course.id}
+      course={h.course}
+      done={doneOf(h.course)}
+      theme={look.theme}
+      starred={repertoire.stars.includes(h.course.id)}
+      found={h.lesson === undefined ? undefined : h.course.lessons[h.lesson]?.title}
+      onOpen={onOpen}
+      onStar={onStar}
+    />
+  );
+  const grid = "grid gap-3 md:grid-cols-2 xl:grid-cols-3";
 
   return (
-    <main className="w-full max-w-6xl mx-auto px-4 lg:px-6 py-5 lg:py-8 space-y-6">
-      <header className="space-y-4">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-white">
-          <ArrowLeft className="w-3.5 h-3.5" /> Entraînement
-        </button>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-widest text-amber-300/90">(Entraînement, la cave)</p>
-            <h1 className="font-display text-4xl sm:text-5xl font-black uppercase leading-none text-white">Cours</h1>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl bg-zinc-900/80 border border-white/10 px-4 py-3">
-            <Ring value={global} size={52} />
-            <div>
-              <p className="text-xs text-zinc-400">Progression globale</p>
-              <p className="text-sm text-white font-semibold tabular-nums">
-                {doneCount} leçon{doneCount > 1 ? "s" : ""} terminée{doneCount > 1 ? "s" : ""}
-              </p>
+    <main className="w-full max-w-6xl 2xl:max-w-7xl mx-auto px-4 lg:px-6 py-5 lg:py-8 space-y-7">
+      <h1 className="sr-only sm:not-sr-only font-display text-3xl lg:text-4xl text-white">Cours</h1>
+
+      <div className="!mt-0 sm:!mt-7 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Resume doing={doing} suggestions={suggestions} progress={progress} look={look} onOpen={onOpen} onLesson={onLesson} />
+        <RepertoirePanel
+          starred={starred}
+          due={due}
+          nextIn={upcoming === null ? null : upcoming - today}
+          theme={look.theme}
+          onReview={onReview}
+          onOpen={onOpen}
+          onChoose={(side) => {
+            setFilters({ ...NO_FILTERS, category: "openings", opening: side });
+            requestAnimationFrame(() => results.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+          }}
+        />
+      </div>
+
+      <div ref={results} className="space-y-5 min-h-[calc(100dvh-8rem)]">
+        <div role="search" className="sticky top-0 z-20 -mx-4 px-4 lg:-mx-6 lg:px-6 py-3 space-y-3 bg-zinc-950/95 border-b border-white/10">
+          <div className="flex gap-2">
+            <label className="relative flex-1 min-w-0">
+              <span className="sr-only">Chercher un cours, une leçon ou des coups</span>
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
+              <input
+                type="search"
+                enterKeyHint="search"
+                value={filters.query}
+                onChange={(e) => {
+                  set({ query: e.target.value });
+                  // The answers show under the field: bring them up as the first letter is typed
+                  if (!filters.query) results.current?.scrollIntoView({ block: "start" });
+                }}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                placeholder="Un nom, ou e4 c5"
+                className="w-full h-12 rounded-xl bg-zinc-900 border border-white/15 pl-10 pr-11 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-500 [&::-webkit-search-cancel-button]:hidden"
+              />
+              {filters.query && (
+                <button type="button" aria-label="Effacer la recherche" onClick={() => set({ query: "" })} className="absolute right-1 top-1 w-10 h-10 grid place-items-center rounded-lg text-zinc-400 hover:text-white">
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </label>
+            <button
+              type="button"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+              className="lg:hidden h-12 px-3.5 rounded-xl bg-zinc-900 border border-white/15 text-sm font-semibold text-zinc-200 inline-flex items-center gap-2"
+            >
+              <SlidersHorizontal className="w-4 h-4" /> Filtres
+              {filterCount > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-white text-xs grid place-items-center">{filterCount}</span>}
+            </button>
+            <div className="hidden lg:flex gap-2">
+              <Selects filters={filters} set={set} />
             </div>
           </div>
+          {more && (
+            <div className="lg:hidden grid grid-cols-2 gap-2">
+              <Selects filters={filters} set={set} />
+            </div>
+          )}
+          <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 lg:mx-0 lg:px-0 [scrollbar-width:none]" role="group" aria-label="Thème">
+            <Tab on={!filters.category} onClick={() => set({ category: null, opening: null })}>
+              Tout
+            </Tab>
+            {CATEGORIES.filter((c) => counts.get(c.id)).map((c) => (
+              <Tab key={c.id} on={filters.category === c.id} onClick={() => set({ category: c.id, opening: null })}>
+                {c.label} <span className={`tabular-nums font-normal ${filters.category === c.id ? "text-white/80" : "text-zinc-500"}`}>{counts.get(c.id)}</span>
+              </Tab>
+            ))}
+          </div>
         </div>
-        <div className="max-w-2xl">
-          <AureleSays line={welcome} size="w-16 h-16" />
-        </div>
-      </header>
 
-      <section className="space-y-2" aria-label="Filtres">
-        <ChipRow label="Niveau">
-          <Chip active={level === null} onClick={() => setLevel(null)}>
-            Tous
-          </Chip>
-          {LEVELS.map((l) => (
-            <Chip key={l.id} active={level === l.id} onClick={() => setLevel(level === l.id ? null : l.id)}>
-              {l.label}
-            </Chip>
-          ))}
-        </ChipRow>
-        <ChipRow label="Thème">
-          <Chip active={category === null} onClick={() => setCategory(null)}>
-            Tous
-          </Chip>
-          {usedCategories.map((c) => {
-            const pct = categoryPercent(c.id, progress);
-            return (
-              <Chip key={c.id} active={category === c.id} onClick={() => setCategory(category === c.id ? null : c.id)}>
-                {c.label}
-                {pct > 0 && <span className="ml-1.5 text-[10px] tabular-nums opacity-70">{pct} %</span>}
-              </Chip>
-            );
-          })}
-        </ChipRow>
-      </section>
-
-      {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-500">
-          Aucun cours pour ce choix. Pas encore : la cave se remplit petit à petit.
+        <p className={flat || narrowed ? "flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-300" : "sr-only"}>
+          <span role="status">{hits.length === 0 ? "Aucun cours trouvé" : `${hits.length} cours`}</span>
+          {(flat || narrowed) && (
+            <button type="button" onClick={() => setFilters(NO_FILTERS)} className="underline underline-offset-4 decoration-zinc-600 hover:decoration-white hover:text-white">
+              Tout afficher
+            </button>
+          )}
         </p>
-      ) : (
-        <div className="space-y-3">
-          {LEVELS.filter((l) => shown.some((c) => c.level === l.id)).map((l) => {
-            const courses = shown.filter((c) => c.level === l.id);
-            return (
-              <LevelSection
-                key={l.id}
-                label={l.label}
-                courses={courses}
-                progress={progress}
-                // Opened: the level being worked on, or every level when a filter is on
-                startOpen={level !== null || category !== null || courses.some((c) => c.id === currentCourse)}
-                current={currentCourse}
-                onOpen={(courseId, index) => setOpen({ courseId, index })}
-              />
-            );
-          })}
-        </div>
-      )}
+
+        {hits.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center space-y-1">
+            <p className="font-semibold text-white">Rien dans la cave sous ce nom.</p>
+            <p className="text-sm text-zinc-400">Essaie un nom d'ouverture, un thème, ou les premiers coups : « d4 Cf6 c4 ».</p>
+          </div>
+        ) : flat ? (
+          <ul className={grid}>{hits.map(card)}</ul>
+        ) : (
+          <div className="space-y-9">
+            {sections.map((s) => {
+              const all = narrowed || expanded.includes(s.id) || s.hits.length <= PEEK + 2;
+              return (
+                <section key={s.id} aria-labelledby={`rayon-${s.id}`} className="space-y-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 id={`rayon-${s.id}`} className="font-display text-xl lg:text-2xl text-white">
+                      {s.label}
+                    </h2>
+                    <span className="text-sm text-zinc-400 tabular-nums whitespace-nowrap">{s.hits.length} cours</span>
+                  </div>
+                  <ul className={grid}>{(all ? s.hits : s.hits.slice(0, PEEK)).map(card)}</ul>
+                  {!all && (
+                    <button
+                      type="button"
+                      onClick={() => setExpanded((e) => [...e, s.id])}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 h-11 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-100 transition-colors"
+                    >
+                      Voir les {s.hits.length - PEEK} autres <ChevronDown className="w-4 h-4" />
+                    </button>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </main>
   );
 }
 
-/** A level of the catalogue, folded behind an arrow */
-function LevelSection({
-  label,
-  courses,
+/** Where to go on: the last course worked on, else the opening that costs points, else the rules. */
+function Resume({
+  doing,
+  suggestions,
   progress,
-  startOpen,
-  current,
+  look,
   onOpen,
+  onLesson,
 }: {
-  label: string;
-  courses: Course[];
+  doing: Course[];
+  suggestions: ReturnType<typeof suggestFromGames>;
   progress: LessonProgress;
-  startOpen: boolean;
-  current: string | null;
-  onOpen: (courseId: string, index: number) => void;
+  look: BoardLook;
+  onOpen: (c: Course) => void;
+  onLesson: (c: Course, index: number) => void;
 }) {
-  const [open, setOpen] = useState(startOpen);
-  const lessons = courses.flatMap((c) => c.lessons);
-  const done = lessons.filter((l) => progress.done[l.id]).length;
+  const advice = suggestions[0];
+  const main = doing[0] ?? advice?.course ?? COURSES[0]!;
+  const started = doing.length > 0;
+  const index = nextLessonIndex(main, progress);
+  const lesson = main.lessons[index]!;
+  const done = main.lessons.filter((l) => progress.done[l.id]).length;
+  const others = started ? doing.slice(1, 4) : [];
+  // What the games say, whatever is being read
+  const tips = suggestions.filter((s) => s.course !== main && !others.includes(s.course)).slice(0, started ? 2 : 3);
   return (
-    <section className="rounded-2xl border border-white/10 bg-zinc-900/40">
+    <section aria-labelledby="reprendre" className="rounded-3xl bg-zinc-50 text-zinc-950 p-4 sm:p-6 flex flex-col gap-5">
+      <div className="flex gap-4 sm:gap-6">
+        <button type="button" onClick={() => onOpen(main)} aria-label={`Voir le cours ${main.title}`} className="w-28 sm:w-48 shrink-0 self-start rounded-lg focus-visible:outline-amber-600">
+          <MiniBoard fen={cardFen(main)} theme={look.theme} flipped={main.side === "black"} />
+        </button>
+        <div className="flex-1 min-w-0 flex flex-col gap-2">
+          <h2 id="reprendre" className="font-display text-xl sm:text-3xl leading-tight !text-zinc-950 text-balance">
+            {main.title}
+          </h2>
+          <p className="text-sm sm:text-base text-zinc-700">
+            {started ? (
+              <>
+                Leçon {index + 1} : <b className="text-zinc-950">{lesson.title}</b>
+              </>
+            ) : advice ? (
+              `Tu l'as eue dans ${plural(advice.games, "partie")}, pour ${Math.round(advice.points * 100)} % des points. ${plural(main.lessons.length, "leçon")} pour faire mieux.`
+            ) : (
+              main.description
+            )}
+          </p>
+          {started && (
+            <div className="hidden sm:flex items-center gap-3 max-w-xs" role="img" aria-label={`${done} leçons sur ${main.lessons.length}`}>
+              <span className="h-1.5 flex-1 rounded-full bg-zinc-950/15 overflow-hidden">
+                <span className="block h-full bg-amber-500" style={{ width: `${(done / main.lessons.length) * 100}%` }} />
+              </span>
+              <span className="text-sm tabular-nums text-zinc-700">
+                {done}/{main.lessons.length}
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => onLesson(main, index)}
+            className="hidden sm:inline-flex self-start mt-auto items-center gap-2 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-colors"
+          >
+            <Play className="w-4 h-4 fill-current" /> {started ? "Reprendre" : "Commencer"}
+          </button>
+        </div>
+      </div>
       <button
         type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-white/[0.03] rounded-2xl"
+        onClick={() => onLesson(main, index)}
+        className="sm:hidden flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
       >
-        <ChevronDown className={`w-5 h-5 text-zinc-400 transition-transform ${open ? "" : "-rotate-90"}`} />
-        <h2 className="flex-1 font-display text-lg font-black uppercase text-white">{label}</h2>
-        <span className="text-xs text-zinc-400 tabular-nums">
-          {courses.length} cours · {done} / {lessons.length} leçons
-        </span>
+        <Play className="w-4 h-4 fill-current" /> {started ? "Reprendre" : "Commencer"}
       </button>
-      {open && (
-        <div className="grid gap-3 px-3 pb-3 md:grid-cols-2 items-start">
-          {courses.map((course) => (
-            <CourseCard key={course.id} course={course} progress={progress} startOpen={course.id === current} onOpen={(index) => onOpen(course.id, index)} />
-          ))}
+      {(others.length > 0 || tips.length > 0) && (
+        <div className="mt-auto pt-4 border-t border-zinc-950/10 grid gap-3 sm:grid-cols-2">
+          {others.length > 0 && <Shortcuts title="Aussi en cours" items={others.map((c) => ({ course: c, note: `${c.lessons.filter((l) => progress.done[l.id]).length}/${c.lessons.length}` }))} onOpen={onOpen} />}
+          {tips.length > 0 && <Shortcuts title="Vu dans tes parties" items={tips.map((s) => ({ course: s.course, note: `${Math.round(s.points * 100)} % en ${plural(s.games, "partie")}` }))} onOpen={onOpen} />}
         </div>
       )}
     </section>
   );
 }
 
-function CourseCard({
-  course,
-  progress,
-  onOpen,
-  startOpen = false,
-}: {
-  course: Course;
-  progress: LessonProgress;
-  onOpen: (index: number) => void;
-  startOpen?: boolean;
-}) {
-  const [expanded, setExpanded] = useState(startOpen);
-  const pct = coursePercent(course, progress);
-  const resume = nextLessonIndex(course, progress);
-  const started = course.lessons.some((l) => progress.done[l.id]);
-
-  if (course.soon) {
-    return (
-      <article className="rounded-2xl bg-zinc-900/40 border border-dashed border-white/10 p-5 flex flex-col gap-3">
-        <Tags course={course} />
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="font-display text-lg font-black uppercase leading-tight text-zinc-400">{course.title}</h2>
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-400">
-            <Lock className="w-3 h-3" /> Bientôt
-          </span>
-        </div>
-        <p className="text-sm text-zinc-500">{course.description}</p>
-      </article>
-    );
-  }
-
+function Shortcuts({ title, items, onOpen }: { title: string; items: Array<{ course: Course; note: string }>; onOpen: (c: Course) => void }) {
   return (
-    <article className="rounded-2xl bg-zinc-900/80 border border-white/10 p-4 flex flex-col gap-3">
-      <div className="flex items-start gap-3">
-        <Ring value={pct} size={48} />
-        <div className="flex-1 min-w-0 space-y-1">
-          <Tags course={course} />
-          <h3 className="font-display text-lg font-black uppercase leading-tight text-white">{course.title}</h3>
-          <p className="text-sm text-zinc-400">{course.description}</p>
-        </div>
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={expanded ? "Cacher les leçons" : "Voir les leçons"}
-          onClick={() => setExpanded(!expanded)}
-          className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 shrink-0"
-        >
-          <ChevronDown className={`w-5 h-5 transition-transform ${expanded ? "rotate-180" : ""}`} />
-        </button>
-      </div>
-
-      {expanded && (
-      <ol className="divide-y divide-white/5 rounded-xl border border-white/5 bg-zinc-950/40 overflow-hidden">
-        {course.lessons.map((lesson, i) => {
-          const done = progress.done[lesson.id];
-          const isNext = i === resume && !done;
-          return (
-            <li key={lesson.id}>
-              <button
-                type="button"
-                onClick={() => onOpen(i)}
-                className={`group w-full flex items-center gap-3 px-3 py-2.5 text-left transition hover:bg-zinc-800/70 ${isNext ? "bg-amber-500/[0.07]" : ""}`}
-              >
-                <span
-                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold tabular-nums ${
-                    done ? "bg-emerald-500 text-zinc-950" : isNext ? "bg-amber-500 text-white" : "bg-zinc-800 text-zinc-400"
-                  }`}
-                >
-                  {done ? <Check className="w-4 h-4" strokeWidth={3} /> : i + 1}
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className={`block text-sm font-semibold truncate ${done ? "text-zinc-300" : "text-white"}`}>{lesson.title}</span>
-                  <span className="block text-xs text-zinc-500 truncate">{lesson.summary}</span>
-                </span>
-                {done?.perfect && <Sparkles className="w-4 h-4 text-amber-400 shrink-0" aria-label="Sans faute" />}
-                <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-zinc-300 shrink-0" />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      )}
-
-      <button
-        type="button"
-        onClick={() => onOpen(resume)}
-        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition"
-      >
-        <Play className="w-4 h-4" />
-        {pct === 100 ? "Revoir le cours" : started ? `Reprendre : ${course.lessons[resume]?.title}` : "Commencer"}
-      </button>
-    </article>
-  );
-}
-
-function Tags({ course }: { course: Course }) {
-  return (
-    <div className="flex flex-wrap gap-1.5 font-mono text-[10px] uppercase tracking-wider">
-      <span className="rounded-md bg-amber-500/15 text-amber-300 px-2 py-0.5">{levelLabel(course.level)}</span>
-      <span className="rounded-md bg-zinc-800 text-zinc-400 px-2 py-0.5">{categoryLabel(course.category)}</span>
-      {!course.soon && (
-        <span className="rounded-md bg-zinc-800 text-zinc-400 px-2 py-0.5">
-          {course.lessons.length} leçon{course.lessons.length > 1 ? "s" : ""}
-        </span>
-      )}
+    <div className="min-w-0">
+      <h3 className="text-sm font-semibold text-zinc-600">{title}</h3>
+      <ul>
+        {items.map(({ course, note }) => (
+          <li key={course.id}>
+            <button type="button" onClick={() => onOpen(course)} className="w-full flex items-baseline justify-between gap-3 py-1.5 text-left font-semibold text-zinc-950 hover:text-amber-600 transition-colors">
+              <span className="truncate">{course.title}</span>
+              <span className="text-sm font-normal tabular-nums text-zinc-600 whitespace-nowrap">{note}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-function ChipRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-      <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 w-14 shrink-0">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+function Tab({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
-      aria-pressed={active}
+      aria-pressed={on}
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold border transition ${
-        active ? "bg-amber-500 border-amber-500 text-white" : "bg-zinc-900 border-white/10 text-zinc-300 hover:border-white/25 hover:text-white"
-      }`}
+      className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 h-10 text-sm font-semibold transition-colors ${on ? "bg-amber-500 text-white" : "bg-zinc-900 text-zinc-200 hover:bg-zinc-800"}`}
     >
       {children}
     </button>
   );
 }
 
-/** Completion ring with the percentage inside. */
-function Ring({ value, size }: { value: number; size: number }) {
-  const r = 15.5;
-  const c = 2 * Math.PI * r;
-  const done = value >= 100;
+const SIDES: Array<[OpeningFilter, string]> = [["white", "Tous les blancs"], ["black", "Tous les noirs"], ...OPENING_GROUPS.map((g): [OpeningFilter, string] => [g.id, g.label])];
+const STATES: Array<[CourseState, string]> = [["todo", "À commencer"], ["doing", "En cours"], ["done", "Terminés"]];
+const SORTS: Array<[Sort, string]> = [["path", "Par rayon"], ["name", "Par nom"], ["level", "Par niveau"], ["recent", "Derniers ouverts"]];
+
+function Selects({ filters, set }: { filters: Filters; set: (p: Partial<Filters>) => void }) {
+  const cls = (on: boolean) => `h-12 min-w-0 rounded-xl bg-zinc-900 border pl-3 text-sm font-semibold truncate focus:outline-none focus-visible:border-amber-500 ${on ? "border-amber-500 text-white" : "border-white/15 text-zinc-200"}`;
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${value} % terminé`}>
-      <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
-        <circle cx="18" cy="18" r={r} fill="none" stroke="#26262B" strokeWidth="3.5" />
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          stroke={done ? "#4FA884" : "#D7263D"}
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeDasharray={`${(c * value) / 100} ${c}`}
-          className="transition-all duration-500"
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums text-white">{value}%</span>
-    </div>
+    <>
+      <select aria-label="Niveau" className={cls(!!filters.level)} value={filters.level ?? ""} onChange={(e) => set({ level: (e.target.value || null) as LessonLevel | null })}>
+        <option value="">Tous niveaux</option>
+        {LEVELS.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Camp et ouverture"
+        className={cls(!!filters.opening)}
+        value={filters.opening ?? ""}
+        onChange={(e) => set(e.target.value ? { opening: e.target.value as OpeningFilter, category: "openings" } : { opening: null })}
+      >
+        <option value="">Blancs et noirs</option>
+        {SIDES.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Avancement" className={cls(!!filters.state)} value={filters.state ?? ""} onChange={(e) => set({ state: (e.target.value || null) as CourseState | null })}>
+        <option value="">Tous</option>
+        {STATES.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Tri" className={cls(filters.sort !== "path")} value={filters.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
+        {SORTS.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </>
   );
 }

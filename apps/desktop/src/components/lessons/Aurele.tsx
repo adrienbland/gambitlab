@@ -11,7 +11,7 @@ export function AureleSays({ line, size, children }: { line: AureleLine; size?: 
   return (
     <div className="flex items-start gap-3" aria-live="polite">
       <AurelePortrait mood={line.mood} size={size} />
-      <div className="flex-1 min-w-0 rounded-2xl rounded-tl-sm bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-sm text-zinc-100 leading-relaxed">
+      <div className="flex-1 min-w-0 rounded-2xl rounded-tl-sm bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-base text-zinc-100 leading-relaxed">
         <span className="block text-[11px] font-semibold uppercase tracking-wide text-amber-400">Maître Aurèle</span>
         {line.text}
         {children}
