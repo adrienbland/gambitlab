@@ -3,7 +3,7 @@
 // blunder the text may not mention. Gambits are expected in the list.
 //   [PROCS=6] node scripts/check-lessons.mjs [depth=14] [categories=openings,attack,defense] [courseId,courseId…]
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,12 +12,14 @@ const BIN = process.env.STOCKFISH_BIN_PATH ?? join(ROOT, "apps/desktop/src-tauri
 const [depth = "14", cats = "openings,attack,defense", only = ""] = process.argv.slice(2);
 const DIR = join(ROOT, "node_modules/.cache/lessons");
 mkdirSync(DIR, { recursive: true });
-const OUT = join(DIR, "moves.json");
+const OUT = join(DIR, `moves-${process.pid}.json`);
 const CACHE = join(DIR, `eval-${depth}.json`);
 const r = spawnSync("npx", ["vitest", "run", "src/components/lessons/export.test.ts"], { cwd: join(ROOT, "apps/desktop"), env: { ...process.env, LESSONS_OUT: OUT, CATS: cats, COURSES: only }, encoding: "utf8" });
 if (r.status) throw new Error(r.stdout + r.stderr);
 const { lessons, bad, moves } = JSON.parse(readFileSync(OUT, "utf8"));
-const seen = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {};
+unlinkSync(OUT);
+const cached = () => (existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {});
+const seen = cached();
 const key = (fen) => fen.split(" ").slice(0, 4).join(" ");
 const todo = [...new Map(moves.flatMap((m) => [m.fen, m.after]).map((f) => [key(f), f])).values()].filter((f) => !seen[key(f)]);
 console.error(`${lessons} leçons, ${moves.length} coups, ${todo.length} positions à évaluer`);
@@ -50,7 +52,9 @@ async function engine() {
   p.stdin.write("quit\n");
 }
 await Promise.all(Array.from({ length: Number(process.env.PROCS ?? 6) }, engine));
-writeFileSync(CACHE, JSON.stringify(seen));
+// Another check may have written in the meantime
+writeFileSync(`${CACHE}.${process.pid}`, JSON.stringify({ ...cached(), ...seen }));
+renameSync(`${CACHE}.${process.pid}`, CACHE);
 
 const LIMIT = { moi: 60, alt: 70, adv: 130 };
 const rows = moves.flatMap((m) => {
