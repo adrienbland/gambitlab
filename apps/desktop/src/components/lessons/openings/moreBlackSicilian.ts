@@ -458,4 +458,329 @@ q Pour quel public la Löwenthal est-elle un bon choix ? | Contre la bonne défe
 `,
 );
 
-export const MORE_BLACK_SICILIAN = [accelerated, sveshnikov, kalashnikov];
+const taimanovKan = opening(
+  {
+    id: "taimanov-kan",
+    title: "Taïmanov et Kan : le répertoire ...e6",
+    description: "2...e6 pour tout jouer : attaque anglaise, 6.Fe2, 6.g3, le hérisson, la Kan contre Fd3 et c4, et les coups 3 des amateurs.",
+    level: "advanced",
+    side: "black",
+    group: "black-e4",
+    moves: "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7",
+  },
+  `
+# taimanov-kan-idea | Deux ouvertures, une même famille | ...e6, ...a6, ...Dc7 : tout est petit, rien n'est faible.
+> e4 | Voici la sicilienne des patients. Trois petits pions et une dame qui attend.
+? c5 | Dispute d4. | Le pion c, deux cases. | Bien.
+> Nf3 | Il prépare d4.
+? e6 | Ouvre le fou f8 et garde d5. | Un petit pion au centre. | Aucun trou en d5 : c'est la grande différence avec la Sveshnikov.
+> d4 cxd4 Nxd4 | Te voici au carrefour : ...Cc6 est la Taïmanov, ...a6 est la Kan.
+? Nc6/a6 | Développe avec pression sur d4. | Le cavalier dame. | La Taïmanov. Dans la Kan, on joue ...a6 et ce cavalier attend.
+> Nc3 | Il se développe.
+? Qc7/a6/Nf6 | Contrôle e5 et la colonne c. | La dame, une case en diagonale. | Elle vise e5, h2 et le cavalier c3. Elle ne gêne personne.
+* g:c7h2 g:c7c3
+> Be3 | Il prépare Dd2 et le grand roque.
+? a6 | Interdis Cb5, prépare ...b5. | Le petit pion a. | La formation de base est là : ...Cf6, ...b5 et ...Fb7 viendront.
+q Pourquoi garder le fou f8 à la maison si longtemps ? | Selon le plan blanc, il ira en b4 contre c3, en c5 contre d4 ou en e7. Le bouger trop tôt, c'est choisir trop tôt.
++ Il a trois bonnes cases et on choisit selon l'adversaire
+- Il protège g7 toute la partie
+- Il est cloué
+
+# taimanov-kan-english | L'attaque anglaise : roques opposés | 6.Fe3, 7.Dd2, 8.O-O-O : la course.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O | Il a tout dit : f3, g4, g5. Ton jeu est contre c3 et e4.
+? Bb4/Be7/b5 | Cloue le gardien de e4. | Le fou f8 choisit enfin. | e4 n'est plus gardé : il doit perdre un temps avec f3.
+> f3 | Forcé, ou presque.
+? Ne5/Ne7/d5/b5 | Vise c4. | Le cavalier saute au centre. | Un saut en c4 attaquerait la dame d2 et le fou e3.
+> g4 | Il lance sa course.
+? b5 | Lance la tienne. | Le pion b, deux cases. | Il soutient ...Cc4 et prépare ...Fb7. Ton roi reste au centre, à l'abri de g5.
+> g5 | Il chasse ton cavalier.
+? Nh5 | Écarte-le sans gêner tes pièces. | Vers le bord. | De h5, il vise f4 et bloque le pion h. Ensuite ...Cc4 ou ...Fb7.
+q Quand roque-t-on dans cette ligne ? | Ses pions attendent un roi en g8. Tant que le centre reste solide, e8 est un abri convenable.
++ Le plus tard possible
+- Dès que la case g8 est libre
+- Toujours du côté dame
+
+# taimanov-kan-be2 | Le jeu classique : 6.Fe2 | Il roque court, tu presses e4 et l'aile dame.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Be2 | Pas de course, cette fois : deux petits roques et une lutte de cases.
+? a6/Nf6/Be7 | Garde b5 pour toi. | Le petit pion a. | Toujours la même assurance contre Cb5.
+> O-O | Il roque.
+? Nf6/Be7/b5 | Vise e4. | Le cavalier roi. | Le développement reprend.
+> Be3 | Il soutient d4.
+? Bb4/Be7/d6 | Attaque le défenseur de e4. | Le fou f8 sort. | Menace réelle : ...Fxc3 puis ...Cxe4.
+> Na4 | Il part vers b6 et laisse e4.
+? Be7/O-O/Bd6/b5 | Ne prends pas trop vite : reviens. | Le fou recule vers son roi. | Prendre e4 ouvrirait le jeu pour son avance de développement. Tu gardes la menace.
+! Nxe4 | Cxc6 et Cb6 donnent au blanc une forte initiative : ton roi est encore au centre.
+> Nxc6 | Il échange.
+? bxc6 | Renforce le centre. | Le pion b. | ...d5 arrive, avec un centre à toi.
+> Nb6 | Il vise le fou c8.
+? Rb8 | Attaque l'intrus. | La tour a8, une case. | S'il prend c8, ta tour a la colonne b. Puis ...O-O et ...d5.
+
+# taimanov-kan-g3 | Le fianchetto : 6.g3 | Échanger en d4 pour jouer ...Fc5 avec gain de temps.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 g3 | Son fou ira en g2 pour freiner ...d5 et ...b5.
+? a6/Nf6 | Prépare ton aile dame. | Le petit pion a. | Rien de spécial : ta formation marche contre tout.
+> Bg2 | Le fou regarde d5 et b7.
+? Nf6 | Développe. | Le cavalier roi. | Simple.
+> O-O | Il roque.
+? Nxd4/Be7/d6/h5 | Échange maintenant. | Prends en d4. | Sa dame va reprendre, au milieu, sans protection.
+> Qxd4 | Il reprend.
+? Bc5 | Gagne un temps sur elle. | Le fou f8 va loin. | Voilà le but de l'échange : te développer en la chassant.
+> Bf4 | Il répond par une attaque sur ta dame !
+? d6 | Reste calme et coupe la diagonale. | Un petit pion. | Sa dame est toujours attaquée. Elle doit bouger.
+> Qd2 | Elle recule.
+? h6 | Prépare ...e5. | Un petit pion enlève g5 à ses pièces. | Ensuite ...e5 chasse le fou f4, puis ...Fe6 ou ...b5 et roque.
+
+# taimanov-kan-hedgehog | Le hérisson | 5.Cb5 d6 6.c4 : reculer sur trois rangs, puis piquer.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nb5 | Il vise d6. C'est la seule façon d'empêcher ta formation habituelle.
+? d6 | Ferme d6. | Un petit pion. | Obligatoire, et ce pion sera l'une des épines.
+> c4 | L'étau : c4 et e4.
+? Nf6/a6/Be7 | Attaque e4. | Le cavalier roi. | Il doit défendre.
+> N1c3 | Il défend.
+? a6 | Chasse le cavalier. | Le petit pion. | Il part en a3, au bord.
+> Na3 | Il y restera longtemps.
+? Be7/b6 | Développe à l'abri. | Le fou, une case. | Aucune pièce noire ne dépasse la sixième rangée. C'est voulu.
+> Be2 | Il se développe.
+? O-O/b6 | Roque. | Petit roque. | Rien à attaquer chez toi.
+> O-O | Il roque.
+? b6 | La dernière épine. | Le pion b, une case. | ...Fb7, ...Dc7 ou ...Db8, ...Tfe8, ...Tac8. Puis on attend le bon moment.
+* g:b6b5 g:d6d5
+q Quand le hérisson pique-t-il ? | Il guette ...d5 et ...b5. Dès qu'un gardien blanc s'éloigne, le centre explose et les pièces noires sont déjà bien placées.
++ Quand ...d5 ou ...b5 passe sans perdre de pion
+- Dès le coup suivant
+- Seulement en finale
+
+# taimanov-kan-bd3 | La Kan contre 5.Fd3 | ...Fc5 et ...Fa7 : le fou sur la diagonale du roi.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 | Passons à la Kan : le cavalier b8 garde ses deux cases, c6 et d7.
+? a6/Nc6 | Le coup de Kan. | Le petit pion a. | Interdit Cb5. ...b5 est prêt tout de suite.
+> Bd3 | Souple : il garde c4 et Cc3 en réserve.
+? Bc5/Nf6/Qc7 | Attaque le cavalier que plus rien ne soutient. | Le fou f8. | Le fou d3 coupe la dame de d4. Tu en profites.
+> Nb3 | Il chasse.
+? Ba7/Be7 | Garde la diagonale. | Tout au fond, vers a7. | De a7, il regarde f2 jusqu'à la fin de la partie.
+* g:a7f2
+> Qe2 | Il prépare Fe3 pour échanger ce fou gênant.
+? Ne7/Nc6 | Développe sans bloquer le pion f. | Le cavalier roi, vers g6. | Ce cavalier ira en g6 ou soutiendra ...d5.
+> Be3 | Il propose l'échange.
+? Bxe3 | Accepte. | Prends. | Ton camp est serré : chaque échange le soulage.
+> Qxe3 | Il reprend.
+? d6/O-O/Nbc6 | Prends tes cases. | Un petit pion. | Puis ...O-O, ...Cbc6 et ...b5. Solide comme une barrique.
+
+# taimanov-kan-c4 | La Kan contre 5.c4 | ...Cf6, ...Fb4 : ne pas subir l'étau.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 | Il serre d5 et b5. Il faut jouer avec les pièces.
+? Nf6/Bb4+ | Attaque e4. | Le cavalier roi. | Le pion c4 ne protège pas e4.
+> Nc3 | Il défend.
+? Bb4 | Cloue le défenseur. | Le fou f8. | Le même couple que dans la Nimzo : cavalier f6, fou b4, case e4.
+> e5 | Il attaque ton cavalier. Tentant, et mauvais !
+? Ne4 | Au centre, pas en arrière. | Le cavalier avance. | c3 est attaqué deux fois. Il doit trouver des coups difficiles.
+! Ng8 | Trop timide : il a le centre, l'espace et l'initiative.
+> Qg4 | Il attaque ton cavalier et g7 en même temps.
+? Nxc3 | Prends avec une découverte cachée. | Échange en c3. | Ton fou b4 va reculer en f8 pour garder g7 si nécessaire.
+> a3 | Il attaque ton fou au lieu de reprendre.
+? Bf8 | La retraite élégante. | Retour à la maison, mais avec un cavalier dans son camp. | g7 est gardé, son pion e5 est isolé loin des siens. Ensuite ...d6.
+q Que cherche ...Fb4 contre 5.c4 ? | Sans Cc3, e4 n'a plus de gardien naturel. Le coup force f3, Dd3 ou Fd3 : à chaque fois, ses pièces se gênent.
++ Presser e4 en clouant son défenseur
+- Gagner le pion c4 par force
+- Roquer un coup plus tôt
+
+# taimanov-kan-nc3 | La Kan contre 5.Cc3 | ...b5, ...Fb7 : la grande diagonale en quatre coups.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Nc3 | Le plus fréquent. Son pion c est bloqué : ...b5 n'a plus d'adversaire.
+? b5/Qc7/Nc6 | Prends l'espace. | Le pion b, deux cases. | ...b4 menace déjà de déloger le gardien de e4.
+> Bd3 | Il défend e4 par avance.
+? Bb7/Qb6/Qc7 | Vise e4. | Le fou sur la grande diagonale. | Tout est dirigé vers e4.
+> O-O | Il roque.
+? Nc6/Ne7/Qc7/Qb6 | Conteste d4. | Le cavalier dame. | L'échange aide celui qui manque d'espace : toi.
+> Nxc6 | Il échange.
+? Bxc6/dxc6 | Reprends en gardant la diagonale. | Le fou. | Position saine. Puis ...Dc7, ...Ce7-g6 et ...Fc5.
+
+# taimanov-kan-autrement | S'il n'entre pas dans la sicilienne ouverte | 3.Fc4, 3.Cc3, 3.c3, 3.d3 après 2...e6.
+@ e4 c5 Nf3 e6 Bc4 | Le coup d'instinct des débutants. Contre ...e6, ce fou est une cible.
+? d5/Nc6/a6/Nf6 | Attaque-le au centre. | Le pion d, deux cases. | Un temps gagné et le centre partagé.
+> exd5 exd5 Bb5+ | Il se sauve avec échec.
+? Nc6/Bd7 | Développe en parant. | Le cavalier dame. | Ton pion d5 prend de la place. Tes deux fous sont libres.
+> O-O | Il roque.
+? Bd6 | Prépare le roque et regarde h2. | Le fou f8. | Ensuite ...Cge7 et ...O-O. Tu as égalisé en six coups.
+@ e4 c5 Nf3 e6 c3 | Il veut d4 avec un gros centre.
+? d5/Nf6/Nc6 | Frappe avant. | Deux cases pour le pion d. | Cc3 est impossible, alors e4 est difficile à garder.
+> e5 | Il ferme. On dirait une défense française d'avance.
+? Nc6/d4/Bd7/Ne7 | Prépare la pression sur d4. | Le cavalier dame. | Puis ...Db6, ...Fd7, ...Cge7-f5 : quatre pièces contre d4.
+@ e4 c5 Nf3 e6 d3 | L'attaque est-indienne : g3, Fg2, puis l'aile roi.
+? Nc6/d5 | Développe sans rien fermer. | Le cavalier dame. | Prends l'espace là où il ne joue pas.
+> g3 | Comme prévu.
+? Nf6/d5/g6/Be7 | Vise le centre. | Le cavalier roi. | ...d5, ...Fe7, ...O-O, puis ...b5-b4 à l'aile dame. Il attaque ton roi, tu ouvres l'autre côté.
+@ e4 c5 Nf3 e6 Nc3 | Il attend. Reste souple.
+? a6/Nc6 | Un coup utile dans tous les cas. | Le petit pion a. | Si d4, tu es dans ta Kan. Sinon, ...b5 vient avec plaisir.
+
+# taimanov-kan-autrement-2 | S'il dévie après 4.Cxd4 | 5.Cxc6, 5.Fc4 et les sauts en b5.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nxc6 | Un joueur sur quatre simplifie. Tu connais la réponse.
+? bxc6 | Un pion de plus au centre. | Le pion b. | c6 et e6 tiennent d5 : la poussée arrive.
+> Bd3 | Il soutient e4.
+? d5/Nf6/Qc7 | Pousse. | Deux cases. | Ton centre est plus large que le sien.
+> exd5 | Il échange.
+? cxd5 | Garde deux pions liés. | Le pion c6. | d5 et e6 côte à côte. Puis ...Cf6, ...Fe7, ...O-O et ...Fb7.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bc4 | Dans la Kan, ce fou se heurte à ...b5.
+? b5/Nf6/Qc7 | Chasse-le. | Le pion b, deux cases. | Un temps gratuit, et la case b7 pour ton fou.
+> Bb3 | Il recule sur une diagonale bouchée.
+? Bb7 | Attaque e4. | Le fou c8. | e4 doit déjà être défendu.
+> Nc3 | Il défend... pour un coup.
+? b4 | Chasse le gardien. | Encore ce pion. | Il ne peut pas tenir e4 : tu gagnes un pion central.
+> Nce2 | Il recule.
+? Bxe4/Nf6 | Encaisse. | Le fou b7. | Un pion de plus. Finis vite ton développement : ...Cf6, ...Fe7, ...O-O.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Ndb5 | Il attaque ta dame. Rien de grave.
+? Qb8 | Une seule bonne case. | Elle recule tout au fond, en gardant d6 et e5. | ...a6 va chasser le cavalier, et il aura perdu deux temps.
+! Qd8 | Ff4 ! menace Cc7+ et Fc7 : très désagréable.
+`,
+);
+
+const surprises = opening(
+  {
+    id: "sicilian-surprises",
+    title: "Siciliennes surprises : O'Kelly, Nimzowitsch, clouage",
+    description: "Trois armes rares et ce qu'elles valent : 2...a6, 2...Cf6 et 5...Fb4. Des pièges, des plans, et la réponse qui les gêne.",
+    level: "intermediate",
+    side: "black",
+    group: "black-e4",
+    moves: "e4 c5 Nf3 a6",
+  },
+  `
+# sicilian-surprises-okelly | L'O'Kelly : 2...a6 | Si 3.d4, ...e5 marche deux fois mieux.
+> e4 | Trois petites bouteilles sans étiquette. Commençons par la plus maligne.
+? c5 | La sicilienne. | Le pion c. | Bien.
+> Nf3 | Le réflexe.
+? a6 | Un coup d'attente empoisonné. | Un petit pion au bord. | S'il répond d4 par habitude, la case b5 lui est déjà interdite.
+> d4 | Un joueur sur deux tombe dedans.
+? cxd4 | Échange. | Le pion c. | Bien sûr.
+> Nxd4 | Il reprend.
+? Nf6/e5 | Attaque e4. | Le cavalier roi. | Il défend avec Cc3, comme toujours.
+> Nc3 | Voilà.
+? e5 | Le coup préparé par ...a6. | Le pion e, deux cases. | C'est une Sveshnikov où Cb5 n'existe pas ! Son cavalier n'a que des mauvaises cases.
+> Nf3 | Il recule.
+? Bb4 | Cloue et menace e4. | Le fou f8. | ...d5 suivra. Tu es déjà confortable.
+q Quelle est l'idée de 2...a6 ? | Cb5 est la réponse critique contre un ...e5 précoce. Sans elle, les noirs prennent le centre gratuitement.
++ Rendre ...e5 excellent après 3.d4
+- Préparer ...Ta7
+- Pousser ...a5 pour gagner b4
+
+# sicilian-surprises-okelly-knights | O'Kelly : où va le cavalier d4 ? | Cb3, Cf5, Cf3 : trois cases, trois réponses.
+@ e4 c5 Nf3 a6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Nb3 | La retraite la plus jouée.
+? Bb4/Nc6/Be7 | Cloue le gardien de e4. | Le fou f8. | Tu connais la musique : e4, puis ...d5.
+> Bd3 | Il défend.
+? O-O/d6/Bxc3+ | Roque. | Petit roque. | Pas de ...d5 immédiat ici : sans cavalier en c6, ouvrir le centre aiderait ses pièces.
+! d5 | exd5 Cxd5, puis il roque : si tu prends en c3, son avance de développement te coûtera cher.
+@ e4 c5 Nf3 a6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Nf5 | Le saut optimiste.
+? d5 | Ouvre ton fou c8. | Deux cases. | Il a deux pièces en l'air, f5 et e4.
+> Ng3 | Il sauve le cavalier.
+? d4 | Chasse l'autre. | Avance encore. | Le cavalier c3 n'a pas de bonne case : il rentre en b1 !
+> Nb1 | Retour à la cave.
+? h5/Nc6/Be6 | Chasse encore. | Le pion h, deux cases. | ...h4 suit. Six coups de cavalier, zéro développement : tu es nettement mieux.
+@ e4 c5 Nf3 a6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Bg5 | Il oublie son cavalier, en comptant sur le clouage.
+? exd4 | Prends la pièce. | Le pion e5. | Le clouage ne menace rien : d8 est protégée.
+> Bxf6 | Il espère Cd5 ensuite.
+? Qxf6 | Reprends tranquillement. | La dame. | Si Cd5, ta dame recule en d8 et tu gardes la pièce de plus.
+
+# sicilian-surprises-okelly-test | O'Kelly : les bonnes réponses blanches | 3.c3, 3.c4 : reconnaître le vrai test.
+@ e4 c5 Nf3 a6 c4 | Voilà le meilleur choix, avec 3.c3. ...a6 ne sert plus à grand-chose.
+? e6/Nc6/Qc7 | Passe dans une Kan ou un hérisson. | Un petit pion au centre. | ...a6 et ...e6 : tu retrouves une structure connue.
+> Nc3 | Il se développe.
+? Qc7/Nc6 | Contrôle e5 et d4. | La dame, une case. | Bon à savoir : tu es un peu moins bien, pas plus que dans une Kan normale.
+> d4 cxd4 Nxd4 | La position de la Kan avec c4.
+? Nf6 | Presse e4. | Le cavalier roi. | ...Fb4 arrive. Tes plans : ...Fb4, ou le hérisson avec ...d6 et ...b6.
+@ e4 c5 Nf3 a6 c3 | L'autre bon coup : il prépare d4 avec un pion pour reprendre.
+? d5/e6/Nf6 | Frappe comme dans l'Alapin. | Deux cases. | Ta dame ne sera pas chassée par Cc3 : la case est occupée.
+> exd5 | Il prend.
+? Qxd5 | Reprends. | La dame. | ...a6 empêche en plus Fb5 : ici, il sert à quelque chose.
+> d4 | Il occupe le centre.
+? Nf6 | Développe. | Le cavalier roi. | Puis ...e6, ...Cc6, ...Fe7. Une Alapin ordinaire, avec un léger retard.
+q Que vaut l'O'Kelly contre un joueur averti ? | Après 3.c4 ou 3.c3, le coup ...a6 est utile mais lent. Les blancs ont un petit avantage, sans plus.
++ Jouable, avec un léger désavantage
+- C'est perdu par force
+- C'est la meilleure sicilienne
+
+# sicilian-surprises-nimzo | La Nimzowitsch : 2...Cf6 | Une Alekhine à la sauce sicilienne.
+> e4 c5 Nf3 | Deuxième bouteille : on attaque e4 avant de défendre quoi que ce soit.
+? Nf6 | Provoque e5. | Le cavalier roi, tout de suite. | La variante Nimzowitsch. Elle invite les pions blancs à s'avancer.
+> e5 | Le test.
+? Nd5 | Saute au centre. | La seule bonne case. | Comme dans l'Alekhine, avec ...c5 en prime.
+> d4 | Il ouvre.
+? cxd4 | Échange. | Prends. | Le pion e5 perd un soutien possible.
+> Qxd4 | Il reprend avec la dame.
+? e6 | Garde le cavalier d5. | Un petit pion. | Solide. ...Cc6 va attaquer la dame et le pion e5.
+> c4 | Il chasse.
+? Nc6 | Contre-attaque avant de reculer. | L'autre cavalier : la dame est visée. | Un temps gagné : elle doit bouger d'abord.
+> Qe4 | Elle garde c4 et attaque d5.
+? f5/Nde7/Bb4+ | Chasse-la encore. | Le pion f, deux cases. | S'il prend en passant, ...Cxf6 développe avec une nouvelle attaque sur la dame.
+
+# sicilian-surprises-nimzo-main | Nimzowitsch : la ligne critique 4.Cc3 | Le gambit ...Db6 et son vrai prix.
+@ e4 c5 Nf3 Nf6 e5 Nd5 Nc3 | La réponse la plus sérieuse. Rare chez les amateurs, mais à connaître.
+? e6 | Soutiens d5. | Un petit pion. | ...Cxc3 dxc3 ouvrirait sa colonne d et son fou c1.
+> Nxd5 | Il échange.
+? exd5 | Reprends. | Le pion e6. | Pions doublés, mais colonne e ouverte et fou c8 presque libre.
+> d4 | Il attaque c5.
+? Nc6/d6 | Développe en comptant sur l'activité. | Le cavalier dame. | Tu offres d5 contre une avance de développement.
+> dxc5 | Il prend.
+? Bxc5 | Reprends. | Le fou. | f2 est dans le viseur.
+> Qxd5 | Il croque le pion.
+? Qb6/d6 | Attaque f2 et b2. | La dame se met derrière le fou. | Il a un pion, tu as le jeu. Le moteur préfère les blancs d'un demi-pion.
+> Bc4 | Il attaque f7 à son tour.
+? Bxf2+ | Prends avec échec. | Le fou. | Son roi ne pourra plus roquer.
+> Ke2 | Il avance.
+? O-O | Mets ton roi à l'abri. | Petit roque. | Égalité de pions, roi blanc au milieu. Plan : ...Fc5, ...d6 ou ...Cd4+ pour ouvrir.
+q Que vaut 2...Cf6 contre une réponse parfaite ? | La ligne 4.Cc3 et 6.d4 donne un avantage blanc modéré, mais il faut la connaître par cœur. Peu de joueurs en sont là.
++ Un peu moins qu'une égalité, dans une position très vive
+- Un avantage noir
+- Une pièce de moins
+
+# sicilian-surprises-nimzo-autrement | Nimzowitsch : ce que l'on te jouera | 3.Cc3, 4.c4, 4.Fc4.
+@ e4 c5 Nf3 Nf6 Nc3 | Presque un joueur sur deux défend simplement e4.
+? d5/d6/Nc6/e6 | Prends le centre d'un coup. | Le pion d, deux cases. | Ou bien ...d6, et tu rejoins une sicilienne normale.
+> exd5 | Il prend.
+? Nxd5 | Reprends. | Le cavalier. | Le centre est ouvert, tu n'as aucun retard.
+> Nxd5 | Il échange.
+? Qxd5 | Reprends. | La dame est bien au centre. | Pas de Cc3 pour la chasser : ce cavalier vient de partir.
+> d4 | Il ouvre.
+? cxd4/Nc6/Bg4 | Simplifie. | Prends en d4. | Position égale et simple. Ensuite ...Cc6 et ...e5 ou ...Fg4.
+@ e4 c5 Nf3 Nf6 e5 Nd5 c4 | La chasse, très courante.
+? Nc7/Nb4 | Recule vers d5. | Pas en b6 : vers c7. | De c7, il ira en e6 et contrôlera d4.
+> d4 | Il s'étend.
+? cxd4 | Échange. | Prends. | Et attire sa dame.
+> Qxd4 | Elle vient.
+? Nc6 | Attaque-la. | Le cavalier dame. | Un temps gagné. Puis ...g6, ...Fg7 : e5 sera la cible.
+@ e4 c5 Nf3 Nf6 e5 Nd5 Bc4 | Il attaque ton cavalier.
+? Nb6/e6 | Attaque le fou en retour. | Le cavalier recule d'un pas. | Et ...d5 suivra avec un nouveau gain de temps.
+> Bxf7+ | Le sacrifice pour faire peur.
+? Kxf7 | Prends. Rien ne suit. | Le roi. | Il espérait e6+ ou Cg5+. Compte : une pièce entière contre un pion.
+
+# sicilian-surprises-pin | Le clouage : 5...Fb4 | La variante du clouage, et ses menaces immédiates.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 | Troisième bouteille, la plus corsée. À servir en partie rapide.
+? Bb4/Nc6/d6 | Cloue et attaque e4. | Le fou f8 sort. | Menace : ...Cxe4. Beaucoup d'adversaires réagissent mal.
+> Bd3 | La réponse la plus fréquente : il défend e4.
+? d6/e5/Nc6/Bxc3+ | Prépare ...e5. | Un petit pion. | Le fou d3 ne garde plus d4 : la dame blanche est coupée de son cavalier.
+> O-O | Il roque.
+? O-O/Bxc3 | Roque aussi. | Petit roque. | Puis ...Fxc3 et ...e5 : ses pions c seront faibles pour toujours.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Bb4 f3 | Il soutient e4 et affaiblit sa diagonale g1-a7.
+? O-O/Nc6/e5/d5 | Roque et prépare ...d5. | Petit roque. | f3 a coûté un temps. ...d5 va ouvrir le centre sur son roi.
+> Bd3 | Il se développe.
+? d5/Nc6 | Ouvre. | Deux cases. | Son roi est au centre, le tien est à l'abri : c'est le bon moment.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Bb4 Bg5 | Clouage contre clouage.
+? h6 | Demande au fou. | Un petit pion. | S'il recule en h4, ...g5 et ...Cxe4 gagnent un pion.
+> Bd2 | Il se contente de casser ton clouage.
+? Bxc3/e5/O-O | Prends le défenseur. | Échange en c3. | Si Fxc3, alors ...Cxe4. Il a perdu deux temps avec ce fou.
+
+# sicilian-surprises-pin-e5 | Le clouage face à 6.e5 ! | La réfutation presque parfaite : savoir survivre.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Bb4 e5 | Le seul coup vraiment dangereux. Soyons honnêtes : ici, les blancs sont mieux.
+* worried
+? Nd5 | Attaque c3 encore. | Au centre. | c3 est attaqué deux fois. Il doit choisir entre Fd2 et Dg4.
+> Qg4 | Il laisse c3 et vise g7.
+? Kf8 | Défends g7 sans affaiblir f6 ni h6. | Le roi fait un pas de côté. | Laid mais nécessaire. ...O-O ? perd la qualité sur Fh6, ...g6 perce les cases noires.
+! O-O | Fh6 ! g6, et la tour f8 est perdue contre le fou.
+> Bd2 | Il défend c3.
+? h5/Nc6/d6 | Chasse la dame et donne de l'air. | Le pion h, deux cases. | La tour h8 joue sans bouger. Puis ...Cc6 contre e5 et d4.
+@ e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Bb4 e5 Nd5 Bd2 | L'autre bon coup, plus calme.
+? Nxc3/Bxc3 | Abîme ses pions. | Échange en c3. | Il aura des pions doublés, tu auras une cible.
+> bxc3 | Il reprend.
+? Bf8/Be7 | Ramène le fou garder g7. | Retour à la maison. | Curieux, mais logique : Dg4 est paré. Puis ...d6 attaque e5.
+q Quand choisir la variante du clouage ? | 6.e5 donne un avantage blanc d'environ un pion en jeu parfait. Les autres coups te donnent une excellente partie.
++ Contre un joueur qui ne connaît pas 6.e5
+- Contre un joueur très préparé
+- Quand la nulle suffit
+`,
+);
+
+export const MORE_BLACK_SICILIAN = [accelerated, sveshnikov, kalashnikov, taimanovKan, surprises];
