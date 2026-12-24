@@ -271,6 +271,12 @@ q Quel est le trajet du cavalier b1 ? | Comme dans l'italienne : d2, f1, puis g3
 > Qc7 | La dame défend e5.
 ? Nbd2 | Commence le grand voyage. | Le cavalier b1 sort par d2. | Puis Cf1 et Cg3 ou Ce3. L'attaque se prépare lentement, comme il se doit.
 * g:d2f1 g:f1g3
+> Nc6 | Le cavalier revient presser d4. Il faut choisir une structure.
+? d5 | Gagne de l'espace en chassant ce cavalier. | Le pion d avance encore. | Centre fermé : ton jeu est à l'aile roi (Cf1-g3, Ch2, f4), et a4 grignote b5 de l'autre côté.
+q Le centre est fermé par d5. Où joues-tu ? | Un centre fermé libère les ailes. Tes pions pointent vers l'aile roi, a4 occupe les noirs de l'autre côté.
++ À l'aile roi, avec a4 en appoint
+- Au centre, en échangeant tout
+- Nulle part : c'est nulle
 
 # ruy-exchange | La variante d'échange | 4.Fxc6 : une finale facile à jouer.
 @ e4 e5 Nf3 Nc6 Bb5 a6 | Si tu aimes les finales, coupe tout de suite.
@@ -310,6 +316,11 @@ q Pourquoi la finale de pions est-elle bonne pour les blancs ? | Sans pièces, t
 ? dxe5 | Reprends ton pion. | Le pion d4 prend en e5. | Le matériel est égal, et ton pion e5 gêne l'aile roi noire.
 > Be6 | Le fou garde d5.
 ? c3/Nbd2/Be3/Qe2 | Pense au fou b3 et au cavalier e4. | Offre c2 à ton fou, ou attaque le cavalier e4. | Le plan : Cbd2, Fc2, et déloger le cavalier e4.
+> Be7 Nbd2 O-O Bc2 | Tout ton plan tient là : chaque pièce regarde le cavalier e4, qui ne pourra pas rester.
+q Quel est ton atout dans l'espagnole ouverte ? | e5 gêne le roque noir et enlève f6 au cavalier. Quand le cavalier e4 part, Dd3 et Fc2 visent h7.
++ Le pion e5, qui prive leur roi du cavalier f6
+- Un pion de plus
+- La finale de pions
 
 # ruy-marshall | Désamorcer l'attaque Marshall | 8.h3 ou 8.a4 : ne pas entrer dans leur préparation.
 @ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O | Ils ont roqué sans jouer ...d6. Après c3, ...d5 lance l'attaque Marshall : un pion contre ton roi.
@@ -344,6 +355,107 @@ q Que se passe-t-il après Dxd4 ? | ...c5 attaque ta dame, puis ...c4 enferme le
 ? O-O | Mets ton roi à l'abri. | Petit roque. | Et si ...Cxe4, tu as Fxc6 puis des échecs désagréables.
 > Bc5 | Ils visent f2.
 ? Bxc6/Nc3/Qd3 | Continue à développer. | Une pièce nouvelle qui surveille e4 ou d5. | Bien. Leur aile roi est percée : le temps travaille pour toi.
+
+# ruy-breyer | Breyer et Zaïtsev : le grand milieu de partie | 9...Cb8 et 9...Fb7 : manœuvrer sans se presser.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 | Il recule jusqu'à la maison ! C'est la Breyer : ce cavalier va en d7, d'où il ne gêne plus rien.
+? d4 | Prends ce qu'on te laisse. | Le centre, enfin libre d'accès. | Plus personne n'attaque d4. Les noirs ont misé sur la solidité, toi sur l'espace.
+> Nbd7 | Voilà où il voulait aller.
+? Nbd2/Bc2/a4 | Lance le voyage habituel. | Le cavalier b1, par d2. | d2, f1, g3 : toujours le même chemin vers f5.
+> Bb7 | Ce fou vise e4 : il faut le défendre une fois de plus.
+? Bc2 | Renforce e4. | Le fou b3 change de diagonale. | Il protège e4, et regardera h7 le jour où le centre s'ouvrira.
+> Re8 Nf1 Bf8 Ng3 | La position rêvée : tout est défendu, et ton cavalier frappe à la porte de f5.
+q Que faire quand tes pièces sont idéalement placées ? | Une position fermée se travaille sur deux ailes : a4 crée une faiblesse à gauche, Cf5 menace à droite.
++ Créer un second front avec a4
+- Échanger les dames
+- Répéter les coups
+@ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Bb7 | La Zaïtsev : ils pressent e4 au plus vite.
+? d4 | Le plan ne change pas. | Le pion d avance de deux cases. | Ta tour en e1 garde e4 : tu peux avancer l'esprit tranquille.
+> Re8 | Ta tour et la leur se regardent.
+? Nbd2/a4 | Soutiens e4 encore une fois. | Le cavalier b1. | e4 est défendu deux fois. Ensuite a4, Fc2 et Cf1, sans hâte : ce vin-là se garde.
+
+# ruy-autrement | S'il joue autre chose au 3e coup | 3...d6, 3...Fc5, 3...Cge7 et 3...Cd4.
+@ e4 e5 Nf3 Nc6 Bb5 d6 | Près d'un joueur sur quatre : la défense Steinitz. Solide, mais le cavalier c6 est cloué et le fou f8 enfermé.
+? d4/Nc3/O-O/c3 | Profite du clouage. | Le pion d avance de deux cases. | e5 est attaqué, et le cavalier cloué ne le défend plus vraiment.
+> exd4 | Ils lâchent le centre.
+? Nxd4 | Reprends en attaquant c6. | Le cavalier f3. | Trois de tes pièces regardent c6, et tu as plus d'espace.
+> Bd7 | Ils se déclouent.
+? Nc3/O-O/Nxc6 | Développe, rien ne presse. | Le cavalier dame. | Plan : roque, f4, et garder l'avantage d'espace. Leur fou e7 n'aura presque rien à regarder.
+@ e4 e5 Nf3 Nc6 Bb5 d6 d4 Bg4 | Autre idée : clouer ton cavalier pour tenir e5.
+? d5/Nc3/Qd3 | Le cavalier c6 est cloué aussi. Attaque-le ! | Un pion contre une pièce clouée. | d5 : le cavalier ne peut pas partir. Les noirs doivent jouer ...a6 et ...b5 en catastrophe.
+> a6 Ba4 b5 | Ils sauvent la pièce en attaquant ton fou.
+? dxc6 | Ne recule pas : prends d'abord. | Le pion d5. | Tu prends, ils prennent ton fou en a4, et leurs pions de l'aile dame sont en miettes.
+@ e4 e5 Nf3 Nc6 Bb5 Bc5 | La défense Cordel : un fou actif, mais que c3 et d4 viendront taquiner.
+? c3/O-O | Le plan de l'italienne marche aussi ici. | Un petit pion prépare d4. | d4 gagnera un temps sur le fou.
+> d6 | La réponse la plus fréquente, un peu molle.
+? d4 | Exécute le plan. | Le pion d avance de deux cases. | Le fou doit bouger ou le centre s'ouvrir. Tu as gagné un temps dans les deux cas.
+> exd4 cxd4 Bb4+ | L'échec habituel.
+? Nc3 | Pare en développant. | Le cavalier b1. | Le centre d4-e4 est superbe, et d5 est déjà une menace contre le cavalier cloué.
+@ e4 e5 Nf3 Nc6 Bb5 Nge7 | La défense Cozio : ils soutiennent c6 pour éviter les pions doublés. Leur fou f8 attendra.
+? O-O/Nc3/c3/d4 | Développe simplement. | Petit roque. | Rien à punir, tout à prendre : tu as du temps.
+> a6 Ba4 b5 Bb3 | Ils chassent ton fou jusqu'à une belle diagonale : f7 n'a plus de cavalier f6 pour l'aider.
+> Ng6 | Le cavalier libère enfin leur fou.
+? a4/d4/c3 | Attaque la chaîne qu'ils viennent d'avancer. | Un pion de bord. | a4 vise b5 : tes pièces dorment encore à l'aile dame, voilà comment réveiller la tour a1.
+@ e4 e5 Nf3 Nc6 Bb5 Nd4 | La défense Bird : le cavalier bouge deux fois pour t'échanger une pièce.
+? Nxd4 | Accepte : leur structure va se tordre. | Prends en d4. | Leur pion arrive en d4, où il gêne c3, mais il sera longtemps à surveiller.
+> exd4 | Leur pion e5 a disparu : tu as le seul pion au centre.
+? O-O/Bc4/d3 | Mets-toi à l'abri. | Petit roque. | Ensuite d3, f4 et c3 : ton pion e4 règne, et ton aile roi peut avancer.
+> c6 | Ils chassent ton fou.
+? Bc4/Ba4 | Range-le sur une diagonale utile. | Celle qui regarde f7. | S'ils jouent ...d5 trop vite, exd5 ouvre la colonne e pour ta tour.
+
+# ruy-autrement-2 | S'il joue vite ...b5 | 4...b5, puis ...Fc5, ...Cxe4, ...d6 ou ...Fb7.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 b5 | Presque un joueur sur trois chasse ton fou tout de suite. Pas une faute, mais un aveu : b5 devient une cible.
+? Bb3 | Où va ton fou ? | Vers la diagonale de f7. | Merci pour le voyage : le fou est encore mieux ici, et a4 viendra ouvrir la colonne a.
+> Nf6 | Ils attaquent e4.
+? O-O/d4 | Laisse e4 et roque, comme d'habitude. | Petit roque. | Si ...Cxe4, Te1 reprend le pion avec les intérêts.
+> Nxe4 | Voyons cela.
+? Re1/Nc3/d4 | Attaque ce cavalier avec la pièce qui vient d'arriver. | La tour. | Le cavalier doit partir, et e5 tombe. Leur roi, lui, est encore en e8.
+> Nc5 | Il attaque ton beau fou.
+? Bd5 | Garde-le ! | Une case centrale où il cloue presque. | Il vise f7 et c6. e5 va tomber, et la colonne e devient un boulevard.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 b5 Bb3 Bc5 | Fou actif, mais sans ...Cf6 ni roque : le moment idéal pour c3 et d4.
+? c3/a4/O-O | Prépare d4. | Un petit pion. | Toujours le même plan : le fou c5 donnera un temps à ton centre.
+> Nf6 | Ils contre-attaquent e4... un coup trop tard.
+? d4 | Frappe. | Le pion d avance de deux cases. | Fou et pion e5 attaqués ensemble.
+> exd4 | Ils prennent.
+? e5 | Ne reprends pas : chasse le cavalier. | Le pion e4. | Le cavalier n'a que de mauvaises cases, souvent g8. Ton fou b3 attend sur f7.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O b5 Bb3 Bb7 | Le fou en b7 presse e4, mais il ne garde plus f5.
+? d3/Re1/c3/d4 | Consolide e4. | Un petit pion au centre. | Leur fou bute sur e4. Ton cavalier b1 ira en f5 par d2, f1 et g3 : plus personne ne garde cette case.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Ba4 b5 Bb3 Na5 | Ils veulent échanger ton fou espagnol. Pendant ce temps, rien n'est développé.
+? O-O/Nc3/d4/Nxe5 | Laisse-les faire et développe. | Petit roque, ou le centre. | Après ...Cxb3 axb3, ta tour a1 a une colonne ouverte. Et toi, tu as deux pièces de plus en jeu.
+q Pourquoi un ...b5 précoce t'aide-t-il souvent ? | Un pion avancé ne recule pas. a4 l'attaque, et la tour a1 entre en jeu sans avoir bougé.
++ a4 attaque b5 et réveille ta tour a1
+- Ton fou menace mat en f7
+- Le pion b5 est toujours perdu
+
+# ruy-autrement-3 | S'il joue autre chose après 4.O-O ou l'échange | Berlinoise paresseuse, et le fou offert en g4.
+@ e4 e5 Nf3 Nc6 Bb5 Nf6 O-O d6 | Près d'un quart des joueurs n'osent pas prendre e4 et soutiennent e5.
+? d4/Re1/c3 | Ouvre le jeu pendant que c6 est cloué. | Le pion d avance de deux cases. | On retombe dans la Steinitz, avec ton roi déjà à l'abri.
+> Bd7 | Ils se déclouent.
+? d5/Re1/Nc3/c3/dxe5 | Prends l'espace, ou garde la tension. | Le pion d peut chasser le cavalier. | Après d5, le jeu est fermé : c4, Cc3, puis c5. Leurs pièces manquent de place.
+@ e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Bc5 | Joli coup naturel, qui permet une petite combinaison.
+? Nxe5 | Prends, tu récupéreras la pièce. | Le cavalier capture en e5. | Si ...Cxe5, un pion fera une fourchette.
+! c3 | Très bon aussi, mais il y a plus incisif : regarde e5.
+> Nxe5 | Ils prennent.
+? d4 | La fourchette ! | Un pion attaque deux pièces. | Fou et cavalier touchés : tu regagnes la pièce, avec un grand centre.
+@ e4 e5 Nf3 Nc6 Bb5 Nf6 O-O a6 | Demander au fou ce qu'il veut... ici, c'est une vraie erreur.
+? Bxc6 | Cette fois, l'échange gagne un pion. | Prends le cavalier. | e5 n'est plus défendu.
+> dxc6 | Ils reprennent.
+? Nxe5 | Sers-toi. | Le cavalier. | Avec ton roi roqué, ...Dd4 ne fait plus peur : Cf3 défend tout.
+> Nxe4 | Ils croient reprendre leur pion.
+? Re1 | La colonne e ! | Ta tour vise le cavalier, et le roi derrière. | Tout s'écroule : le cavalier part et ton cavalier e5 donne un échec à la découverte dévastateur.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 | Dans la variante d'échange, le tiers des joueurs clouent ton cavalier.
+? h3/d3 | Demande au fou ses intentions. | Un petit pion. | S'il prend en f3, ta dame reprend et tu as une structure parfaite.
+> h5 | Il offre son fou ! Si tu prends, la colonne h s'ouvre vers ton roi.
+* r:h8h2 worried
+? d3 | Refuse le cadeau, calmement. | Un petit pion libère ton fou. | Fe3 et Cbd2 suivront. Tant que ton cavalier f3 est bien gardé, leur attaque ne mène à rien.
+! hxg4 | ...hxg4 : le cavalier doit partir, puis ...Dh4 et mat sur la colonne h. Le piège classique.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bd6 | Le plus joué : le fou garde e5.
+? d4 | Toujours le même coup libérateur. | Le pion d. | Le but : échanger e5 et obtenir ta majorité saine à l'aile roi.
+> Bg4 | Une mauvaise idée très courante.
+? dxe5 | Prends et compte. | Le pion d4. | ...Fxf3 Dxf3 Fxe5 : ta dame vise b7, les pions noirs s'effritent.
+@ e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 bxc6 | Un sur six reprend de l'autre pion : e5 est alors sans défense sérieuse.
+? d4/Nc3/O-O | Ouvre avant qu'ils ne se regroupent. | Le pion d. | Leur fou c8 reste enfermé derrière d7, et leurs pions c sont doublés sans rien en échange.
+> exd4 | Ils échangent.
+? Qxd4 | Reprends avec la pièce qui gêne g7. | La dame : aucun cavalier ne la chassera. | Dame au centre, g7 sous pression : leur fou f8 est condamné à garder la maison.
 `,
 );
 
