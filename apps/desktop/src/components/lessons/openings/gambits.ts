@@ -104,6 +104,26 @@ q Quelle est la formation d'attaque ? | Le fou en d3 ou c4, la tour f1 sur la co
 ? Rd1 | Amène la dernière pièce. | Ta tour a1, derrière le fou d3. | Le fou d3 cache ta tour : dès qu'il part avec échec en h7, d4 tombe.
 * r:d3h7 r:d1d4 happy
 
+# bdg-attaque | L'attaque sur h7, coup par coup | Fg5, Fd3, De1-h4 : ce qui se passe quand il traîne.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 e6 Bg5 Be7 Bd3 O-O O-O Nbd7 | Un coup normal, et déjà trop lent. Ton monde est en place : amène la dame.
+? Qe1 | Vers h4. | Une case à côté de sa maison. | De h4, elle vise h7 avec le fou d3. Le cavalier f6 est le seul gardien, et ton fou g5 le cloue presque.
+* g:e1h4 g:d3h7 r:g5f6
+> h6 | Il croit te faire reculer.
+? Qh4 | Ne recule pas ! | La dame continue son chemin. | Tu laisses le fou en prise : s'il le mange, la colonne h s'ouvre.
+! Bh4 | Trop sage : ta dame n'a plus h4, et il respire.
+> hxg5 | Il a faim : c'est la faute. ...Cd5 tenait mieux.
+? Nxg5 | Reprends en menaçant mat. | Le cavalier f3. | Dh7+ arrive, et la tour f1 vient de s'ouvrir sur f6.
+> g6 | Il bouche la diagonale.
+? Qh6 | Approche encore. | Une case de plus sur la colonne h. | Tf3-h3 suit, et Fxg6 aussi. Une pièce de moins, une attaque gagnante.
+q Pourquoi ce sacrifice marche-t-il ici ? | Compte : dame, fou, cavalier et tour f1 attaquent, son fou c8 et sa tour a8 dorment. Quatre contre deux autour du roi.
++ Quatre attaquants contre deux défenseurs
+- Parce qu'un fou ne vaut rien contre un roi roqué | C'est le nombre de pièces près du roi qui décide, pas leur valeur.
+- Parce qu'il n'a pas encore bougé sa dame | Détail : ce sont ses pièces de l'aile dame, encore couchées, qui manquent à la défense.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 e6 Bg5 Be7 Bd3 O-O O-O b6 Qe1 Bb7 Qh4 Nbd7 | Autre décor : il sort son fou en b7. Le coup naturel ...Cbd7 était une erreur.
+? Bxh7+ | Regarde h7 : combien d'attaquants ? | Le fou frappe avec échec. | Si ...Cxh7, le fou e7 n'est plus défendu que par la dame.
+> Nxh7 | Il reprend.
+? Bxe7 | Ramasse le reste. | L'autre fou. | Dame et tour f8 sont attaquées ensemble : tu gagnes la qualité et un pion, avec l'attaque en prime.
+
 # bdg-teichmann | La défense Teichmann | 5...Fg4 : il échange un attaquant.
 @ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 | Il cloue ton cavalier.
 ? h3 | Demande-lui. | Un petit pion. | Il doit choisir.
@@ -113,6 +133,24 @@ q Quelle est la formation d'attaque ? | Le fou en d3 ou c4, la tour f1 sur la co
 ? Be3/g4 | Défends d4 en développant. | Le fou c1. | Puis O-O-O et g4 : l'attaque roule.
 > e6 | Il se construit.
 ? Bd3/O-O-O/g4 | Continue. | Vers h7, encore. | Deux fous et une colonne ouverte contre un pion.
+
+# bdg-teichmann-2 | Teichmann : quand il est gourmand | ...Dxd4, ...Cc6 et la retraite ...Fh5.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bxf3 Qxf3 Qxd4 | Un deuxième pion gratuit ? Regarde b7.
+* g:f3b7 happy
+? Qxb7 | Punis-le. | Ta dame plonge à l'aile dame. | La tour a8 est attaquée, et ...Dd7 perdrait encore du temps.
+> Qb6 | Il propose l'échange pour sauver la tour. Mais qui garde encore la huitième rangée ?
+? Qxc8# | Conclus. | Regarde tous les échecs. | Mat ! La dame d8 est partie, le fou c8 et la tour a8 dormaient.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bxf3 Qxf3 Qxd4 Qxb7 c6 | S'il ouvre une porte à son roi, il sauve le mat, pas la tour.
+? Qxa8 | Prends. | Le coin. | Une tour entière. Ta dame ressortira : Ca4, Fd2 et O-O-O viennent à son secours.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bxf3 Qxf3 Nc6 | Il développe et attaque d4. Naturel, mais ton fou f1 est libre et b7 tremble.
+? Bb5 | Cloue ce cavalier. | Le fou des cases blanches, loin. | d5 menace de gagner la pièce clouée, et Fxc6+ d'ouvrir son aile dame.
+! Bc4 | Cxd4 ! attaque ta dame. Il faut d'abord clouer ce cavalier.
+> Qd6 | La dame garde c6 et déplace le problème.
+? d5 | Attaque le cloué. | Le pion d. | Le cavalier est cloué. Il s'en sort par ...a6, mais tu ramasses au moins deux pions et b7 s'ouvre.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bh5 | Une fois sur trois, il garde son fou. Alors on le chasse.
+? g4 | Poursuis-le. | Encore un pion. | Il n'a que g6.
+> Bg6 | La seule case.
+? Ne5/h4/Qe2 | Installe-toi, et menace h4-h5. | Le cavalier saute au centre. | C'est la Gunderam avec h3 en plus. Le fou g6 n'a plus d'air, et Fg2 visera b7.
 
 # bdg-gunderam | La défense Gunderam | 5...Ff5 : on chasse le fou.
 @ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bf5 | Son fou se croit bien là.
@@ -137,6 +175,21 @@ q Que faire si 6...e6 7.g4 Fe4 ? | Cxe4 Cxe4, puis Df3 attaque e4 et f7 en même
 ? Qh4 | N'y pense pas : attaque. | La colonne h. | Fh6, Cg5, et la tour f1 : tout converge.
 * g:h4h7 g:c4f7
 
+# bdg-bogo-2 | Contre ...g6 : le grand roque | Ff4, Dd2, O-O-O et Fh6 : le plan le plus sain.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 g6 | L'attaque De1-h4 est spectaculaire, mais une bonne défense la repousse. Voici plus solide.
+? Bf4/Bg5/Bc4 | Prépare le grand roque. | Le fou c1 sort. | Dd2 et O-O-O suivent : ta tour sera en d1, derrière d4.
+> Bg7 | Il installe son fou, son meilleur défenseur.
+? Qd2 | Vise h6. | La dame derrière le fou. | Fh6 échangera ce fou g7. Sans lui, les cases noires autour de son roi sont vides.
+* g:f4h6 g:d2h6
+> O-O | Il roque.
+? O-O-O | Toi aussi, de l'autre côté. | Grand roque. | Roques opposés : tes pions g et h peuvent courir sans exposer ton roi.
+> c6 | Il se prépare à l'aile dame.
+? Bh6/Kb1/h4/h3/Bd3 | Échange le défenseur. | Le fou entre en h6. | Puis Fxg7, h4-h5 et Dh6. Tu as toujours un pion de moins, mais un plan simple et lui un seul : tenir.
+q Quel est l'ordre des opérations contre un roi en g8 avec un fou g7 ? | D'abord supprimer le fou g7, ensuite ouvrir la colonne h, enfin amener la dame en h6. Dans un autre ordre, le fou tient tout.
++ Échanger le fou g7, ouvrir la colonne h, puis entrer avec la dame
+- Dame en h6 d'abord, on verra ensuite | Le fou g7 la chasserait, ou l'enfermerait.
+- Échanger les dames, puis pousser les pions | Avec un pion de moins, on garde les dames !
+
 # bdg-halosar | Le piège Halosar | La version Ryder : 5.Dxf3 et mat en c7.
 @ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 | Il existe une version encore plus folle.
 ? Qxf3/Nxf3 | Offre un deuxième pion. | Reprends avec la dame. | Le gambit Ryder : d4 est en prise.
@@ -151,14 +204,140 @@ q Que faire si 6...e6 7.g4 Fe4 ? | Cxe4 Cxe4, puis Df3 attaque e4 et f7 en même
 ? Nxc7# | Conclus. | c7. | Mat ! Le piège Halosar.
 
 # bdg-lemberger | Le contre-gambit Lemberger | 3...e5 : il contre-attaque.
-@ d4 d5 e4 dxe4 Nc3 e5 | Il refuse ton attaque.
+@ d4 d5 e4 dxe4 Nc3 e5 | Il refuse ton attaque et ouvre le centre lui aussi.
 ? Nxe4/Nge2/dxe5 | Reste simple. | Reprends ton pion. | Pas de pion de moins cette fois.
+! d5 | f5 ! et son centre avance tout seul. Il ne faut pas fermer.
 > Qxd4 | Il prend.
 ? Bd3 | Développe et garde e4. | Le fou f1. | Sa dame est exposée, tu vas gagner des temps.
+> Nc6 | Il se développe.
+? Nf3 | Chasse la dame. | Le cavalier roi. | Un temps de gagné, un de plus vers le roque.
+> Qd5 | Elle s'écarte.
+? O-O/Qe2 | Roque. | Petit roque. | Te1 arrive contre e5. Tu as un pion de moins, une grande avance de développement et une dame adverse au milieu.
+@ d4 d5 e4 dxe4 Nc3 e5 Nge2 | Si tu préfères récupérer ton pion sans discuter, voici l'autre choix.
+> exd4 | Il prend.
+? Qxd4 | Propose l'échange. | La dame, pas le cavalier. | Sans les dames, ton avance de développement compte double.
+> Qxd4 | Il accepte.
+? Nxd4 | Reprends. | Le cavalier. | Cdb5 menace c7 tout de suite, et e4 est à ta portée. Égalité avec le trait : très jouable.
 q Que faire si l'adversaire refuse un gambit ? | Le gambit donne du temps. S'il refuse, garde le centre et développe-toi : tu n'as rien perdu.
 + Jouer simplement, avec un bon centre
 - Sacrifier autre chose à tout prix
 - Proposer nulle
+
+# bdg-nc6 | Les autres défenses : 5...Cc6 et 5...c6 | Le coup naturel, et la défense Ziegler.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Nc6 | Un développement normal. Il vise d4 et prépare ...Fg4.
+? Bb5/Bc4 | Cloue ce cavalier. | Le fou f1, plus loin que d'habitude. | Tant qu'il est cloué, d4 ne risque rien. Ce5 devient une vraie menace.
+> Bg4 | L'erreur la plus naturelle !
+? d5 | Frappe le cloué. | Un pion attaque le cavalier c6. | Il ne peut pas bouger : tu gagnes une pièce, ou presque.
+* g:b5e8 g:d5c6 happy
+> a6 Ba4 b5 | Il se débat.
+? Nxb5 | Continue de prendre. | Le cavalier entre à son tour. | Si ...axb5, Fxb5 et c6 tombe. Son roi est toujours au centre.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 c6 | La défense Ziegler : solide, et souvent choisie par ceux qui ont étudié.
+? Bd3/Bc4/Bf4 | Développe vers son roi. | Le fou roi. | Contre un mur, on n'attaque pas trop tôt : on empile les pièces.
+> Bg4 | Il cloue.
+? h3/O-O/Be3 | Demande-lui. | Le petit pion habituel. | S'il prend, tu reprends avec la dame et tu as les deux fous, comme dans la Teichmann.
+> Bxf3 | Il échange.
+? Qxf3 | Reprends. | La dame. | d4 est offert : s'il le prend, Fe3 et O-O-O gagnent des temps contre sa dame.
+q Il a tout bien défendu et garde son pion. Que faire ? | Un gambit se paie en activité. Garde les dames, double tes tours sur les colonnes e et f, et cherche les cases e5 et f7.
++ Garder les dames et les tours, presser sur e et f
+- Échanger pour simplifier | Chaque échange rapproche la finale, où son pion de plus gagne.
+- Tout sacrifier avant qu'il soit trop tard | Tant que tes pièces sont actives, il n'est pas trop tard. Attends la vraie cible.
+
+# bdg-autrement | S'il joue autre chose : 2...e6, 2...c6, 2...Cf6 | Un joueur sur trois ne prend pas ton pion.
+@ d4 d5 e4 e6 | Il refuse et te voilà... dans une française ! Pas de panique, tu as l'espace.
+? Nc3/Nd2/e5 | Soutiens e4 simplement. | Le cavalier dame. | Même coup que dans ton gambit. Ton centre est plus grand que le sien.
+> Bb4 | Il cloue le cavalier.
+? e5/exd5 | Gagne de l'espace. | Avance ton pion attaqué. | e4 n'a plus besoin de gardien. Ton pion e5 lui prend la case f6.
+> c5 | Il attaque la base, comme il se doit.
+? a3/Nf3/Bd2 | Demande au fou. | Un petit pion au bord. | S'il échange, tu as les deux fous et g7 sans gardien : Dg4 sera pour toi.
+@ d4 d5 e4 c6 | Une Caro-Kann. Il n'aime pas les gambits.
+? e5/Nc3/Nd2/exd5 | Prends l'espace. | Le pion avance d'une case. | La variante d'avance va bien à ton style : tu attaqueras à l'aile roi.
+> Bf5 | Son fou sort, comme toujours.
+? h4/Nf3/Be2/Nc3 | Mets ce fou en danger. | Un pion du bord. | g4 puis h5 menacent de l'enfermer. Une personne sur six se trompe ici.
+* g:g2g4 g:h4h5
+> h6 | Il lui fait une cachette.
+? g4 | Chasse-le. | Deux cases. | Fe4 f3 Fh7, puis e6 ! et son roi ne trouvera plus de repos.
+@ d4 d5 e4 Nf6 | Il contre-attaque ton pion au lieu de le prendre.
+? e5/exd5 | Punis-le. | Avance avec gain de temps. | Son cavalier recule et tu as pris tout le centre sans rien donner. C'est nettement mieux pour toi.
+! Nc3 | Cxe4 ! Cxe4 dxe4 : tu as perdu ton pion sans avoir la colonne f.
+> Nfd7 | Il recule, ou il va en e4 où f3 le chassera.
+? Nf3/c3/Bd3/f4 | Développe derrière ta chaîne. | Le cavalier roi. | ...c5 va venir : soutiens d4. Tu joues une française où son cavalier est mal placé.
+@ d4 d5 e4 c5 | Tout s'ouvre ! Un joueur agressif, un peu trop.
+? dxc5/exd5 | Prends. | Un pion au choix, le plus simple est en c5. | Il ne peut pas tout reprendre à la fois.
+> Qa5+ | Il veut récupérer c5 avec échec.
+? Qd2/c3/Nc3 | Pare en proposant l'échange. | La dame s'interpose. | S'il échange, tu gardes un pion de plus et tu es développé.
+
+# bdg-autrement-2 | S'il joue autre chose : au troisième coup | 3...f5, 3...Ff5, 3...Cc6 et 3...e6.
+@ d4 d5 e4 dxe4 Nc3 f5 | Il s'accroche au pion. Un joueur sur six ! Et il ouvre son propre roi.
+? f3/Bg5 | Ouvre des lignes, comme prévu. | Le même petit pion que d'habitude. | S'il prend, sa diagonale h5-e8 et sa colonne e sont à toi.
+> exf3 | Il prend.
+? Nxf3 | Reprends en développant. | Le cavalier roi. | Tu as déjà un avantage réel : son pion f5 affaiblit e6, e5 et tout son roque.
+> Nf6 | Il se développe.
+? Bc4/Bb5+/Bg5 | Vise f7 et e6. | Le fou, en pleine diagonale. | Il ne peut plus roquer facilement. Ensuite O-O, Ce5 et Dh5+ dans l'air.
+@ d4 d5 e4 dxe4 Nc3 Bf5 | Il défend e4 avec son fou. Chassons le gardien.
+? g4/f3 | Attaque le défenseur. | Deux cases, à l'aile roi. | Le fou doit garder e4 depuis g6, et il n'y sera pas tranquille.
+! Bf4 | Cf6 et il a un pion de plus sans aucun souci.
+> Bg6 | Comme prévu.
+? Nge2/Bg2 | Prépare Cg3 ou Cf4. | Le cavalier passe par la petite porte. | De f4, il attaque ce fou ; de g3, il reprend e4. h4-h5 est aussi dans l'air.
+> e5 | Il frappe au centre.
+? Be3/h4/dxe5 | Soutiens d4. | Un fou. | Fg2, Cg3 et Cgxe4 : ton pion revient, et ton aile roi est plus active que faible.
+@ d4 d5 e4 dxe4 Nc3 Nc6 | Il attaque d4 au lieu de garder e4.
+? d5 | Chasse-le. | Le pion avance d'une case. | Un temps gagné, et e4 tombera ensuite.
+! Nxe4 | Dxd4 et il a récupéré ton pion d4 avec la dame au centre.
+> Nb4 | Il va se perdre.
+? a3 | Encore ! | Un petit pion au bord. | Il n'a plus que a6 : un cavalier au bord dès le cinquième coup.
+> Na6 | Au bord.
+? Nxe4/Be3/Bxa6/Bb5+ | Reprends ton pion. | Le cavalier. | Matériel égal, gros centre, trois temps d'avance : c'est mieux que le gambit lui-même.
+@ d4 d5 e4 dxe4 Nc3 e6 | Il rend le pion et joue une française Rubinstein.
+? Nxe4 | Reprends-le. | Rien de plus simple. | Tu as l'espace et des pièces libres. Aucun pion à regretter.
+> Nf6 | Il propose un échange.
+? Nxf6+/Bd3/Bg5 | Échange ou soutiens. | Prends avec échec. | S'il reprend avec la dame, tu la chasseras avec Fg5 ou Ce5.
+> Qxf6 | La dame sort tôt.
+? Nf3/Bd3/c3 | Développe. | Le cavalier roi. | Fg5 arrive avec gain de temps. Fd3, O-O et Te1 suivent : une belle attaque sans pion de moins.
+
+# bdg-autrement-3 | S'il joue autre chose : après 4.f3 | 4...Ff5, 4...e6, 4...e5, 4...e3 et 4...c5.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 Bf5 | Il refuse d'ouvrir ta colonne f. C'est un bon coup : respecte-le.
+? fxe4/g4 | Reprends ton pion. | Le pion f3. | Le matériel est égal après la suite, et ton centre est plus large.
+> Nxe4 | Il compte sur l'échange pour tenir.
+? Qf3 | Attaque deux pièces. | La dame derrière la colonne ouverte. | Le cavalier e4 et le fou f5 sont attaqués ensemble.
+* g:f3e4 g:f3f5
+> Nxc3 | Le plus précis.
+? Qxf5/bxc3 | Prends le fou. | La dame. | Il a pris un cavalier, tu prends un fou. Il gardera un pion ; toi, les cases blanches et du jeu.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 e6 | Il se défend trop doucement.
+? fxe4 | Reprends. | Le pion f. | Pion récupéré, deux pions au centre, colonne f ouverte : tout ton gambit, et gratuit !
+> Bb4 | Il cloue pour attaquer e4.
+? a3/Qd3/e5 | Demande-lui. | Le petit pion du bord. | S'il prend en c3, ses cases noires et g7 n'ont plus de gardien.
+> Bxc3+ | Il échange.
+? bxc3 | Reprends. | Le pion b. | S'il prend e4, Dg4 ! attaque le cavalier et g7 en même temps.
+* g:d1g4 g:g4g7
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 e5 | Il frappe au centre une case trop loin.
+? dxe5 | Prends. | Le pion d. | Son cavalier est attaqué, et s'il échange les dames, tu as le roi au centre mais un bon jeu.
+> Nfd7 | Il veut reprendre e5.
+? f4/Nxe4/Qd5 | Garde-le. | Un pion soutient l'autre. | Tu as un pion de plus maintenant. Le gambiteur, c'est lui !
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 e3 | Il rend le pion pour garder la colonne f fermée.
+? Bxe3 | Prends-le. | Le fou c1. | Pion rendu, et tu as un centre, un développement et un plan tout prêt.
+> e6 | Il se construit.
+? Qd2/Bd3/h4 | Prépare le grand roque. | La dame devant le roi. | O-O-O, g4, h4 : f3 soutient tout l'assaut. On dirait une attaque anglaise, sans la sicilienne.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 c5 | La meilleure des petites réponses : il attaque d4.
+? dxc5/d5 | Prends. | Le pion c5. | Une position ouverte, à peu près égale. Tu récupéreras e4 si tu joues vite.
+> Qxd1+ | Il échange les dames.
+? Kxd1/Nxd1 | Reprends avec le roi. | Au centre, sans les dames, il ne risque presque rien. | Le cavalier c3 reste sur e4. Ensuite Cxe4 et Fe3 pour garder c5 un moment.
+
+# bdg-ordre | Y arriver par 1...Cf6, et la vérité sur ce gambit | L'ordre des coups, la version Ryder honnête, la valeur réelle.
+@ d4 Nf6 | Il ne joue pas ...d5 : ton gambit est-il perdu ? Pas forcément.
+? Nc3/f3 | Prépare e4. | Le cavalier dame. | S'il répond ...d5, tu joues e4 et tu retrouves ton gambit. Sinon, e4 te donne un grand centre.
+> d5 | Il empêche e4... pense-t-il.
+? e4 | Joue-le quand même. | Ton pion e. | Après ...dxe4, f3 : c'est exactement ta position.
+> Nxe4 | La parade : il prend avec le cavalier. On l'appelle la défense Hübsch.
+? Nxe4 | Échange. | Prends. | Son pion ira en e4, loin de chez lui.
+> dxe4 | Il reprend.
+? Be3/Bc4/Ne2/Bf4 | Développe et vise e4. | Un fou, sans te presser. | Ce2-g3 puis Dd2 : e4 devra être gardé longtemps. Un gambit sage, avec un pion de moins.
+@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Qxf3 e6 | Attention avec le Ryder, 5.Dxf3 : s'il ne tombe pas dans le piège, tu dois jouer juste.
+? Bf4/Be3 | Développe en gardant d4 par tactique. | Un fou, mais pas en g5. | O-O-O suit. Tu es un peu moins bien : c'est le prix du piège Halosar.
+! Bg5 | Dxd4 et cette fois, il n'y a plus de piège : deux pions de moins.
+q Que vaut honnêtement le Blackmar-Diemer ? | La machine dit que les noirs sont un peu mieux, environ un demi-pion. Entre humains, l'attaque est facile à jouer et la défense difficile.
++ Un demi-pion de moins, mais une attaque facile à jouer
+- Il gagne par force | Aucun gambit ne gagne par force. Contre ...g6 ou ...c6 bien joués, il faut manœuvrer.
+- Il perd par force | Loin de là : avec 5.Cxf3, tu gardes de vraies compensations.
 `,
 );
 
