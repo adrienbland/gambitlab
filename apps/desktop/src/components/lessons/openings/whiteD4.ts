@@ -1806,7 +1806,7 @@ q Quel est le plan commun contre ...d5 ? | Les pions noirs d5 et c5 ne gardent p
 + Occuper e5 avec un cavalier
 - Avancer a4-a5 pour ouvrir l'aile dame | Parfois utile, jamais l'essentiel : tes pièces regardent le roi.
 
-# bird-from | Contre le gambit From : 1...e5 | Prendre, rendre s'il le faut, et surtout ne pas se faire mater.
+# offbeat-bird-from | Contre le gambit From : 1...e5 | Prendre, rendre s'il le faut, et surtout ne pas se faire mater.
 @ f4 e5 | Un pion contre l'attaque sur la diagonale e1-h4.
 ? fxe5 | Prends. | Le pion f capture. | Si tu aimes le gambit du roi, 2.e4 t'y ramène. Sinon, prends et défends-toi bien.
 > d6 | Il ouvre son fou.
@@ -1835,7 +1835,7 @@ q Dans le From, quel coup noir surveilles-tu à chaque tour ? | Tant que ton roi
 - ...Fb4 | Ce fou est bien plus méchant en d6.
 - ...Dd5 | Elle ne menace rien de grave.
 
-# bird-autrement | S'il joue autre chose contre 1.f4 | ...c5, ...Cc6, ...Fg4, ...Ff5, et les coups sans ...d5.
+# offbeat-bird-autrement | S'il joue autre chose contre 1.f4 | ...c5, ...Cc6, ...Fg4, ...Ff5, et les coups sans ...d5.
 @ f4 d5 Nf3 c5 | Il prend l'aile dame.
 ? e3/g3/d3 | Construis. | Un petit pion. | Fb5 devient possible dès que son cavalier sort.
 > Nc6 | Et le voilà.
@@ -1866,7 +1866,7 @@ q Il joue 1...d6 ou 1...c5. À quoi penses-tu tout de suite ? | ...d5 est le seu
 + À jouer e4
 - À fermer par d4 et le Stonewall | Solide, mais tu te contentes de l'eau quand le vin est servi.
 
-# colle-autrement | S'il sort son fou : ...Fg4 et ...Ff5 | Le Colle ne marche pas toujours. c4 !
+# offbeat-colle-autrement | S'il sort son fou : ...Fg4 et ...Ff5 | Le Colle ne marche pas toujours. c4 !
 @ d4 d5 Nf3 Nf6 e3 Bg4 | Un joueur sur quatre. Fd3 et e4 ne feront plus peur : ton cavalier est cloué.
 ? c4/Be2/h3/Nbd2/Bd3 | Change de système. | Le pion c avance de deux cases. | Quand le fou c8 est sorti, l'aile dame est sans gardien. On y joue.
 * g:d1b3 g:b3b7
@@ -1884,7 +1884,7 @@ q Ton plan c3 et e4 attaque quoi, au fond ? | Si son fou c8 surveille cette diag
 + La case h7, par la diagonale du fou d3
 - Le pion a7 | Aucune de tes pièces ne le regarde.
 
-# colle-autrement-2 | Colle : s'il joue autre chose | ...Cc6, ...g6, ...Fe7, ...c4 et 1...Cf6 sans ...d5.
+# offbeat-colle-autrement-2 | Colle : s'il joue autre chose | ...Cc6, ...g6, ...Fe7, ...c4 et 1...Cf6 sans ...d5.
 @ d4 d5 Nf3 Nc6 | Un joueur sur cinq. Le pion c noir est bouché.
 ? c4/Bf4/e3/g3 | Profites-en. | Le pion c avance de deux cases. | Il ne peut soutenir d5 qu'avec ...e6. Le Colle attendra.
 > dxc4 | Il prend, faute de mieux.
