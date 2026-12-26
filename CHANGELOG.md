@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.8.1] - 2026-12-26
+
+### Corrigé
+- **iPhone** : la barre du bas n'est plus trop haute quand GambitLab est ajouté à l'écran d'accueil. Si tu avais déjà l'icône, supprime-la puis ajoute-la de nouveau.
+
 ## [0.8.0] - 2026-12-24
 
 ### Ajouté
