@@ -5,6 +5,7 @@ import { Copy as CopyIcon, Eye as EyeIcon, Play as PlayIcon, Trash2 as TrashIcon
 import type { BotPlaystyle } from "@gambitlab/protocol";
 import { BotPortrait } from "./bots/BotPortrait";
 import { PERSONAS } from "./bots/personas";
+import { BotFace } from "./bots/BotFace";
 const BOT_NAMES = Object.fromEntries(Object.values(PERSONAS).map((p) => [p.name, true]));
 import { serverUrlNow } from "../bridge/serverUrl";
 import { Bot, ChevronRight, FileUp, Globe, Play, Search, Trash2, Users, X } from "lucide-react";
@@ -90,6 +91,7 @@ export function OpponentAvatar({ game, size = "w-7 h-7 text-xs" }: { game: Saved
   const name = opponentOf(game) || "?";
   if (game.opponentAvatar) return <Avatar avatar={game.opponentAvatar.avatar} color={game.opponentAvatar.color} photo={game.opponentAvatar.photo} size={size} />;
   // A bot game: its resident's portrait (story bosses keep their name avatar)
+  if (game.mode === "bot" && game.bot?.look) return <BotFace look={game.bot.look} className={size} />;
   const base = name.replace(/ \(\d+\)$/, "");
   if (game.mode === "bot" && game.bot && (base in BOT_NAMES || base.startsWith("Bot "))) return <BotPortrait playstyle={game.bot.playstyle as BotPlaystyle} elo={game.bot.elo} className={size} />;
   if (game.mode === "chesscom" && /^[A-Za-z0-9_-]{2,40}$/.test(name)) return <ChessComAvatar name={name} size={size} />;

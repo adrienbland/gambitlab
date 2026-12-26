@@ -76,7 +76,7 @@ import { ChessComScannerView } from "./components/ChessComScannerView";
 import { CoachPanel, type CoachMessage } from "./components/CoachPanel";
 import { GameOver } from "./components/GameOver";
 import { EvalBar } from "./components/EvalBar";
-import { GameRow, GamesScreen, NameAvatar, OpponentAvatar, playedWhen, showOpenings } from "./components/GamesScreen";
+import { GameRow, GamesScreen, NameAvatar, OpponentAvatar, opponentOf, playedWhen, showOpenings } from "./components/GamesScreen";
 import { CourseOfGame } from "./components/CourseOfGame";
 import { TodayStrip } from "./components/lessons/TodayPanel";
 import { MatchOptions, clockLabel, isValidFen } from "./components/MatchOptions";
@@ -95,6 +95,9 @@ import { Portrait } from "./components/story/portraits";
 import { BotPortrait } from "./components/bots/BotPortrait";
 import { BotPicker } from "./components/bots/BotPicker";
 import { botLabel, personaOf } from "./components/bots/personas";
+import { BotFace } from "./components/bots/BotFace";
+import { BotsScreen, type BotsView } from "./components/bots/BotsScreen";
+import { refOf, type MadeRef } from "./bridge/bots";
 import { LessonsScreen, type LessonsView } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
 import { TutorialGuides } from "./components/tutorial/TutorialGuides";
@@ -166,6 +169,7 @@ type ScreenMode =
   | "profile"
   | "player"
   | "training"
+  | "bots"
   | "puzzles"
   | "lessons"
   | "story"
@@ -176,7 +180,7 @@ type ScreenMode =
 const sharedToRecord = (friendId: string, g: SharedGame): SavedGameRecord => ({
   ...g,
   id: `f_${friendId}_${g.id}`,
-  bot: g.bot ? { elo: g.bot.elo, playstyle: g.bot.playstyle as BotPlaystyle } : undefined,
+  bot: g.bot ? { elo: g.bot.elo, playstyle: g.bot.playstyle as BotPlaystyle, look: g.bot.look } : undefined,
 });
 
 const END_REASON: Record<string, string> = {
@@ -207,6 +211,8 @@ interface BotMatch {
   humanColor: Side;
   elo: number;
   playstyle: BotPlaystyle;
+  /** A bot made by a player */
+  made?: MadeRef;
   minutes: number;
   increment: number;
   hints: boolean;
@@ -256,6 +262,7 @@ const SCREEN_TITLE: Record<ScreenMode, string> = {
   profile: "Profil",
   player: "Profil du joueur",
   training: "Entraînement",
+  bots: "Mes bots",
   puzzles: "Problèmes",
   lessons: "Cours",
   story: "Histoire",
@@ -365,6 +372,7 @@ export function App() {
   const [puzzleTheme, setPuzzleTheme] = useState<string | null>(null);
   /** Cours opened straight on a course, a lesson or the review of the day */
   const [lessonsStart, setLessonsStart] = useState<LessonsView | null>(null);
+  const [botsStart, setBotsStart] = useState<BotsView | null>(null);
   serverUrlRef.current = serverUrl;
   /** Story games with an accuracy bonus: what Stockfish measured once the game was won */
   const [storyAccuracy, setStoryAccuracy] = useState<{
@@ -388,6 +396,8 @@ export function App() {
   const accountRef = useRef<Account | null>(account);
   accountRef.current = account;
   const [accountGate, setAccountGate] = useState<{ reason: string; then: () => void } | null>(null);
+  /** The opponent chosen in the workshop; signed out, it is out of reach */
+  const myBot = account ? (settings.botMade ?? null) : null;
   const needAccount = (reason: string, then: () => void) => setAccountGate({ reason, then });
   /** Message for the account card, e.g. a provider already linked elsewhere */
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
@@ -1109,7 +1119,7 @@ export function App() {
     (m: BotMatch, end?: { label: string; result: PlayerResult }) => {
       const t = matchTree.current;
       if (m.demo || t.root.children.length === 0) return;
-      const bot = m.story ? `${m.story.opponentName} (${m.elo})` : `${personaOf(m.playstyle).name} (${m.elo})`;
+      const bot = `${m.story?.opponentName ?? m.made?.name ?? personaOf(m.playstyle).name} (${m.elo})`;
       upsertGame({
         id: m.id,
         timestamp: m.startedAt,
@@ -1121,7 +1131,7 @@ export function App() {
         playerResult: end?.result,
         playerColor: m.humanColor,
         inProgress: !end,
-        bot: { elo: m.elo, playstyle: m.playstyle },
+        bot: { elo: m.elo, playstyle: m.playstyle, ...(m.made ? { made: m.made.id, look: m.made.look } : {}) },
         clocks:
           m.minutes > 0 && clocksRef.current.whiteMs !== null && clocksRef.current.blackMs !== null
             ? {
@@ -1144,6 +1154,8 @@ export function App() {
       setMatchResult(result);
       turnStartedAt.current = null;
       saveMatch(m, { label, result });
+      const last = result === "draw" ? undefined : m.made?.lines[result === "win" ? "loss" : "win"];
+      if (last) setBotBubble(last);
       if (m.story) {
         const t = matchTree.current;
         const nodes = t.getMainlineNodes();
@@ -1229,10 +1241,21 @@ export function App() {
   const storyHints = useRef(0);
   const startMatch = (
     color: Side | "random",
-    opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean; story?: StoryBotLevel } = {},
+    opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean; story?: StoryBotLevel; made?: MadeRef | null } = {},
   ) => {
     const saved = opts.resume;
     const story = opts.story;
+    const chosen = opts.made !== undefined ? opts.made : myBot;
+    const savedBot = saved?.bot;
+    // A resumed game: the bot as it was; its lines too when it is still the one in the settings
+    const made: MadeRef | null =
+      opts.demo || story
+        ? null
+        : saved
+          ? savedBot?.made && savedBot.look
+            ? { role: "", lines: {}, ...(settings.botMade?.id === savedBot.made ? settings.botMade : {}), id: savedBot.made, name: opponentOf(saved).replace(/ \(\d+\)$/, ""), look: savedBot.look, elo: savedBot.elo }
+            : null
+          : chosen;
     const humanColor: Side =
       story?.playerColor ?? saved?.playerColor ?? (color === "random" ? (Math.random() < 0.5 ? "white" : "black") : color);
     const now = Date.now();
@@ -1241,7 +1264,8 @@ export function App() {
       id: saved?.id ?? `bot_${now}_${Math.random().toString(36).slice(2, 6)}`,
       startedAt: saved?.timestamp ?? now,
       humanColor,
-      elo: saved?.bot?.elo ?? settings.botElo,
+      ...(made ? { made } : {}),
+      elo: saved?.bot?.elo ?? made?.elo ?? settings.botElo,
       playstyle: saved?.bot?.playstyle ?? settings.botPlaystyle,
       // A resumed game keeps the time each side had after the last move
       minutes: opts.demo ? 0 : saved ? (saved.clocks?.minutes ?? 0) : settings.botMinutes,
@@ -1288,7 +1312,7 @@ export function App() {
     setMatchEnd(null);
     setPhonePanel("none");
     setBotError(null);
-    setBotBubble(null);
+    setBotBubble(saved ? null : (made?.lines.hello ?? null));
     lastEval.current = EVEN;
     lastMatchWin.current = null;
     resetCoach();
@@ -1325,6 +1349,7 @@ export function App() {
     };
     void Promise.all([
       match.demo ? demoMove() : fetchBotMove(serverUrl, t.current.fen, sansOf(t.getPathToCurrent()), {
+        ...(match.made ? { made: match.made.id } : {}),
         engine: settings.botHuman && health?.maiaAvailable && !match.story && match.elo >= 1050 && match.elo <= 1950 && matchTree.current.root.fen === INITIAL_FEN ? "maia1" : "maia2",
         elo: match.elo,
         adaptive: false,
@@ -1339,15 +1364,28 @@ export function App() {
     ])
       .then(([res]) => {
         if (cancelled || !res.uci) return;
-        const fenBefore = t.current.fen;
+        const before = t.current;
+        const fenBefore = before.fen;
         const played = t.playUci(res.uci);
         if (!played) return;
         // What the position really says (check, threat, hanging piece) beats a generic line
-        setBotBubble(botRemark(fenBefore, res.uci, match.humanColor) ?? res.flavorLine);
+        const lines = match.made?.lines;
+        const own = !lines
+          ? undefined
+          : played.isCheck
+            ? lines.check
+            : played.isCapture && Math.random() < 0.5
+              ? lines.capture
+              : before?.isCapture && Math.random() < 0.5
+                ? lines.hurt
+                : undefined;
+        setBotBubble(own || (botRemark(fenBefore, res.uci, match.humanColor) ?? res.flavorLine) || null);
         afterMatchMove(match, botColor, played);
       })
-      .catch(() => {
-        if (!cancelled) setBotError("Le moteur ne répond pas. Vérifie la connexion au serveur.");
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        const gone = match.made && (e as { status?: number }).status === 404;
+        setBotError(gone ? "Ce bot n'existe plus, ou n'est plus ouvert aux amis." : "Le moteur ne répond pas. Vérifie la connexion au serveur.");
       })
       .finally(() => {
         if (!cancelled) setBotThinking(false);
@@ -2208,13 +2246,15 @@ export function App() {
       return (
         <PlayerBar
           {...common}
-          name={isBot ? (match.story?.opponentName ?? `${personaOf(match.playstyle).name}`) : myName}
+          name={isBot ? (match.story?.opponentName ?? match.made?.name ?? personaOf(match.playstyle).name) : myName}
           subtitle={isBot ? (match.story ? `Histoire · ${MODE_LABEL[match.story.mode]}` : `${match.elo} Elo`) : undefined}
           title={isBot ? null : account?.title}
           avatar={
             isBot ? (
               match.story?.speaker ? (
                 <Portrait who={match.story.speaker} look={match.story.look} mood={botMood} className="w-9 h-9" />
+              ) : match.made ? (
+                <BotFace look={match.made.look} mood={botMood} />
               ) : (
                 <BotPortrait playstyle={match.playstyle} elo={match.elo} mood={botMood} />
               )
@@ -2457,6 +2497,14 @@ export function App() {
     setLessonsStart(view);
     navigate("lessons");
   };
+  const openBots = (view: BotsView = { at: "list" }) => {
+    const open = () => {
+      setBotsStart(view);
+      navigate("bots");
+    };
+    if (account) open();
+    else needAccount("Tes bots sont gardés sur ton compte. Il est gratuit et sans mot de passe.", open);
+  };
   const goTo = (s: ScreenMode, root = false) => {
     if (s === "puzzles") setPuzzleTheme(null);
     if (s === "lessons") setLessonsStart(null);
@@ -2527,7 +2575,7 @@ export function App() {
             onClose: () => setClosedEnd(endKey),
             rematch: match.story
               ? { label: "Rejouer le niveau", run: () => startMatch("white", { story: match.story }) }
-              : { label: "Revanche", run: () => startMatch(opposite(match.humanColor)) },
+              : { label: "Revanche", run: () => startMatch(opposite(match.humanColor), { made: match.made ?? null }) },
           }
         : room
           ? {
@@ -2577,7 +2625,7 @@ export function App() {
   // An update is required only below the server's minimum; and then it waits for the end of a
   // puzzle, a game, a lesson or a story level before taking the screen
   const mustUpdate = health && isOlderVersion(APP_VERSION, health.minAppVersion ?? health.version) ? (health.serverVersion ?? health.version) : null;
-  const busy = (["bot_match", "multiplayer_match", "puzzles", "lessons", "story", "analysis", "chesscom_scanner"] as ScreenMode[]).includes(screen);
+  const busy = (["bot_match", "multiplayer_match", "bots", "puzzles", "lessons", "story", "analysis", "chesscom_scanner"] as ScreenMode[]).includes(screen);
   const updateRequired = mustUpdate && !busy ? mustUpdate : null;
   /** A newer server that does not require it: offered on the home screen, never forced */
   const newerServer = health && isOlderVersion(APP_VERSION, health.serverVersion ?? health.version) ? (health.serverVersion ?? health.version) : null;
@@ -2592,6 +2640,8 @@ export function App() {
   /** Applies the mode's rules, then starts once the settings hold them */
   const launchMode = (m: CustomMode) => {
     update({
+      // Modes made before the workshop say nothing about it
+      ...(m.kind === "bot" ? { botMade: null } : {}),
       ...m.rules,
       customModes: settings.customModes.map((x) => (x.id === m.id ? { ...x, uses: x.uses + 1 } : x)),
     });
@@ -3206,7 +3256,7 @@ export function App() {
             const active =
               screen === id ||
               (id === "home" && (screen === "bot_match" || screen === "multiplayer_match")) ||
-              (id === "training" && (screen === "chesscom_scanner" || screen === "puzzles" || screen === "lessons" || screen === "story"));
+              (id === "training" && (screen === "chesscom_scanner" || screen === "puzzles" || screen === "lessons" || screen === "story" || screen === "bots"));
             return (
               <button
                 key={id}
@@ -3337,7 +3387,7 @@ export function App() {
             <div data-tour="quick-play" className="rounded-3xl bg-zinc-50 text-zinc-950 p-5 sm:p-6 flex flex-row-reverse sm:flex-row items-center gap-4 sm:gap-6">
               <div className="flex-1 min-w-0 space-y-3">
                 <h2 className="font-display text-xl sm:text-2xl xl:text-3xl leading-tight !text-zinc-950 break-words">
-                  {botLabel(settings.botPlaystyle, settings.botElo)}
+                  {myBot ? `${myBot.name}, ${myBot.elo.toLocaleString("fr-FR")}` : botLabel(settings.botPlaystyle, settings.botElo)}
                 </h2>
                 <p className="text-sm sm:text-base text-zinc-700">
                   {settings.botMinutes === 0 ? "Sans pendule" : `${settings.botMinutes} min + ${settings.botIncrement} s`}
@@ -3361,7 +3411,11 @@ export function App() {
                   </button>
                 </div>
               </div>
-              <BotPortrait playstyle={settings.botPlaystyle} elo={settings.botElo} mood="happy" className="w-24 sm:w-40 self-start sm:self-center" />
+              {myBot ? (
+                <BotFace look={myBot.look} mood="happy" className="w-24 sm:w-40 self-start sm:self-center" />
+              ) : (
+                <BotPortrait playstyle={settings.botPlaystyle} elo={settings.botElo} mood="happy" className="w-24 sm:w-40 self-start sm:self-center" />
+              )}
             </div>
             {resumable.map((g) => (
               <div key={g.id} className="relative rounded-3xl border border-white/10 bg-zinc-900/80 p-5 flex items-center gap-4">
@@ -3403,17 +3457,23 @@ export function App() {
               <h2 className="flex items-center gap-2 font-display text-2xl text-white">
                 <Bot className="w-6 h-6 text-amber-400" /> Contre un bot
               </h2>
-              <label className="block">
-                <span className="flex justify-between text-sm text-zinc-300 mb-1">
-                  Force <strong className="text-amber-400">{settings.botElo} Elo</strong>
-                </span>
-                <Slider label="Force du bot" min={400} max={3000} step={50} value={settings.botElo} onChange={(botElo) => update({ botElo })} />
-              </label>
+              {!myBot && (
+                <label className="block">
+                  <span className="flex justify-between text-sm text-zinc-300 mb-1">
+                    Force <strong className="text-amber-400">{settings.botElo} Elo</strong>
+                  </span>
+                  <Slider label="Force du bot" min={400} max={3000} step={50} value={settings.botElo} onChange={(botElo) => update({ botElo })} />
+                </label>
+              )}
               <BotPicker
                 playstyle={settings.botPlaystyle}
                 elo={settings.botElo}
                 level={getTrainingLevel().set ? getTrainingLevel().r : 1200}
-                onPick={(p) => update(p)}
+                onPick={(p) => update({ ...p, botMade: null })}
+                made={myBot}
+                serverUrl={account ? serverUrl : null}
+                onMade={(b) => update({ botMade: b })}
+                onWorkshop={openBots}
                 human={health?.maiaAvailable ? !!settings.botHuman : null}
                 onHuman={(botHuman) => update({ botHuman })}
               />
@@ -3762,10 +3822,34 @@ export function App() {
           games={games}
           theme={settings.boardTheme}
           onLessonsAt={openLessons}
+          onBots={() => openBots()}
           onStory={() => goTo("story")}
           onLessons={() => goTo("lessons")}
           onDiagnostic={() => goTo("chesscom_scanner")}
           onPuzzles={() => (account ? goTo("puzzles") : needAccount("Les problèmes demandent un compte, pour garder ton classement et tes séries.", () => goTo("puzzles")))}
+        />
+      )}
+
+      {screen === "bots" && (
+        <BotsScreen
+          serverUrl={serverUrl}
+          theme={settings.boardTheme}
+          notation={settings.notation}
+          games={games}
+          phone={phone}
+          start={botsStart}
+          onPlay={(b) => {
+            const made = refOf(b);
+            update({ botMade: made });
+            startMatch(settings.botColor, { made });
+          }}
+          onSaved={(b) => {
+            if (settings.botMade?.id === b.id) update({ botMade: refOf(b) });
+          }}
+          onGone={(id) => {
+            if (settings.botMade?.id === id) update({ botMade: null });
+          }}
+          onAnalyse={(pgn) => void openReview(pgn)}
         />
       )}
 

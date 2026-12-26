@@ -619,10 +619,12 @@ export function registerAccountRoutes(
     },
   );
 
+  const alsoExport: AccountsApi["alsoExport"] = {};
+  const moreOf = (id: string) => Object.fromEntries(Object.entries(alsoExport).map(([name, of]) => [name, of(id)]));
   app.get("/api/me/export", { preHandler: requireUser }, async (request) => {
     const id = authOf(request).userId;
     const save = dataQ.get.get(id) as { data: string } | undefined;
-    return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, exportedAt: new Date().toISOString() };
+    return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, ...moreOf(id), exportedAt: new Date().toISOString() };
   });
 
   // ------------------------------------------------------------------ Profile picture
@@ -676,6 +678,7 @@ export function registerAccountRoutes(
   };
 
   return {
+    alsoExport,
     db,
     requireUser,
     userIdOf: (request) => authOf(request).userId,
@@ -723,7 +726,7 @@ export function registerAccountRoutes(
       },
       exportOf: (id) => {
         const save = dataQ.get.get(id) as { data: string } | undefined;
-        return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, exportedAt: new Date().toISOString() };
+        return { account: userOf(id), sessions: q.sessions.all(id), save: save ? (JSON.parse(save.data) as unknown) : null, ...moreOf(id), exportedAt: new Date().toISOString() };
       },
     },
     photos: {
@@ -753,6 +756,8 @@ function freeTag(db: Database.Database, key: string): string {
 }
 
 export interface AccountsApi {
+  /** What the other parts keep about a player, by name: joined to the export of their data */
+  alsoExport: Record<string, (userId: string) => unknown>;
   db: Database.Database;
   /** preHandler: 401 unless signed in */
   requireUser: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;

@@ -1267,3 +1267,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .switch, .switch::before { transition: none; }
 }
+
+/* Bot workshop: a slider that fills from its middle, in the bot's colour */
+.slider-two::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, #3a3a40 var(--from, 50%), var(--accent, #d7263d) var(--from, 50%) var(--to, 50%), #3a3a40 var(--to, 50%));
+}
+.slider-two::-moz-range-track {
+  background: linear-gradient(90deg, #3a3a40 var(--from, 50%), var(--accent, #d7263d) var(--from, 50%) var(--to, 50%), #3a3a40 var(--to, 50%));
+}

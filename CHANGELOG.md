@@ -2,6 +2,16 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.9.0] - 2026-12-26
+
+### Ajouté
+- **Mes bots** : fabrique tes propres adversaires, jusqu'à 12. Un nom, un surnom, des répliques, et une tête à composer : 37 personnages, 10 couleurs, 12 chapeaux et 11 accessoires.
+- **Son caractère** : onze curseurs (attaque, sacrifices, échanges, dame, roi qui marche…), son niveau par phase de jeu, et un banc d'essai qui montre aussitôt les coups qu'il jouerait. Chaque bot a son empreinte, une fleur de pétales qui ne ressemble à aucune autre.
+- **Ses ouvertures** : 33 à lui apprendre, avec la carte de tout son livre.
+- **L'école** : il apprend de tes parties, d'un compte Chess.com ou d'un fichier PGN, et un examen mesure ses progrès. Tu peux revenir à une version d'avant, ou le laisser étudier tes nouvelles parties chaque nuit.
+- **Les tournois** : de deux à huit bots, les tiens, ceux de tes amis et les habitants du domaine. Parties en direct, classement, qui bat qui, et chaque partie à revoir ou à analyser.
+- **Entre amis** : ouvre un bot à tes amis pour qu'ils l'affrontent.
+
 ## [0.8.2] - 2026-12-26
 
 ### Corrigé

@@ -155,7 +155,8 @@ export function registerTitleRoutes(app: FastifyInstance, { accounts }: { accoun
       (g) => g && typeof g === "object" && !g.inProgress && (g.mode === "bot" || g.mode === "multiplayer"),
     );
     const won = games.filter((g) => g.playerResult === "win");
-    const botBest = Math.max(0, ...won.filter((g) => g.mode === "bot").map((g) => Number((g.bot as { elo?: unknown } | undefined)?.elo) || 0));
+    // Not the bots players make: one can be told to give its pieces away
+    const botBest = Math.max(0, ...won.filter((g) => g.mode === "bot" && !(g.bot as { made?: unknown } | undefined)?.made).map((g) => Number((g.bot as { elo?: unknown } | undefined)?.elo) || 0));
     const bestAccuracy = Math.max(
       0,
       ...won.map((g) => {

@@ -11,6 +11,8 @@ import type { MoveClassification } from "@gambitlab/protocol";
 export { INITIAL_FEN };
 export * from "./openings.js";
 export * from "./style-selector.js";
+export * from "./bot-brain.js";
+export * from "./repertoire.js";
 export * from "./review-helpers.js";
 export * from "./engine.js";
 export * from "./premove.js";

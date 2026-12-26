@@ -93,6 +93,26 @@ export const BOT_PLAYSTYLE_CATALOG: Record<BotPlaystyle, PlaystyleMetadata> = {
   },
 };
 
+/** What a player's bot likes to do: the sliders of the workshop, and what training changes. */
+export const BOT_TRAITS = ["attack", "checks", "sacrifice", "trades", "pawns", "flanks", "center", "develop", "queen", "retreat", "king"] as const;
+export type BotTrait = (typeof BOT_TRAITS)[number];
+/** Furthest a slider goes, either way */
+export const TRAIT_MAX = 3;
+
+export const BotBrainSchema = z.object({
+  /** How much it listens to Maia, the network that plays like people: 0 (a machine) to 2 */
+  humanity: z.number().min(0).max(2),
+  traits: z.partialRecord(z.enum(BOT_TRAITS), z.number().min(-TRAIT_MAX).max(TRAIT_MAX)),
+  /** Stronger or weaker than its level, in Elo, by phase */
+  phases: z.object({ opening: z.number().min(-600).max(600), middle: z.number().min(-600).max(600), end: z.number().min(-600).max(600) }),
+  /** Chance to play a move of its opening book when it has one there: 0 to 1 */
+  loyalty: z.number().min(0).max(1),
+  /** The Maia network it learned with (1100 to 1900); without it, the one of its level */
+  net: z.number().int().min(1100).max(1900).optional(),
+});
+export type BotBrain = z.infer<typeof BotBrainSchema>;
+export const DEFAULT_BRAIN: BotBrain = { humanity: 1, traits: {}, phases: { opening: 0, middle: 0, end: 0 }, loyalty: 0.8 };
+
 export const BotConfigSchema = z.object({
   /** "maia1": human-like bot (Maia, 1100 to 1900), played by the server */
   engine: z.enum(["maia2", "stockfish17", "maia1"]),
@@ -101,8 +121,138 @@ export const BotConfigSchema = z.object({
   playstyle: BotPlaystyleSchema.default("human_balanced"),
   /** Story boss rule (Grimault): the bot plays no capture */
   noCapture: z.boolean().optional(),
+  /** A bot made by a player: its id. The server plays it (its brain never leaves it) */
+  made: z.string().max(40).optional(),
 });
 export type BotConfig = z.infer<typeof BotConfigSchema>;
+
+// ---------------------------------------------------------------- Bots made by players
+
+/** Its face: ids of drawings of the app (an unknown one falls back to the first) */
+export const BotLookSchema = z.object({
+  head: z.string().max(24),
+  color: z.string().max(24),
+  hat: z.string().max(24).default("none"),
+  item: z.string().max(24).default("none"),
+});
+export type BotLook = z.infer<typeof BotLookSchema>;
+
+export const BOT_MOMENTS = ["hello", "check", "capture", "hurt", "win", "loss"] as const;
+export type BotMoment = (typeof BOT_MOMENTS)[number];
+
+/** What the player decides; the rest (rating, record, versions) belongs to the server. */
+export const MadeBotInputSchema = z.object({
+  name: z.string().trim().min(2).max(24),
+  /** "le roi du gambit" */
+  role: z.string().trim().max(40).default(""),
+  look: BotLookSchema,
+  lines: z.partialRecord(z.enum(BOT_MOMENTS), z.string().trim().max(120)).default({}),
+  elo: z.number().int().min(400).max(3000),
+  brain: BotBrainSchema,
+  /** Openings it learned on purpose: ids of REPERTOIRE */
+  repertoire: z.array(z.string().max(24)).max(24).default([]),
+  /** Friends can play it and enter it in a tournament */
+  shared: z.boolean().default(true),
+  /** Learns by itself from its owner's new games, at night */
+  autoLearn: z.boolean().default(false),
+});
+export type MadeBotInput = z.infer<typeof MadeBotInputSchema>;
+
+export interface MadeBot extends MadeBotInput {
+  id: string;
+  mine: boolean;
+  /** Whose it is, for a friend's bot */
+  owner?: string;
+  /** From tournaments, against bots whose level is known */
+  rating: number;
+  record: { wins: number; draws: number; losses: number };
+  version: number;
+  /** Games it learned from, all lessons together */
+  learned: number;
+  /** Positions of its opening book */
+  book: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What a lesson changed: marks on games kept aside, that it did not learn from */
+export interface LessonReport {
+  games: number;
+  positions: number;
+  /** Positions of the exam; 0 when there were too few games to keep some aside */
+  exam: number;
+  /** Share of the moves guessed, before and after */
+  guessed: [number, number];
+  /** How likely it finds the moves really played, on average (0 to 1), before and after */
+  likely: [number, number];
+  elo: [number, number];
+}
+export interface BotVersion {
+  n: number;
+  at: number;
+  elo: number;
+  brain: BotBrain;
+  book: number;
+  /** The lesson it came from; none for the first one */
+  report?: LessonReport;
+}
+
+/** Someone in a tournament: a made bot, or a resident of the domain at a chosen level */
+export const ContestantSchema = z.union([
+  z.object({ made: z.string().max(40) }),
+  z.object({ playstyle: BotPlaystyleSchema, elo: z.number().int().min(400).max(3000) }),
+]);
+export type Contestant = z.infer<typeof ContestantSchema>;
+export const ArenaRequestSchema = z.object({
+  players: z.array(ContestantSchema).min(2).max(8),
+  /** Games between each pair, colours in turn */
+  games: z.number().int().min(1).max(20),
+});
+export type ArenaRequest = z.infer<typeof ArenaRequestSchema>;
+export const ARENA_MAX_GAMES = 60;
+
+export interface ArenaPlayer {
+  name: string;
+  elo: number;
+  look?: BotLook;
+  playstyle?: BotPlaystyle;
+  made?: string;
+  /** Rating before and after, for the bots of whoever launched it */
+  rating?: [number, number];
+}
+export interface ArenaGame {
+  white: number;
+  black: number;
+  /** Winner's side, "draw", or null while it is waiting to be played */
+  result: "white" | "black" | "draw" | null;
+  reason: string;
+  /** SAN moves separated by spaces */
+  moves: string;
+}
+export type LessonSource =
+  | { from: "games"; games: Array<{ pgn: string; side: "white" | "black" }> }
+  | { from: "chesscom"; username: string }
+  | { from: "pgn"; text: string; player: string };
+
+export interface BotRun {
+  id: string;
+  kind: "lesson" | "arena";
+  status: "waiting" | "running" | "done" | "failed" | "stopped";
+  /** 0 to 1 */
+  progress: number;
+  at: number;
+  error?: string;
+  bot?: string;
+  report?: LessonReport;
+  players?: ArenaPlayer[];
+  games?: ArenaGame[];
+}
+export interface BotsState {
+  mine: MadeBot[];
+  friends: MadeBot[];
+  runs: BotRun[];
+}
+export const MAX_BOTS = 12;
 
 // ============================================================================
 // 2. Stockfish UCI Analysis, Full Game Review & Bot Contracts
@@ -481,7 +631,8 @@ export interface SharedGame {
   openingName?: string;
   accuracy?: { white: number; black: number };
   rated?: boolean;
-  bot?: { elo: number; playstyle: string };
+  /** look: a bot made by a player */
+  bot?: { elo: number; playstyle: string; look?: BotLook };
   pgn: string;
 }
 

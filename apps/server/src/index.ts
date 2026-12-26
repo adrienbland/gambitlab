@@ -53,6 +53,7 @@ import { BlockList, publicIp } from "./blocks.js";
 import { Messages } from "./messages.js";
 import { Monitor, readClient } from "./monitor.js";
 import { registerSiteRoutes } from "./site.js";
+import { registerBotRoutes } from "./bots.js";
 import { registerPuzzleRoutes } from "./puzzles.js";
 import { registerTitleRoutes } from "./titles.js";
 import { registerRatingRoutes } from "./ratings.js";
@@ -467,7 +468,7 @@ const accounts = registerAccountRoutes(app, { dbFile: path.join(DATA_DIR, "gambi
 const hub = createHub(accounts.db);
 const visits = createVisits(accounts.db);
 registerPuzzleRoutes(app, { accounts, contentFile: path.join(REPO_ROOT, "apps/server/content/puzzles-v1.tsv.gz") });
-registerSocialRoutes(app, {
+const social = registerSocialRoutes(app, {
   accounts,
   roomInfo: (code) => {
     const room = rooms.get(roomKey(code));
@@ -478,6 +479,17 @@ registerSocialRoutes(app, {
   onReport: (detail) => monitor.record({ kind: "message_report", detail }),
 });
 const titles = registerTitleRoutes(app, { accounts });
+const bots = registerBotRoutes(app, {
+  accounts,
+  ...social,
+  analyze,
+  maia,
+  // Lessons and tournaments never take the engine of someone who is playing
+  workers: Array.from({ length: Number(process.env.BOT_ENGINES ?? 3) }, () => {
+    const engine = new StockfishPool(process.env.STOCKFISH_BIN_PATH ?? resolveDefaultStockfishPath(REPO_ROOT), { threads: 1, hashMb: 16 });
+    return (fen: string, depth: number, multipv: number) => engine.analyze(fen, depth, multipv, 150);
+  }),
+});
 const ratings = registerRatingRoutes(app, { accounts });
 
 // ------------------------------------------------------------------ Rated matchmaking
@@ -732,6 +744,13 @@ app.post("/api/engine/bot-move", { config: { rateLimit: { max: 120, timeWindow: 
       source: "style_engine",
       flavorLine: "La partie est déjà terminée.",
     });
+  }
+
+  // A player's bot: played with its own brain, for its owner and their friends
+  if (bot.made) {
+    const mine = bots.move(accounts.signedIn(request), bot.made, fen, movesSan);
+    if (!mine) return reply.status(404).send({ uci: "", san: "", evalCpWhite: 0, source: "style_engine", flavorLine: "Ce bot n'existe plus." });
+    return mine;
   }
 
   // Human-like bot: Maia's move, Stockfish only for the evaluation shown
