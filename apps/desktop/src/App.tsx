@@ -4136,10 +4136,34 @@ export function App() {
           </div>
 
           <aside className="w-full lg:w-[420px] space-y-3">
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="truncate text-zinc-400">
-                {opening ? opening.name : "Position de départ"}
-              </span>
+            <div className="flex items-center justify-between gap-1.5 text-sm">
+              {phone && peek !== null ? (
+                <button type="button" onClick={() => peekTo(null)} className="flex-1 min-w-0 truncate rounded-xl bg-sky-500/15 border border-sky-500/40 px-3 py-2 text-left font-semibold text-sky-100">
+                  Revenir à la partie
+                </button>
+              ) : (
+                <span className="flex-1 min-w-0 truncate text-zinc-400">
+                  {opening ? opening.name : "Position de départ"}
+                </span>
+              )}
+              {phone && !drill && (
+                // Under the board, always in sight: no keyboard here, and the list of moves is folded
+                <>
+                  {inMatch ? (
+                    <>
+                      <StepButton icon={ChevronLeft} label="Coup précédent" disabled={(peek ?? livePly) === 0} onClick={() => peekTo((peek ?? livePly) - 1)} />
+                      <StepButton icon={ChevronRight} label="Coup suivant" disabled={peek === null} onClick={() => peekTo((peek ?? livePly) + 1)} />
+                    </>
+                  ) : (
+                    <>
+                      <StepButton icon={ChevronsLeft} label="Début" onClick={() => nav("start")} />
+                      <StepButton icon={ChevronLeft} label="Coup précédent" onClick={() => nav("back")} />
+                      <StepButton icon={ChevronRight} label="Coup suivant" onClick={() => nav("forward")} />
+                      <StepButton icon={ChevronsRight} label="Fin" onClick={() => nav("end")} />
+                    </>
+                  )}
+                </>
+              )}
               <Btn
                 kind="ghost"
                 title="Retourner l'échiquier"
@@ -4556,6 +4580,21 @@ export function App() {
 }
 
 
+/** One move back or forward, under the board of a phone. */
+function StepButton({ icon: Icon, label, onClick, disabled }: { icon: typeof Play; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="shrink-0 w-10 h-10 grid place-items-center rounded-xl bg-zinc-800 text-zinc-100 touch-manipulation disabled:opacity-35"
+    >
+      <Icon className="w-5 h-5" />
+    </button>
+  );
+}
+
 function PhoneAction({
   icon: Icon,
   label,
@@ -4575,7 +4614,7 @@ function PhoneAction({
       disabled={disabled}
       aria-pressed={active}
       onClick={onClick}
-      className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs disabled:opacity-35 ${
+      className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] tracking-tight disabled:opacity-35 ${
         active ? "bg-amber-500 text-white font-bold" : "bg-zinc-800 text-zinc-200"
       }`}
     >

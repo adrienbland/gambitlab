@@ -20,7 +20,7 @@ export function nyxLine(kind: NyxKind): NyxLine {
   return { mood: l.mood, text: l.text[Math.floor(Math.random() * l.text.length)]! };
 }
 
-export function NyxPortrait({ mood, size = "w-14 h-14" }: { mood: keyof typeof NYX_ART; size?: string }) {
+export function NyxPortrait({ mood, size = "w-12 h-12 lg:w-14 lg:h-14" }: { mood: keyof typeof NYX_ART; size?: string }) {
   // Static drawing shipped with the app (no user content)
   return <span className={`${size} shrink-0 block`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: NYX_ART[mood] }} />;
 }
@@ -29,7 +29,7 @@ export function NyxSays({ line }: { line: NyxLine }) {
   return (
     <div className="flex items-start gap-3" aria-live="polite">
       <NyxPortrait mood={line.mood} />
-      <p className="flex-1 rounded-2xl rounded-tl-sm bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-sm text-zinc-100">
+      <p className="flex-1 rounded-2xl rounded-tl-sm bg-zinc-900 border border-white/10 px-3.5 py-1.5 lg:py-2.5 text-sm text-zinc-100">
         <span className="block text-[11px] font-semibold uppercase tracking-wide text-amber-400">Nyx</span>
         {line.text}
       </p>

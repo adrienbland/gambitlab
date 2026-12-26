@@ -104,11 +104,12 @@ export function ReviewPanel(p: ReviewPanelProps) {
   return (
     <div className="space-y-3">
       {/* Above the comment: its length changes on every move, the buttons must not move */}
-      <div className="review-nav grid grid-cols-[auto_auto_auto_auto_1fr] gap-2">
-        <Btn title="Début" onClick={() => p.onNav("start")}><ChevronsLeft className="w-4 h-4" /></Btn>
-        <Btn title="Coup précédent (flèche gauche)" onClick={() => p.onNav("back")}><ChevronLeft className="w-4 h-4" /></Btn>
-        <Btn title="Coup suivant (flèche droite)" onClick={() => p.onNav("forward")}><ChevronRight className="w-4 h-4" /></Btn>
-        <Btn title="Fin" onClick={() => p.onNav("end")}><ChevronsRight className="w-4 h-4" /></Btn>
+      {/* On a phone the arrows are right under the board */}
+      <div className="review-nav grid sm:grid-cols-[auto_auto_auto_auto_1fr] gap-2">
+        <Btn className="max-sm:hidden" title="Début" onClick={() => p.onNav("start")}><ChevronsLeft className="w-4 h-4" /></Btn>
+        <Btn className="max-sm:hidden" title="Coup précédent (flèche gauche)" onClick={() => p.onNav("back")}><ChevronLeft className="w-4 h-4" /></Btn>
+        <Btn className="max-sm:hidden" title="Coup suivant (flèche droite)" onClick={() => p.onNav("forward")}><ChevronRight className="w-4 h-4" /></Btn>
+        <Btn className="max-sm:hidden" title="Fin" onClick={() => p.onNav("end")}><ChevronsRight className="w-4 h-4" /></Btn>
         <Btn disabled={!p.review} onClick={p.onNextMistake}><SkipForward className="w-4 h-4" /> Erreur suivante</Btn>
       </div>
       {p.variant && (
