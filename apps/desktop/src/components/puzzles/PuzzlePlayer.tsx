@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Eye, Lightbulb } from "lucide-react";
 import { GameTree } from "@gambitlab/chess-core";
 import type { PuzzleData } from "@gambitlab/protocol";
@@ -186,8 +186,10 @@ export function PuzzlePlayer({
   const shapes: BoardArrowShape[] = hintSquare ? [{ orig: hintSquare, brush: "green" }] : [];
 
   return (
-    <div className="flex flex-col lg:flex-row gap-5 items-center lg:items-start justify-center">
-      <div className="shrink-0 max-w-full" style={{ "--board": "clamp(260px, min(100vw - 32px, 100dvh - 9rem, 100vw - 26rem), 860px)" } as CSSProperties}>
+    // Stacked: what to train, the board, then what to do. On a large screen the board has its own column.
+    <div className="puzzle grid grid-cols-[minmax(0,1fr)] justify-center justify-items-center gap-y-1.5 lg:justify-items-stretch lg:gap-x-5 lg:gap-y-3 lg:grid-cols-[auto_20rem] lg:grid-rows-[auto_1fr]">
+      <div className="puzzle-top lg:col-start-2">{top}</div>
+      <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2">
         <Board2D
           fen={node.fen}
           turnColor={status.turn}
@@ -206,16 +208,17 @@ export function PuzzlePlayer({
           onMove={onMove}
         />
       </div>
-      <div className="space-y-3 w-full lg:w-80 shrink-0">
-        {top}
-        {maxTries !== undefined && (phase === "play" || phase === "wrong") && (
-          <p className="text-xs text-zinc-400">
-            Essais : <strong className="text-white tabular-nums">{Math.max(0, maxTries - misses)}</strong> sur {maxTries}
+      <div className="space-y-1.5 lg:space-y-3 w-full lg:col-start-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm text-zinc-300">
+            {phase === "intro" ? "L'adversaire joue..." : `Les ${playerColor === "white" ? "blancs" : "noirs"} jouent et gagnent.`}
           </p>
-        )}
-        <p className="text-sm text-zinc-300">
-          {phase === "intro" ? "L'adversaire joue..." : `Les ${playerColor === "white" ? "blancs" : "noirs"} jouent et gagnent.`}
-        </p>
+          {maxTries !== undefined && (phase === "play" || phase === "wrong") && (
+            <p className="shrink-0 text-xs text-zinc-400">
+              Essais : <strong className="text-white tabular-nums">{Math.max(0, maxTries - misses)}</strong> sur {maxTries}
+            </p>
+          )}
+        </div>
         <NyxSays line={line} />
         {hints && (phase === "play" || phase === "wrong") && (
           <div className="grid grid-cols-2 gap-2">

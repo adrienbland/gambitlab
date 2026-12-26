@@ -2,6 +2,13 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.8.2] - 2026-12-26
+
+### Corrigé
+- **Problèmes sur téléphone** : l'échiquier prend toute la largeur, et l'énoncé, Nyx, l'indice et la solution tiennent dessous sans faire défiler.
+- **Revoir les coups sur téléphone** : les flèches coup précédent et coup suivant sont toujours visibles sous l'échiquier, en partie comme en analyse.
+- **Leçons sur téléphone** : la barre du bas s'efface pour laisser la place au texte.
+
 ## [0.8.1] - 2026-12-26
 
 ### Corrigé

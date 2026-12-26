@@ -264,6 +264,17 @@ body {
 .phone-nav {
   padding-bottom: env(safe-area-inset-bottom);
 }
+/* The navigation already keeps clear of the bottom of the screen */
+.is-phone:has(> .phone-nav) .app-scroll {
+  padding-bottom: 0;
+}
+/* A lesson takes the whole screen, like a game: its text and its button need the room */
+.is-phone:has(.lesson) .phone-nav {
+  display: none;
+}
+.is-phone:has(.lesson) .app-scroll {
+  padding-bottom: env(safe-area-inset-bottom);
+}
 .is-phone {
   /* Edge to edge, whole squares, still fitting one screen with both players and the actions */
   --board: min(100vw, 100dvh - 17rem);
@@ -1088,10 +1099,47 @@ body {
   .aura-mythique.aura-lg, .aura-mythique.aura-lg > .mh-ground, .mh-name { animation: none !important; }
 }
 
+/* ------------------------------------------------------------------------------ Puzzles */
+/* Whole squares. Stacked, the board goes edge to edge and what is said under it stays in sight;
+   where the height is short it keeps its size and the page scrolls. */
+.puzzle {
+  --board: round(down, clamp(256px, min(100vw, max(88vw, 100dvh - 24rem), 100dvh - 16rem), 860px), 8px);
+}
+.puzzle-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+/* The rating shares the line under the modes */
+.puzzle-stats {
+  order: 1;
+  margin-left: auto;
+}
+/* A phone on its side: the board first */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .puzzle > .puzzle-top {
+    order: 1;
+  }
+}
+@media (min-width: 1024px) {
+  .puzzle {
+    --board: round(down, clamp(260px, min(100dvh - 9rem, 100vw - 26rem), 860px), 8px);
+  }
+  .puzzle-top {
+    display: block;
+  }
+  .puzzle-top > * + * {
+    margin-top: 0.75rem;
+  }
+}
+
 /* ------------------------------------------------------------------------------ Lessons */
 /* Whole squares; on a phone edge to edge, leaving room for Aurèle and the button under the thumb */
 .lesson {
-  --board: round(down, clamp(256px, min(100vw, 100dvh - 24rem), 900px), 8px);
+  --board: round(down, clamp(256px, min(100vw, 100dvh - 22rem), 900px), 8px);
 }
 .lesson .board-size,
 .lesson .board-size cg-container {

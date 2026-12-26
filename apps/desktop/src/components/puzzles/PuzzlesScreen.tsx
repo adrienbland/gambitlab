@@ -73,9 +73,10 @@ export function PuzzlesScreen({
   };
 
   const rail = (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-white">
+    <>
+      <div className={`puzzle-stats flex items-center justify-between gap-2 ${tab === "storm" || tab === "survival" ? "max-lg:hidden" : ""}`}>
+        {/* On a phone the top bar has its own */}
+        <button type="button" onClick={onBack} className="hidden sm:inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-white">
           <ArrowLeft className="w-3.5 h-3.5" /> Entraînement
         </button>
         {stats && (
@@ -86,7 +87,7 @@ export function PuzzlesScreen({
             </span>
             <span
               title="Série : fais tes 5 problèmes du jour chaque jour pour garder ta flamme"
-              className={`flex items-center gap-1 font-bold tabular-nums px-2 py-0.5 rounded-lg ${
+              className={`flex items-center gap-1 font-bold tabular-nums px-1 lg:px-2 py-0.5 rounded-lg ${
                 stats.dailyStreak > 0 ? "bg-orange-500/15 text-orange-200" : "text-zinc-500"
               }`}
             >
@@ -96,7 +97,7 @@ export function PuzzlesScreen({
           </div>
         )}
       </div>
-      <div role="tablist" aria-label="Type de problèmes" className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-3 gap-1 p-1 rounded-2xl bg-zinc-950 border border-white/10">
+      <div role="tablist" aria-label="Type de problèmes" className="w-full grid grid-cols-6 lg:grid-cols-3 lg:gap-1 p-1 rounded-2xl bg-zinc-950 border border-white/10">
         {MODES.map(([id, label, Icon]) => (
           <button
             key={id}
@@ -105,12 +106,12 @@ export function PuzzlesScreen({
             aria-selected={tab === id}
             title={label}
             onClick={() => setTab(id)}
-            className={`flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] leading-tight transition ${
+            className={`flex flex-col items-center gap-0.5 py-1.5 lg:py-2 rounded-xl text-[11px] leading-tight transition ${
               tab === id ? "bg-amber-500 text-white font-bold" : "text-zinc-400 hover:bg-zinc-800 hover:text-white"
             }`}
           >
             <Icon className="w-4 h-4" />
-            {label}
+            {id === "mine" ? <><span className="lg:hidden">Erreurs</span><span className="hidden lg:inline">{label}</span></> : label}
           </button>
         ))}
       </div>
@@ -118,7 +119,7 @@ export function PuzzlesScreen({
         <select
           value={theme?.id ?? ""}
           onChange={(e) => setTheme(themes?.find((t) => t.id === e.target.value) ?? null)}
-          className="w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-sm text-white"
+          className="flex-1 min-w-0 lg:w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-sm text-white"
           aria-label="Thème"
         >
           <option value="">Choisis un thème...</option>
@@ -136,11 +137,11 @@ export function PuzzlesScreen({
           intro={`D'après tes ${targeted.total} erreurs analysées (tes parties et le diagnostic Chess.com), elles viennent surtout de :`}
         />
       )}
-    </div>
+    </>
   );
 
   return (
-    <main className="w-full max-w-[1500px] mx-auto px-3 lg:px-6 py-4 lg:py-6">
+    <main className="w-full max-w-[1500px] mx-auto px-3 lg:px-6 py-1.5 lg:py-6">
       {error && <p className="text-sm text-red-300 mb-3">{error}</p>}
       {tab === null && <Loading />}
       {tab === "daily" && <DailyTab serverUrl={serverUrl} look={look} onStats={setStats} rail={rail} />}
@@ -164,7 +165,7 @@ function Waiting({ rail, text, children }: { rail: ReactNode; text?: string; chi
   return (
     <div className="flex flex-col lg:flex-row gap-5 items-center lg:items-start justify-center">
       <div className="w-full max-w-md lg:w-80 space-y-4 lg:order-2">
-        {rail}
+        <div className="puzzle-top">{rail}</div>
         {text && <NyxSays line={{ mood: "neutral", text }} />}
         {children}
       </div>
@@ -207,7 +208,7 @@ function DailyTab({ serverUrl, look, onStats, rail }: { serverUrl: string; look:
     <>
       {rail}
       <div className="space-y-1.5">
-        <div className="flex gap-1.5" aria-label={`${daily.done.filter((x) => x !== null).length} problèmes faits sur 5`}>
+        <div className="flex gap-1 lg:gap-1.5" aria-label={`${daily.done.filter((x) => x !== null).length} problèmes faits sur 5`}>
           {daily.done.map((d, i) => (
             <button
               key={i}
@@ -222,7 +223,7 @@ function DailyTab({ serverUrl, look, onStats, rail }: { serverUrl: string; look:
             </button>
           ))}
         </div>
-        <p className="text-xs text-zinc-500">Les 5 mêmes pour tout le monde, du plus facile au plus dur. 3 essais par problème.</p>
+        <p className="hidden lg:block text-xs text-zinc-500">Les 5 mêmes pour tout le monde, du plus facile au plus dur. 3 essais par problème.</p>
       </div>
     </>
   );
