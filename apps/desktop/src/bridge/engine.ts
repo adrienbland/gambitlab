@@ -7,6 +7,7 @@ import type {
   GameReviewResponse,
 } from "@gambitlab/protocol";
 import { analyzePosition, chooseBotMove, runFullGameReview } from "@gambitlab/chess-core";
+import { authed } from "./account";
 import { apiFetch } from "./identity";
 import { isDesktop, localAnalyze } from "./native";
 
@@ -69,6 +70,8 @@ export async function fetchBotMove(
   movesSan: string[],
   bot: BotConfig,
 ): Promise<BotMoveResponse> {
+  // A bot made by a player: its brain stays on the server, which checks who may play it
+  if (bot.made) return authed<BotMoveResponse>(serverUrl, "/api/engine/bot-move", { method: "POST", body: JSON.stringify({ fen, movesSan, bot }) });
   // Maia runs on the server only
   const run = bot.engine === "maia1" ? (_l: unknown, remote: () => Promise<BotMoveResponse>) => remote() : localFirst;
   return run(() => chooseBotMove(localAnalyze, { fen, movesSan, bot }), async () => {

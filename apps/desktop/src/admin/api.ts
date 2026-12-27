@@ -42,7 +42,6 @@ export interface UserRow {
   titles: number;
   puzzle_r: number | null;
   note: string | null;
-  ratings: Record<string, { r: number; games: number }>;
 }
 
 export interface GameRow {
@@ -78,7 +77,6 @@ export interface UserDetail {
   identities: { provider: string; login: string }[];
   sessions: { device: string; created_at: number; expires_at: number }[];
   devices: { client: string; first_seen: number; last_seen: number; version: string | null; platform: string | null; ips: string[]; requests: number; errors: number; blocked: string | null }[];
-  ratings: { category: string; r: number; rd: number; games: number; updated_at: number }[];
   puzzles: { rating: number; games: number; solved: number; failed: number; daily_streak: number; daily_best: number; storm_best: number; survival_best: number } | null;
   puzzleAttempts: { puzzle_id: string; at: number; success: number; mode: string }[];
   titles: { granted: { title_id: string; granted_at: number }[]; equipped: string | null };
@@ -105,11 +103,10 @@ export interface UserDetail {
 export interface Stats {
   days: string[];
   series: Record<"signups" | "active" | "games" | "syncs", Record<string, number>>;
-  kpi: { accounts: number; active1: number; active7: number; active30: number; games: number; games7: number; devices7: number; rated: number };
+  kpi: { accounts: number; active1: number; active7: number; active30: number; games: number; games7: number; devices7: number };
   modes: [string, number][];
   versions: [string, number][];
   platforms: { platform: string | null; n: number }[];
-  top: { id: string; name: string; tag: string; category: string; r: number; games: number }[];
 }
 
 export interface AuditRow {
@@ -123,7 +120,6 @@ export interface AuditRow {
 
 // ---------------------------------------------------------------------------- words
 export const MODE_LABEL: Record<string, string> = { bot: "Bot", multiplayer: "En ligne", imported: "Importée", chesscom: "Chess.com" };
-export const CATEGORY_LABEL: Record<string, string> = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapide", classical: "Classique" };
 export const ACTION_LABEL: Record<string, string> = {
   view: "Fiche consultée",
   export: "Export des données",

@@ -12,6 +12,7 @@ import { Card, INPUT } from "./ui";
 const BOT_KEYS = [
   "botElo",
   "botPlaystyle",
+  "botMade",
   "botMinutes",
   "botIncrement",
   "botColor",
@@ -70,8 +71,8 @@ export function describeMode(m: CustomMode): string {
   const parts =
     m.kind === "bot"
       ? [
-          `${r.botElo} Elo`,
-          r.botPlaystyle ? BOT_PLAYSTYLE_CATALOG[r.botPlaystyle]?.label : undefined,
+          r.botMade ? r.botMade.name : `${r.botElo} Elo`,
+          !r.botMade && r.botPlaystyle ? BOT_PLAYSTYLE_CATALOG[r.botPlaystyle]?.label : undefined,
           clockLabel(r.botMinutes ?? 0, r.botIncrement ?? 0),
           r.botColor ? COLOR[r.botColor] : undefined,
           r.botFen ? (r.botFen === CHESS960 ? "Chess960" : "position perso") : undefined,

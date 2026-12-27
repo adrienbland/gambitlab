@@ -1,5 +1,6 @@
 import type {
   AIProviderMode,
+  BotLook,
   BotPlaystyle,
   ChessComProfileResponse,
   PlayerProfile,
@@ -8,6 +9,7 @@ import type { BoardTheme } from "../components/Board2D";
 import { CHANNEL_KEY, channel, readChannel, scoped, type Channel } from "./channel";
 import { isDesktop, nativeExport, nativeRead, nativeWrite } from "./native";
 import type { CustomMode } from "../components/CustomModes";
+import type { MadeRef } from "./bots";
 
 export type GameMode = "bot" | "multiplayer" | "imported" | "chesscom";
 export type PlayerResult = "win" | "loss" | "draw";
@@ -30,7 +32,8 @@ export interface SavedGameRecord {
   rated?: boolean;
   /** The player closed the "Reprendre ta partie" card; it comes back if the game is played again */
   resumeHidden?: boolean;
-  bot?: { elo: number; playstyle: BotPlaystyle };
+  /** made, look, level: a bot made by a player (its id, its face, its level that day) */
+  bot?: { elo: number; playstyle: BotPlaystyle; made?: string; look?: BotLook; level?: number; counts?: false };
   /** Online opponent's profile picture (icon and colour), since 0.7.7 */
   opponentAvatar?: { avatar: string; color: string; photo?: string | null };
   /** Time left after the last move, to resume a game with its clocks */
@@ -64,6 +67,8 @@ export interface AppSettings {
   // Game
   botElo: number;
   botPlaystyle: BotPlaystyle;
+  /** The opponent is a bot made by a player, instead of a resident */
+  botMade?: MadeRef | null;
   botMinutes: number; // 0 = no clock
   botIncrement: number;
   botColor: "white" | "black" | "random";
@@ -76,6 +81,8 @@ export interface AppSettings {
   mpColor: "white" | "black" | "random";
   /** Human-like bots (Maia, server), when the level allows */
   botHuman?: boolean;
+  /** Games against and between made bots: they count (levels, results, learning) unless false */
+  botCounts?: boolean;
   /** Variant of the friend rooms */
   mpVariant?: "standard" | "kingofthehill" | "3check" | "horde";
   mpFen: string;
@@ -128,6 +135,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notation: "fr",
   botElo: 1400,
   botPlaystyle: "human_balanced",
+  botMade: null,
   botMinutes: 0,
   botIncrement: 0,
   botColor: "random",

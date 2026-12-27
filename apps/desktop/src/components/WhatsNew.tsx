@@ -66,7 +66,7 @@ export function WhatsNew({ releases, title, onClose }: { releases: Release[]; ti
                   <p className="text-xs uppercase tracking-wide text-zinc-500">{s.title}</p>
                   <ul className="list-disc pl-5 text-sm text-zinc-200 space-y-0.5">
                     {s.items.map((i) => (
-                      <li key={i}>{i}</li>
+                      <li key={i}>{i.split("**").map((part, n) => (n % 2 ? <b key={n} className="text-white">{part}</b> : part.replace(/`/g, "")))}</li>
                     ))}
                   </ul>
                 </div>

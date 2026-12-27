@@ -19,6 +19,8 @@ import {
   type SocialPerson,
   type SocialState,
 } from "../bridge/social";
+import type { BotInvite } from "@gambitlab/protocol";
+import { BotChallenge } from "./bots/BotChallenge";
 import { Avatar, Btn, INPUT } from "./ui";
 
 const STATUS = {
@@ -276,8 +278,15 @@ export function FriendsPanel({
   openChat,
   onProfile,
   onAnswerInvite,
+  onBot,
+  botError,
+  inGame,
   docked = false,
 }: {
+  /** Answers the bot a friend sent */
+  onBot: (i: BotInvite, play: boolean) => void;
+  botError: string | null;
+  inGame: boolean;
   /** Beside the page (wide screens) instead of over it */
   docked?: boolean;
   /** Join (true) or decline (false) a friend's invite */
@@ -393,6 +402,15 @@ export function FriendsPanel({
                   </form>
                   {error && <p className="text-sm text-red-300">{error}</p>}
                 </section>
+
+                {!!state.botInvites?.length && (
+                  <section className="space-y-2">
+                    <p className="text-xs uppercase tracking-wide text-zinc-500">Défis reçus</p>
+                    {state.botInvites.map((i) => (
+                      <BotChallenge key={i.id} invite={i} onAnswer={(play) => onBot(i, play)} busy={inGame} error={botError} className="bg-zinc-950/60" />
+                    ))}
+                  </section>
+                )}
 
                 {state.incoming.length > 0 && (
                   <section>

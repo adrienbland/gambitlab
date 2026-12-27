@@ -14,8 +14,10 @@ const IDLE_MS = 10 * 60_000;
 
 interface Proc {
   child: ChildProcessWithoutNullStreams;
-  queue: Array<{ fen: string; resolve: (uci: string | null) => void }>;
+  queue: Array<{ fen: string; resolve: (uci: string | null, chances: Map<string, number>) => void }>;
   busy: boolean;
+  /** Chance of each move of the position being read, as lc0 lists them */
+  chances: Map<string, number>;
   buffer: string;
   lastUsed: number;
 }
@@ -24,6 +26,8 @@ export interface MaiaApi {
   available: () => boolean;
   /** Maia's move for this position at the nearest level, or null (not installed, error) */
   move: (fen: string, elo: number) => Promise<string | null>;
+  /** Chance that a player of this level plays each legal move (its sum is 1), or null */
+  chances: (fen: string, elo: number) => Promise<Map<string, number> | null>;
   levelOf: (elo: number) => number;
 }
 
@@ -40,18 +44,21 @@ export function createMaia(dir: string, bin = process.env.LC0_BIN_PATH ?? path.j
   };
 
   const start = (level: number): Proc => {
-    const child = spawn(bin, [`--weights=${weightsOf(level)}`, "--threads=1", "--minibatch-size=1", "--max-prefetch=0"], { stdio: "pipe" });
-    const p: Proc = { child, queue: [], busy: false, buffer: "", lastUsed: Date.now() };
+    const child = spawn(bin, [`--weights=${weightsOf(level)}`, "--threads=1", "--minibatch-size=1", "--max-prefetch=0", "--verbose-move-stats", "--policy-softmax-temp=1"], { stdio: "pipe" });
+    const p: Proc = { child, queue: [], busy: false, chances: new Map(), buffer: "", lastUsed: Date.now() };
     child.stdout.on("data", (d: Buffer) => {
       p.buffer += d.toString();
       let i: number;
       while ((i = p.buffer.indexOf("\n")) >= 0) {
         const line = p.buffer.slice(0, i).trim();
         p.buffer = p.buffer.slice(i + 1);
+        const stat = /^info string ([a-h][1-8][a-h][1-8][qrbn]?) .*\(P: +([\d.]+)%\)/.exec(line);
+        if (stat) p.chances.set(stat[1]!, Number(stat[2]) / 100);
         const m = /^bestmove (\S+)/.exec(line);
         if (m && p.busy) {
           p.busy = false;
-          p.queue.shift()?.resolve(m[1] === "(none)" ? null : m[1]!);
+          p.queue.shift()?.resolve(m[1] === "(none)" ? null : m[1]!, p.chances);
+          p.chances = new Map();
           next(p);
         }
       }
@@ -59,7 +66,7 @@ export function createMaia(dir: string, bin = process.env.LC0_BIN_PATH ?? path.j
     child.stderr.on("data", () => {});
     const fail = () => {
       procs.delete(level);
-      for (const q of p.queue.splice(0)) q.resolve(null);
+      for (const q of p.queue.splice(0)) q.resolve(null, new Map());
     };
     child.on("exit", fail);
     child.on("error", fail);
@@ -77,25 +84,31 @@ export function createMaia(dir: string, bin = process.env.LC0_BIN_PATH ?? path.j
     }
   }, 60_000).unref();
 
+  const ask = (fen: string, elo: number): Promise<{ uci: string; chances: Map<string, number> } | null> => {
+    if (!ok) return Promise.resolve(null);
+    const level = levelOf(elo);
+    const p = procs.get(level) ?? start(level);
+    p.lastUsed = Date.now();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), 8000);
+      p.queue.push({
+        fen,
+        resolve: (uci, chances) => {
+          clearTimeout(timer);
+          resolve(uci ? { uci, chances } : null);
+        },
+      });
+      next(p);
+    });
+  };
+
   return {
     available: () => ok,
     levelOf,
-    move: (fen, elo) => {
-      if (!ok) return Promise.resolve(null);
-      const level = levelOf(elo);
-      const p = procs.get(level) ?? start(level);
-      p.lastUsed = Date.now();
-      return new Promise((resolve) => {
-        const timer = setTimeout(() => resolve(null), 8000);
-        p.queue.push({
-          fen,
-          resolve: (uci) => {
-            clearTimeout(timer);
-            resolve(uci);
-          },
-        });
-        next(p);
-      });
+    move: async (fen, elo) => (await ask(fen, elo))?.uci ?? null,
+    chances: async (fen, elo) => {
+      const r = await ask(fen, elo);
+      return r?.chances.size ? r.chances : null;
     },
   };
 }

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { AccountsApi } from "./accounts.js";
 import { profileInsights, type ProfileGameLike } from "@gambitlab/chess-core";
-import { parseHandle, type FriendProfileResponse, type PuzzleStats, type SharedGame } from "@gambitlab/protocol";
+import { BotLookSchema, parseHandle, type BotInvite, type FriendProfileResponse, type PuzzleStats, type SharedGame } from "@gambitlab/protocol";
 import { parisDate, previousDay } from "./puzzles.js";
 import { storySummary, type Save } from "./titles.js";
 
@@ -54,6 +54,8 @@ export interface SocialState {
   outgoing: SocialPerson[];
   blocked: SocialPerson[];
   invites: SocialInvite[];
+  /** Bots sent by friends, to be played */
+  botInvites?: BotInvite[];
 }
 export interface ChatMessage {
   id: number;
@@ -75,13 +77,15 @@ export function registerSocialRoutes(
     accounts,
     roomInfo,
     onReport,
+    botInvites,
   }: {
     accounts: AccountsApi;
     /** The room exists and is waiting for a player */
     roomInfo: (code: string) => { roomCode: string; modeName?: string } | null;
     onReport: (detail: string) => void;
+    botInvites: (me: string) => BotInvite[];
   },
-): void {
+): { areFriends: (a: string, b: string) => boolean; friendsOf: (id: string) => string[] } {
   const { db, requireUser, userIdOf } = accounts;
   db.exec(`
     CREATE TABLE IF NOT EXISTS friend_codes (
@@ -201,6 +205,7 @@ export function registerSocialRoutes(
       if (p) out.blocked.push(p);
     }
     out.friends.sort((x, y) => (x.status === "offline" ? 1 : 0) - (y.status === "offline" ? 1 : 0) || x.name.localeCompare(y.name));
+    out.botInvites = botInvites(me);
     out.invites = [...invites.values()].filter((i) => i.to === me && !blocked(me, i.from.id)).map(({ to: _to, ...i }) => i);
     return out;
   };
@@ -251,7 +256,8 @@ export function registerSocialRoutes(
       .slice(0, 30)
       .map((g) => {
         const acc = g.accuracy as { white?: unknown; black?: unknown } | undefined;
-        const bot = g.bot as { elo?: unknown; playstyle?: unknown } | undefined;
+        const bot = g.bot as { elo?: unknown; playstyle?: unknown; look?: unknown } | undefined;
+        const look = BotLookSchema.safeParse(bot?.look);
         const result = (["win", "loss", "draw"] as const).find((r) => r === g.playerResult);
         const color = (["white", "black"] as const).find((c) => c === g.playerColor);
         const out: SharedGame = {
@@ -267,7 +273,7 @@ export function registerSocialRoutes(
           ...(str(g.openingName, 120) ? { openingName: str(g.openingName, 120) } : {}),
           ...(acc && typeof acc.white === "number" && typeof acc.black === "number" ? { accuracy: { white: acc.white, black: acc.black } } : {}),
           ...(typeof g.rated === "boolean" ? { rated: g.rated } : {}),
-          ...(bot && typeof bot.elo === "number" && typeof bot.playstyle === "string" ? { bot: { elo: bot.elo, playstyle: bot.playstyle.slice(0, 20) } } : {}),
+          ...(bot && typeof bot.elo === "number" && typeof bot.playstyle === "string" ? { bot: { elo: bot.elo, playstyle: bot.playstyle.slice(0, 20), ...(look.success ? { look: look.data } : {}) } } : {}),
           pgn: g.pgn as string,
         };
         return out;
@@ -452,4 +458,13 @@ export function registerSocialRoutes(
     if (inv && inv.to === me) invites.delete(inv.id);
     return { ok: true };
   });
+
+  return {
+    areFriends: (a, b) => areFriends(a, b) && !blocked(a, b),
+    friendsOf: (me) =>
+      (q.friendships.all(me, me) as { a: string; b: string; status: string }[])
+        .filter((f) => f.status === "accepted")
+        .map((f) => (f.a === me ? f.b : f.a))
+        .filter((f) => !blocked(me, f)),
+  };
 }

@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, Puzzle, Radar, Star, Swords } from "lucide-react";
+import { BookOpen, Bot, ChevronRight, Puzzle, Radar, Star, Swords } from "lucide-react";
 import { getTrainingLevel, loadStoryProgress } from "./story";
 import { levelsDone, starTotals } from "./story/progress";
 import type { SavedGameRecord } from "../bridge/storage";
@@ -22,6 +22,7 @@ export function TrainingScreen({
   onLessonsAt,
   onPuzzles,
   onDiagnostic,
+  onBots,
 }: {
   signedIn: boolean;
   games: SavedGameRecord[];
@@ -32,6 +33,7 @@ export function TrainingScreen({
   onLessonsAt: (view: LessonsView) => void;
   onPuzzles: () => void;
   onDiagnostic: () => void;
+  onBots: () => void;
 }) {
   const story = loadStoryProgress();
   const stars = starTotals(story);
@@ -96,7 +98,7 @@ export function TrainingScreen({
         </div>
       </button>
 
-      <section className="grid gap-3 md:gap-4 md:grid-cols-3">
+      <section className="grid gap-3 md:gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Tile
           icon={BookOpen}
           title="Cours"
@@ -120,6 +122,13 @@ export function TrainingScreen({
           text="Le diagnostic de tes parties Chess.com et des exercices tirés de tes vraies erreurs."
           onClick={onDiagnostic}
           tour="training-diagnostic"
+        />
+        <Tile
+          icon={Bot}
+          title="Mes bots"
+          text="Élève ton adversaire : il part de zéro, apprend en jouant contre toi, et affronte les autres bots."
+          onClick={onBots}
+          tour="training-bots"
         />
       </section>
     </main>

@@ -194,11 +194,7 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
          FROM users u LEFT JOIN user_data d ON d.user_id = u.id ORDER BY u.last_seen DESC`,
       )
       .all() as Array<Record<string, unknown>>;
-    const ratings = db.prepare("SELECT user_id, category, r, games FROM user_ratings").all() as Array<{ user_id: string; category: string; r: number; games: number }>;
-    return rows.map((u) => ({
-      ...u,
-      ratings: Object.fromEntries(ratings.filter((r) => r.user_id === u.id).map((r) => [r.category, { r: Math.round(r.r), games: r.games }])),
-    }));
+    return rows;
   });
 
   // ------------------------------------------------------------------ one account, all of it
@@ -223,7 +219,6 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
       identities: db.prepare("SELECT provider, login FROM identities WHERE user_id = ?").all(id),
       sessions: db.prepare("SELECT device, created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at DESC").all(id),
       devices: devicesOf(id),
-      ratings: db.prepare("SELECT category, r, rd, games, updated_at FROM user_ratings WHERE user_id = ?").all(id),
       puzzles: db.prepare("SELECT rating, games, solved, failed, daily_streak, daily_best, storm_best, survival_best FROM user_puzzle_stats WHERE user_id = ?").get(id) ?? null,
       puzzleAttempts: db.prepare("SELECT puzzle_id, at, success, mode FROM user_puzzle_attempts WHERE user_id = ? ORDER BY at DESC LIMIT 30").all(id),
       titles: { granted: db.prepare("SELECT title_id, granted_at FROM user_titles WHERE user_id = ?").all(id), equipped: titles.equippedOf(id) },
@@ -630,14 +625,10 @@ export function registerHubRoutes(app: FastifyInstance, deps: HubDeps): void {
         games: all.length,
         games7,
         devices7: monitor.listPlayers().filter((p) => Date.now() - p.lastSeen < 7 * DAY).length,
-        rated: (db.prepare("SELECT count(DISTINCT user_id) AS n FROM user_ratings").get() as { n: number }).n,
       },
       modes: [...modes.entries()].sort((a, b) => b[1] - a[1]),
       versions: [...versions.entries()].sort((a, b) => b[1] - a[1]),
       platforms,
-      top: db
-        .prepare("SELECT u.id, u.name, u.tag, r.category, r.r, r.games FROM user_ratings r JOIN users u ON u.id = r.user_id WHERE r.games >= 1 ORDER BY r.r DESC LIMIT 10")
-        .all(),
     };
     statsCache = { at: Date.now(), value };
     return value;

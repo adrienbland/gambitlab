@@ -1,18 +1,40 @@
+import { useEffect, useState } from "react";
 import { Swords, X } from "lucide-react";
+import type { BotInvite } from "@gambitlab/protocol";
 import type { SocialInvite } from "../bridge/social";
+import { BotChallenge } from "./bots/BotChallenge";
 import { Avatar, Btn } from "./ui";
+
+const SHOWN_MS = 10_000;
 
 /** Game invites from friends, in a corner: they never cover the board for long. */
 export function InviteToasts({
   invites,
   onJoin,
   onDecline,
+  bots,
+  onBot,
+  botError,
 }: {
+  /** Bots sent by friends, to be played */
+  bots: BotInvite[];
+  onBot: (i: BotInvite, play: boolean) => void;
+  botError: string | null;
   invites: SocialInvite[];
   onJoin: (i: SocialInvite) => void;
   onDecline: (i: SocialInvite) => void;
 }) {
-  if (!invites.length) return null;
+  const [seen, setSeen] = useState<string[]>([]);
+  const sent = bots.filter((i) => !seen.includes(i.id));
+  const putOff = (id: string) => setSeen((l) => [...l, id]);
+  // It waits for days: shown a moment, then it stays in the friends panel
+  const first = sent[0]?.id;
+  useEffect(() => {
+    if (!first) return;
+    const t = setTimeout(() => putOff(first), SHOWN_MS);
+    return () => clearTimeout(t);
+  }, [first]);
+  if (!invites.length && !sent.length) return null;
   return (
     <div className="fixed z-[60] bottom-20 sm:bottom-4 right-3 left-3 sm:left-auto sm:w-80 space-y-2" aria-live="polite">
       {invites.slice(0, 3).map((i) => (
@@ -41,6 +63,9 @@ export function InviteToasts({
             </Btn>
           </div>
         </div>
+      ))}
+      {sent.slice(0, 1).map((i) => (
+        <BotChallenge key={i.id} invite={i} onAnswer={(play) => onBot(i, play)} onLater={() => putOff(i.id)} error={botError} className="bg-zinc-900 shadow-2xl" />
       ))}
     </div>
   );
