@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BOT_TRAITS, DEFAULT_BRAIN, type BotBrain } from "@gambitlab/protocol";
-import { addToBook, bookMove, bookTree, brainMoves, brainScores, GameTree, INITIAL_FEN, learn, markOf, phaseOf, pickBrainMove, REPERTOIRE, repertoireBook, softmax, type Lesson } from "./index.js";
+import { eloOfLevel, levelOfElo, gameXp, levelOf, xpAt, type BotTrait, type BotTraits } from "@gambitlab/protocol";
+import { addToBook, bookMove, bookTree, brainMoves, brainScores, GameTree, INITIAL_FEN, learn, pickBrainMove, REPERTOIRE, repertoireBook, softmax, type Lesson } from "./index.js";
 
 /** Repeatable dice */
 const dice = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-const chance = (brain: BotBrain, fen: string, uci: string, evals: Array<{ uci: string; cp: number }> = [], elo = 1200) => {
+const chance = (tastes: BotTraits, fen: string, uci: string, evals: Array<{ uci: string; cp: number }> = [], elo = 1200) => {
   const moves = brainMoves(fen, evals);
-  return softmax(brainScores(brain, elo, phaseOf(fen), moves))[moves.findIndex((m) => m.uci === uci)]!;
+  return softmax(brainScores(tastes, elo, moves))[moves.findIndex((m) => m.uci === uci)]!;
 };
+/** Mean ln-likelihood of the moves played: closer to 0 is better */
+const fit = (tastes: BotTraits, lessons: Lesson[]) => lessons.reduce((sum, l) => sum + Math.log(softmax(brainScores(tastes, 1200, l.moves))[l.played]!), 0) / lessons.length;
 const ITALIAN = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
 
 describe("a player's bot", () => {
@@ -18,10 +20,10 @@ describe("a player's bot", () => {
     expect(brainMoves("8/P6k/8/8/8/8/7K/8 w - - 0 1", []).map((m) => m.uci)).toContain("a7a8q");
   });
 
-  it("follows its sliders", () => {
-    const more = (trait: (typeof BOT_TRAITS)[number], uci: string, fen = ITALIAN) =>
-      expect(chance({ ...DEFAULT_BRAIN, traits: { [trait]: 2 } }, fen, uci)).toBeGreaterThan(2 * chance(DEFAULT_BRAIN, fen, uci));
-    expect(chance({ ...DEFAULT_BRAIN, traits: { sacrifice: 3 } }, ITALIAN, "c4f7")).toBeGreaterThan(1.5 * chance(DEFAULT_BRAIN, ITALIAN, "c4f7"));
+  it("follows its tastes", () => {
+    const more = (trait: BotTrait, uci: string, fen = ITALIAN) =>
+      expect(chance({ [trait]: 2 }, fen, uci)).toBeGreaterThan(2 * chance({}, fen, uci));
+    expect(chance({ sacrifice: 3 }, ITALIAN, "c4f7")).toBeGreaterThan(1.5 * chance({}, ITALIAN, "c4f7"));
     more("checks", "c4f7");
     more("develop", "e1g1");
     more("flanks", "h2h4");
@@ -31,33 +33,47 @@ describe("a player's bot", () => {
 
   it("the higher the level, the fewer the mistakes", () => {
     const evals = [{ uci: "e1g1", cp: 40 }, { uci: "d2d3", cp: 30 }, { uci: "a2a3", cp: -60 }];
-    const ok = (elo: number) => chance(DEFAULT_BRAIN, ITALIAN, "e1g1", evals, elo) + chance(DEFAULT_BRAIN, ITALIAN, "d2d3", evals, elo);
+    const ok = (elo: number) => chance({}, ITALIAN, "e1g1", evals, elo) + chance({}, ITALIAN, "d2d3", evals, elo);
     expect(ok(800)).toBeLessThan(ok(1600));
     expect(ok(2600)).toBeGreaterThan(0.95);
   });
 
-  it("learns someone's taste from their moves", async () => {
-    const taste: BotBrain = { ...DEFAULT_BRAIN, traits: { attack: 1.5, flanks: -1.5, queen: 1 } };
+  it("takes the tastes of whoever plays it, game after game", () => {
+    const player: BotTraits = { attack: 1.5, flanks: -1.5, queen: 1 };
     const random = dice(7);
-    const lessons: Lesson[] = [];
-    for (let g = 0; g < 14; g++) {
+    const games = Array.from({ length: 16 }, () => {
       const t = new GameTree();
-      for (let i = 0; i < 50 && !t.getStatus().isGameOver; i++) {
-        const fen = t.current.fen;
-        const moves = brainMoves(fen, []);
-        const m = pickBrainMove(taste, 1200, fen, moves, random)!;
-        lessons.push({ phase: phaseOf(fen), moves, played: moves.indexOf(m) });
+      const lessons: Lesson[] = [];
+      for (let i = 0; i < 40 && !t.getStatus().isGameOver; i++) {
+        const moves = brainMoves(t.current.fen, []);
+        const m = pickBrainMove(player, 1200, moves, random)!;
+        lessons.push({ moves, played: moves.indexOf(m) });
         t.playUci(m.uci);
       }
-    }
-    const taught = lessons.slice(0, 500);
-    const exam = lessons.slice(500);
-    const { brain } = await learn(DEFAULT_BRAIN, 1200, taught);
-    expect(brain.traits.attack).toBeGreaterThan(0.7);
-    expect(brain.traits.queen).toBeGreaterThan(0.4);
-    expect(brain.traits.flanks).toBeLessThan(-0.7);
-    expect(markOf(brain, 1200, exam).fit).toBeGreaterThan(markOf(DEFAULT_BRAIN, 1200, exam).fit);
-    expect(await learn(DEFAULT_BRAIN, 1200, [])).toEqual({ brain: DEFAULT_BRAIN, elo: 1200 });
+      return lessons;
+    });
+    const exam = games.slice(12).flat();
+    let bot: BotTraits = {};
+    const first = learn(bot, 1200, games[0]!);
+    // One game is seen, without turning it upside down
+    expect(Math.max(...Object.values(first).map(Math.abs))).toBeGreaterThan(0.15);
+    expect(Math.max(...Object.values(first).map(Math.abs))).toBeLessThan(1);
+    games.slice(0, 12).forEach((g, i) => (bot = learn(bot, 1200, g, i)));
+    expect(bot.attack).toBeGreaterThan(0.6);
+    expect(bot.queen).toBeGreaterThan(0.4);
+    expect(bot.flanks).toBeLessThan(-0.6);
+    expect(fit(bot, exam)).toBeGreaterThan(fit(first, exam));
+    expect(fit(first, exam)).toBeGreaterThan(fit({}, exam));
+    expect(learn(bot, 1200, [])).toBe(bot);
+  });
+
+  it("grows from level 1 to 100, faster when it loses", () => {
+    expect([levelOf(0), levelOf(xpAt(2) - 1), levelOf(xpAt(2)), levelOf(xpAt(100)), levelOf(1e9)]).toEqual([1, 1, 2, 100, 100]);
+    expect([eloOfLevel(1), eloOfLevel(100)]).toEqual([400, 2380]);
+    for (let l = 1; l <= 100; l++) expect(levelOfElo(eloOfLevel(l))).toBe(l);
+    expect(levelOf(gameXp("loss", 60))).toBeGreaterThan(2);
+    expect(gameXp("loss", 60)).toBeGreaterThan(gameXp("win", 60));
+    expect(gameXp("loss", 12)).toBeLessThan(gameXp("loss", 60));
   });
 
   it("every opening it can be taught is made of legal moves", () => {

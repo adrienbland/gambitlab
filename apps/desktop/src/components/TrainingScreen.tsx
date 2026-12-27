@@ -126,7 +126,7 @@ export function TrainingScreen({
         <Tile
           icon={Bot}
           title="Mes bots"
-          text="Fabrique ton adversaire : sa tête, son caractère, ses ouvertures. Il apprend de tes parties et joue des tournois."
+          text="Élève ton adversaire : il part de zéro, apprend en jouant contre toi, et affronte les autres bots."
           onClick={onBots}
           tour="training-bots"
         />

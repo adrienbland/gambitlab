@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Minus, Plus, Search, Square, Swords, X } from "lucide-react";
-import { ARENA_MAX_GAMES, type ArenaGame, type ArenaPlayer, type BotPlaystyle, type BotRun, type Contestant, type MadeBot } from "@gambitlab/protocol";
+import { ARENA_MAX_GAMES, BOT_TOP_LEVEL, eloOfLevel, levelOf, levelOfElo, type ArenaGame, type ArenaPlayer, type BotPlaystyle, type BotRun, type Contestant, type MadeBot } from "@gambitlab/protocol";
 import { frenchSan, GameTree, INITIAL_FEN } from "@gambitlab/chess-core";
 import { fetchRun, startArena, stopRun } from "../../bridge/bots";
 import type { BoardTheme } from "../Board2D";
@@ -34,16 +34,20 @@ const half = (n: number) => String(n).replace(".", ",").replace("0,5", "½").rep
 
 type Entrant = Contestant & { key: string };
 
-export function ArenaSetup({ serverUrl, mine, friends, first, onRun }: { serverUrl: string; mine: MadeBot[]; friends: MadeBot[]; first?: string | null; onRun: (r: BotRun) => void }) {
-  const [picks, setPicks] = useState<Entrant[]>(() => (first ? [{ key: first, made: first }] : mine.slice(0, 2).map((b) => ({ key: b.id, made: b.id }))));
-  const [level, setLevel] = useState(() => (mine.find((b) => b.id === first) ?? mine[0])?.elo ?? 1200);
+export function ArenaSetup({ serverUrl, mine, friends, rival, onRun }: { serverUrl: string; mine: MadeBot[]; friends: MadeBot[]; /** A friend's bot to meet: only the player's champion is left to choose */ rival?: string; onRun: (r: BotRun) => void }) {
+  const foe = friends.find((b) => b.id === rival);
+  const [picks, setPicks] = useState<Entrant[]>(() => {
+    const best = [...mine].sort((a, b) => b.xp - a.xp);
+    return (foe ? [...best.slice(0, 1), foe] : best.slice(0, 2)).map((b) => ({ key: b.id, made: b.id }));
+  });
+  const [level, setLevel] = useState(() => levelOf(mine[0]?.xp ?? 0));
   const [each, setEach] = useState(4);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pairs = (picks.length * (picks.length - 1)) / 2;
   const total = pairs * each;
   const most = pairs ? Math.min(20, Math.floor(ARENA_MAX_GAMES / pairs)) : 20;
-  const elo = Math.round(level / 100) * 100;
+  const elo = eloOfLevel(level);
   const toggle = (p: Entrant) => setPicks((all) => (all.some((x) => x.key === p.key) ? all.filter((x) => x.key !== p.key) : all.length < 8 ? [...all, p] : all));
   useEffect(() => {
     if (each > most) setEach(Math.max(1, most));
@@ -76,52 +80,52 @@ export function ArenaSetup({ serverUrl, mine, friends, first, onRun }: { serverU
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="font-display text-3xl lg:text-4xl text-white">Tournoi</h1>
-        <p className="text-zinc-400">Choisis de deux à huit bots : chacun rencontre tous les autres, et tu regardes les parties en direct.</p>
+        <h1 className="font-display text-3xl lg:text-4xl text-white">{foe ? `Duel contre ${foe.name}` : "Tournoi"}</h1>
+        <p className="text-zinc-400">{foe ? `Le bot de ${foe.owner}, niveau ${levelOf(foe.xp)}. Choisis lequel des tiens l'affronte, et regarde en direct. Le résultat s'écrit dans le journal des deux.` : "Choisis de deux à huit bots : chacun rencontre tous les autres, et tu regardes en direct. Tes bots y gagnent un peu d'expérience, mais c'est contre toi qu'ils apprennent."}</p>
       </header>
       {mine.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-zinc-300 text-sm">Tes bots</h2>
-          <div className={grid}>{mine.map((b) => tile(b.id, picks.some((p) => p.key === b.id), <BotFace look={b.look} className="w-14 h-14 mx-auto" />, b.name, `${nb(b.elo)} Elo`, () => toggle({ key: b.id, made: b.id })))}</div>
+          <div className={grid}>{mine.map((b) => tile(b.id, picks.some((p) => p.key === b.id), <BotFace look={b.look} className="w-14 h-14 mx-auto" />, b.name, `Niveau ${levelOf(b.xp)}`, () => (foe ? setPicks([{ key: b.id, made: b.id }, { key: foe.id, made: foe.id }]) : toggle({ key: b.id, made: b.id }))))}</div>
         </section>
       )}
-      {friends.length > 0 && (
+      {!foe && friends.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-zinc-300 text-sm">Ceux de tes amis</h2>
-          <div className={grid}>{friends.map((b) => tile(b.id, picks.some((p) => p.key === b.id), <BotFace look={b.look} className="w-14 h-14 mx-auto" />, b.name, `à ${b.owner}`, () => toggle({ key: b.id, made: b.id })))}</div>
+          <div className={grid}>{friends.map((b) => tile(b.id, picks.some((p) => p.key === b.id), <BotFace look={b.look} className="w-14 h-14 mx-auto" />, b.name, `Niveau ${levelOf(b.xp)}, à ${b.owner}`, () => toggle({ key: b.id, made: b.id })))}</div>
         </section>
       )}
-      <section className="space-y-2">
+      {!foe && <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-          <h2 className="text-zinc-300 text-sm">Les habitants du domaine, niveau <b className="text-white tabular-nums">{nb(elo)}</b></h2>
+          <h2 className="text-zinc-300 text-sm">Les habitants du domaine, niveau <b className="text-white tabular-nums">{level}</b></h2>
           <div className="w-full sm:w-64">
-            <Slider label="Niveau des habitants" min={400} max={2600} step={100} value={elo} onChange={setLevel} />
+            <Slider label="Niveau des habitants" min={1} max={BOT_TOP_LEVEL} step={1} value={level} onChange={setLevel} />
           </div>
         </div>
         <div className={grid}>
           {(Object.keys(PERSONAS) as BotPlaystyle[]).map((s) => {
             const key = `${s}-${elo}`;
-            return tile(key, picks.some((p) => p.key === key), <BotPortrait playstyle={s} elo={elo} className="w-14 h-14 mx-auto" />, PERSONAS[s].name, `${nb(elo)} Elo`, () => toggle({ key, playstyle: s, elo }));
+            return tile(key, picks.some((p) => p.key === key), <BotPortrait playstyle={s} elo={elo} className="w-14 h-14 mx-auto" />, PERSONAS[s].name, `Niveau ${level}`, () => toggle({ key, playstyle: s, elo }));
           })}
         </div>
-      </section>
+      </section>}
       <section className="sticky bottom-0 lg:bottom-4 z-20 -mx-4 lg:mx-0 px-4 py-3 lg:rounded-2xl border-t lg:border border-white/15 bg-zinc-900 flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex -space-x-2 min-h-10">
           {picks.map((p) => (
-            <button key={p.key} type="button" title="Retirer" aria-label="Retirer ce bot" onClick={() => toggle(p)} className="group relative rounded-full ring-2 ring-zinc-900">
+            <button key={p.key} type="button" disabled={!!foe} title={foe ? undefined : "Retirer"} aria-label="Retirer ce bot" onClick={() => toggle(p)} className="group relative rounded-full ring-2 ring-zinc-900">
               {face(p, "w-10 h-10")}
-              <X className="absolute inset-0 m-auto w-5 h-5 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 drop-shadow" />
+              {!foe && <X className="absolute inset-0 m-auto w-5 h-5 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 drop-shadow" />}
             </button>
           ))}
           {picks.length === 0 && <span className="self-center text-sm text-zinc-400">Personne pour l'instant</span>}
         </div>
         <div className="flex items-center gap-2 text-sm">
           <button type="button" aria-label="Moins de parties" disabled={each <= 1} onClick={() => setEach(each - 1)} className="w-9 h-9 rounded-lg bg-zinc-800 grid place-items-center disabled:opacity-40"><Minus className="w-4 h-4" /></button>
-          <span className="tabular-nums text-center min-w-[7.5rem]"><b className="text-white">{each}</b> {each > 1 ? "parties" : "partie"} par duel</span>
+          <span className="tabular-nums text-center min-w-[7.5rem]"><b className="text-white">{each}</b> {each > 1 ? "parties" : "partie"}{foe ? "" : " par duel"}</span>
           <button type="button" aria-label="Plus de parties" disabled={each >= most} onClick={() => setEach(each + 1)} className="w-9 h-9 rounded-lg bg-zinc-800 grid place-items-center disabled:opacity-40"><Plus className="w-4 h-4" /></button>
         </div>
         <div className="flex-1 min-w-[12rem] flex items-center justify-end gap-3">
-          {error ? <span className="text-sm text-red-300" role="alert">{error}</span> : <span className="hidden sm:inline text-sm text-zinc-400 tabular-nums">{total ? many(total, "partie") : ""}</span>}
+          {error ? <span className="text-sm text-red-300" role="alert">{error}</span> : <span className="hidden sm:inline text-sm text-zinc-400 tabular-nums">{total && !foe ? many(total, "partie") : ""}</span>}
           <Btn kind="primary" className="flex-1 sm:flex-none !px-6" disabled={picks.length < 2 || busy} onClick={() => void start()}>
             {busy ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" /> : <Swords className="w-4 h-4" />} Lancer
           </Btn>
@@ -197,6 +201,7 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
   const now = games.map((g, i) => ({ g, i })).filter(({ g }) => !g.result && g.moves);
   const shown = open !== null ? games[open]! : null;
   const winner = table[0];
+  const duel = players.length === 2;
   const cross = (a: number, b: number) => {
     let points = 0;
     let n = 0;
@@ -213,7 +218,7 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
         {!live && run.status === "done" && winner && <BotAvatar player={winner.player} className="w-16 h-16 sm:w-20 sm:h-20" />}
         <div className="flex-1 min-w-[12rem]">
           <h1 className="font-display text-3xl lg:text-4xl text-white break-words">
-            {live ? "Tournoi en cours" : run.status === "done" && winner ? `${nameOf(winner.player)} gagne` : run.status === "stopped" ? "Tournoi arrêté" : "Tournoi interrompu"}
+            {live ? (duel ? "Duel en cours" : "Tournoi en cours") : run.status === "done" && winner ? (table[1]?.points === winner.points && table[1].w === winner.w ? "Égalité" : `${nameOf(winner.player)} gagne`) : run.status === "stopped" ? "Arrêté" : "Interrompu"}
           </h1>
           <p className="text-zinc-400">
             {run.status === "waiting" ? "En file d'attente, ça commence bientôt." : `${nb(done)} ${done > 1 ? "parties jouées" : "partie jouée"} sur ${games.length}`}
@@ -226,7 +231,7 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
           </Btn>
         ) : (
           <Btn kind="ivory" onClick={onAgain}>
-            <Swords className="w-4 h-4" /> Autre tournoi
+            <Swords className="w-4 h-4" /> {duel ? "Autre rencontre" : "Autre tournoi"}
           </Btn>
         )}
       </header>
@@ -257,11 +262,12 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
       )}
 
       <div className="grid lg:grid-cols-2 gap-5 items-start">
-        <section className="rounded-2xl bg-zinc-900/80 border border-white/10 p-4 space-y-2">
+        <section className={`rounded-2xl bg-zinc-900/80 border border-white/10 p-4 space-y-2 ${duel ? "lg:col-span-2" : ""}`}>
           <h2 className="font-display text-lg text-white">Classement</h2>
           <ol>
             {table.map((r, rank) => {
-              const change = r.player.rating ? r.player.rating[1] - r.player.rating[0] : null;
+              const xp = r.player.xp;
+              const up = xp ? levelOf(xp[1]) - levelOf(xp[0]) : 0;
               return (
                 <li key={r.i} className="flex items-center gap-3 py-2 border-t border-white/5 first:border-0">
                   <span className="w-4 text-right tabular-nums text-zinc-500 text-sm">{rank + 1}</span>
@@ -269,9 +275,9 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
                   <span className="flex-1 min-w-0 space-y-1">
                     <span className="flex justify-between gap-2">
                       <span className="text-sm font-semibold text-white truncate">{nameOf(r.player)}</span>
-                      {change !== null && <span className={`text-xs tabular-nums shrink-0 ${change >= 0 ? "text-emerald-400" : "text-loss-400"}`}>{change >= 0 ? "+" : "−"}{Math.abs(change)} Elo</span>}
+                      {xp && xp[1] > xp[0] && <span className="text-xs tabular-nums shrink-0 text-zinc-300">{up ? <b className="text-emerald-400">niveau {levelOf(xp[1])}</b> : `+${xp[1] - xp[0]} points`}</span>}
                     </span>
-                    <ScoreBar wins={r.w} draws={r.d} losses={r.l} />
+                    <ScoreBar score={[r.w, r.d, r.l]} />
                   </span>
                   <b className="font-display text-xl text-white tabular-nums w-12 text-right">{half(r.points)}</b>
                 </li>
@@ -280,7 +286,7 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
           </ol>
         </section>
 
-        <section className="rounded-2xl bg-zinc-900/80 border border-white/10 p-4 space-y-3">
+        {!duel && <section className="rounded-2xl bg-zinc-900/80 border border-white/10 p-4 space-y-3">
           <h2 className="font-display text-lg text-white">Qui bat qui</h2>
           <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-[3px] text-sm" aria-label="Points de chaque ligne contre chaque colonne">
@@ -325,7 +331,7 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
             </table>
           </div>
           <p className="text-xs text-zinc-400">Points de la ligne contre la colonne. Plus c'est clair, plus elle domine.</p>
-        </section>
+        </section>}
       </div>
 
       {done > 0 && (
@@ -355,7 +361,7 @@ const Side = ({ player }: { player: ArenaPlayer }) => (
   <span className="flex items-center gap-2 text-sm min-w-0">
     <BotAvatar player={player} className="w-7 h-7" />
     <span className="truncate font-semibold text-zinc-100">{nameOf(player)}</span>
-    <span className="ml-auto text-xs tabular-nums text-zinc-500">{nb(player.elo)}</span>
+    <span className="ml-auto text-xs tabular-nums text-zinc-500">niv. {levelOfElo(player.elo)}</span>
   </span>
 );
 

@@ -93,25 +93,45 @@ export const BOT_PLAYSTYLE_CATALOG: Record<BotPlaystyle, PlaystyleMetadata> = {
   },
 };
 
-/** What a player's bot likes to do: the sliders of the workshop, and what training changes. */
+/** What a player's bot likes to do. Nobody sets them: it is born with some, and takes yours. */
 export const BOT_TRAITS = ["attack", "checks", "sacrifice", "trades", "pawns", "flanks", "center", "develop", "queen", "retreat", "king"] as const;
 export type BotTrait = (typeof BOT_TRAITS)[number];
-/** Furthest a slider goes, either way */
+/** Furthest a taste goes, either way */
 export const TRAIT_MAX = 3;
+export type BotTraits = Partial<Record<BotTrait, number>>;
 
-export const BotBrainSchema = z.object({
-  /** How much it listens to Maia, the network that plays like people: 0 (a machine) to 2 */
-  humanity: z.number().min(0).max(2),
-  traits: z.partialRecord(z.enum(BOT_TRAITS), z.number().min(-TRAIT_MAX).max(TRAIT_MAX)),
-  /** Stronger or weaker than its level, in Elo, by phase */
-  phases: z.object({ opening: z.number().min(-600).max(600), middle: z.number().min(-600).max(600), end: z.number().min(-600).max(600) }),
-  /** Chance to play a move of its opening book when it has one there: 0 to 1 */
-  loyalty: z.number().min(0).max(1),
-  /** The Maia network it learned with (1100 to 1900); without it, the one of its level */
-  net: z.number().int().min(1100).max(1900).optional(),
-});
-export type BotBrain = z.infer<typeof BotBrainSchema>;
-export const DEFAULT_BRAIN: BotBrain = { humanity: 1, traits: {}, phases: { opening: 0, middle: 0, end: 0 }, loyalty: 0.8 };
+/** What it is born with, before it has learned anything from anyone */
+export const BOT_NATURES = {
+  blank: { label: "Page blanche", text: "Aucune manie. Il deviendra ce que tu lui montres.", traits: {} },
+  hothead: { label: "Fonceur", text: "Il court vers ton roi et ne recule pas.", traits: { attack: 1.6, checks: 1.4, sacrifice: 0.8, flanks: 0.8, trades: -1, retreat: -1.2 } },
+  daredevil: { label: "Casse-cou", text: "Il donne ses pièces pour le frisson.", traits: { sacrifice: 2.4, attack: 1.4, checks: 1, develop: 1, trades: -1.4 } },
+  careful: { label: "Prudent", text: "Il garde tout et attend ton erreur.", traits: { attack: -0.8, sacrifice: -1.8, retreat: 1, develop: 0.8, trades: 0.6, queen: -0.8 } },
+  planner: { label: "Stratège", text: "Le centre d'abord, le reste ensuite.", traits: { center: 1.4, develop: 1.4, pawns: 0.7, queen: -1, checks: -0.6, sacrifice: -0.8 } },
+  trader: { label: "Troqueur", text: "Il échange tout ce qui bouge.", traits: { trades: 2.4, sacrifice: -1.2, attack: -0.4 } },
+  oddball: { label: "Farfelu", text: "Sa dame sort trop tôt, son roi se promène.", traits: { queen: 1.6, flanks: 1.8, king: 1.6, develop: -1.6, checks: 1.2, sacrifice: 1.2 } },
+} as const satisfies Record<string, { label: string; text: string; traits: BotTraits }>;
+export type BotNature = keyof typeof BOT_NATURES;
+
+/** Levels: 1 when it is born, 100 at most (the tastes, openings and mistakes go on changing after). Games give the points (see `gameXp`). */
+export const BOT_TOP_LEVEL = 100;
+/** Points needed in all to reach a level: the first ones come fast */
+export const xpAt = (level: number) => 20 * (level - 1) + (level - 1) * level;
+export function levelOf(xp: number): number {
+  let level = 1;
+  while (level < BOT_TOP_LEVEL && xp >= xpAt(level + 1)) level++;
+  return level;
+}
+/** How strong a level is, on the scale of the other bots */
+export const eloOfLevel = (level: number) => 400 + 20 * (level - 1);
+export const levelOfElo = (elo: number) => Math.max(1, Math.min(BOT_TOP_LEVEL, Math.round((elo - 400) / 20) + 1));
+/**
+ * What a game gives it. Losing teaches the most: it catches up with whoever beats it, then slows
+ * down. A short game counts for less.
+ */
+export const gameXp = (result: "win" | "loss" | "draw", plies: number) =>
+  Math.round(100 * Math.min(1, plies / 50) * (result === "loss" ? 1 : result === "draw" ? 0.75 : 0.5));
+/** Half moves under which a game teaches nothing */
+export const BOT_MIN_PLIES = 10;
 
 export const BotConfigSchema = z.object({
   /** "maia1": human-like bot (Maia, 1100 to 1900), played by the server */
@@ -140,61 +160,83 @@ export type BotLook = z.infer<typeof BotLookSchema>;
 export const BOT_MOMENTS = ["hello", "check", "capture", "hurt", "win", "loss"] as const;
 export type BotMoment = (typeof BOT_MOMENTS)[number];
 
-/** What the player decides; the rest (rating, record, versions) belongs to the server. */
+/** What the player decides; the rest (level, tastes, memory) comes from the games. */
 export const MadeBotInputSchema = z.object({
   name: z.string().trim().min(2).max(24),
   /** "le roi du gambit" */
   role: z.string().trim().max(40).default(""),
   look: BotLookSchema,
   lines: z.partialRecord(z.enum(BOT_MOMENTS), z.string().trim().max(120)).default({}),
-  elo: z.number().int().min(400).max(3000),
-  brain: BotBrainSchema,
-  /** Openings it learned on purpose: ids of REPERTOIRE */
+  /** Chosen once, when it is made */
+  nature: z.enum(Object.keys(BOT_NATURES) as [BotNature, ...BotNature[]]),
+  /** Openings taught on purpose: ids of REPERTOIRE */
   repertoire: z.array(z.string().max(24)).max(24).default([]),
   /** Friends can play it and enter it in a tournament */
   shared: z.boolean().default(true),
-  /** Learns by itself from its owner's new games, at night */
-  autoLearn: z.boolean().default(false),
+  /** Off: it plays as it is, and no longer changes */
+  learning: z.boolean().default(true),
 });
 export type MadeBotInput = z.infer<typeof MadeBotInputSchema>;
 
+/** Won, drawn, lost */
+export type BotScore = [number, number, number];
 export interface MadeBot extends MadeBotInput {
   id: string;
   mine: boolean;
   /** Whose it is, for a friend's bot */
   owner?: string;
-  /** From tournaments, against bots whose level is known */
-  rating: number;
-  record: { wins: number; draws: number; losses: number };
-  version: number;
-  /** Games it learned from, all lessons together */
-  learned: number;
-  /** Positions of its opening book */
-  book: number;
+  xp: number;
+  traits: BotTraits;
+  record: { owner: BotScore; friends: BotScore; bots: BotScore };
+  /** Mistakes it will not make again */
+  traps: number;
   createdAt: number;
   updatedAt: number;
 }
 
-/** What a lesson changed: marks on games kept aside, that it did not learn from */
-export interface LessonReport {
-  games: number;
-  positions: number;
-  /** Positions of the exam; 0 when there were too few games to keep some aside */
-  exam: number;
-  /** Share of the moves guessed, before and after */
-  guessed: [number, number];
-  /** How likely it finds the moves really played, on average (0 to 1), before and after */
-  likely: [number, number];
-  elo: [number, number];
-}
-export interface BotVersion {
-  n: number;
+/** A mistake it remembers: in this position, no longer this move */
+export interface BotTrap {
+  fen: string;
+  uci: string;
+  san: string;
   at: number;
-  elo: number;
-  brain: BotBrain;
-  book: number;
-  /** The lesson it came from; none for the first one */
-  report?: LessonReport;
+}
+/** One line of its diary: a game against someone, or a tournament */
+export interface BotDay {
+  at: number;
+  /** Who it met: its owner, a friend, or bots in a tournament */
+  who: "owner" | "friend" | "arena";
+  /** The friend it met, or who sent it to the tournament when not its owner */
+  name?: string;
+  /** The other bot, when there was only one ("" for a resident of the domain) */
+  rival?: string;
+  score: BotScore;
+  /** Points before and after */
+  xp: [number, number];
+  /** Tastes that moved, most changed first */
+  tastes?: Array<{ trait: BotTrait; from: number; to: number }>;
+  /** Mistakes it will not make again */
+  traps?: BotTrap[];
+  /** The opening it saw you play, and will try */
+  opening?: string;
+}
+/** What a game against a person taught it */
+export interface BotLesson {
+  bot: MadeBot;
+  day: BotDay;
+}
+export interface BotMemory {
+  /** Opening positions, and how often it saw each move there */
+  book: Record<string, Record<string, number>>;
+  traps: BotTrap[];
+  /** Oldest first */
+  days: BotDay[];
+}
+export interface BotGameInput {
+  pgn: string;
+  /** The person's side and result */
+  side: "white" | "black";
+  result: "win" | "loss" | "draw";
 }
 
 /** Someone in a tournament: a made bot, or a resident of the domain at a chosen level */
@@ -217,8 +259,8 @@ export interface ArenaPlayer {
   look?: BotLook;
   playstyle?: BotPlaystyle;
   made?: string;
-  /** Rating before and after, for the bots of whoever launched it */
-  rating?: [number, number];
+  /** Its points before and after, for the bots of whoever launched it */
+  xp?: [number, number];
 }
 export interface ArenaGame {
   white: number;
@@ -229,23 +271,16 @@ export interface ArenaGame {
   /** SAN moves separated by spaces */
   moves: string;
 }
-export type LessonSource =
-  | { from: "games"; games: Array<{ pgn: string; side: "white" | "black" }> }
-  | { from: "chesscom"; username: string }
-  | { from: "pgn"; text: string; player: string };
-
+/** A tournament, waiting, being played or over */
 export interface BotRun {
   id: string;
-  kind: "lesson" | "arena";
   status: "waiting" | "running" | "done" | "failed" | "stopped";
   /** 0 to 1 */
   progress: number;
   at: number;
   error?: string;
-  bot?: string;
-  report?: LessonReport;
-  players?: ArenaPlayer[];
-  games?: ArenaGame[];
+  players: ArenaPlayer[];
+  games: ArenaGame[];
 }
 export interface BotsState {
   mine: MadeBot[];
@@ -707,19 +742,6 @@ export const ClientWsEventSchema = z.discriminatedUnion("type", [
     sessionId: z.string().min(4).max(64),
     roomCode: z.string(),
   }),
-  /** Rated online game: wait for an opponent of about the same level (account needed) */
-  z.object({
-    type: z.literal("seek"),
-    sessionId: z.string().min(4).max(64),
-    playerName: z.string().min(1).max(32),
-    clientId: z.string().regex(/^[a-z0-9]{16,40}$/),
-    appVersion: z.string().regex(/^[0-9.]{3,12}$/).optional(),
-    profile: PlayerProfileSchema.optional(),
-    authToken: z.string().max(200),
-    initialSeconds: z.number().int().min(60).max(3600),
-    incrementSeconds: z.number().int().min(0).max(30),
-  }),
-  z.object({ type: z.literal("cancel_seek"), sessionId: z.string().min(4).max(64) }),
 ]);
 export type ClientWsEvent = z.infer<typeof ClientWsEventSchema>;
 
@@ -780,48 +802,6 @@ export interface RoomStatePayload {
   reason: GameOverReason | null;
   /** The room's chat, kept across rematches (most recent last) */
   chat?: RoomChatLine[];
-  /** Rated online game (matchmaking): the category, and once over each side's new rating */
-  rated?: {
-    category: RatingCategory;
-    ratings: { white: number; black: number };
-    change?: { white: number; black: number };
-  };
-}
-
-/** Online rating categories, from the time control (initial + 40 × increment) */
-export type RatingCategory = "bullet" | "blitz" | "rapid";
-export const RATING_LABEL: Record<RatingCategory, string> = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapide" };
-export function ratingCategory(initialSeconds: number, incrementSeconds: number): RatingCategory {
-  const t = initialSeconds + 40 * incrementSeconds;
-  return t < 180 ? "bullet" : t < 480 ? "blitz" : "rapid";
-}
-
-export interface PlayerRating {
-  category: RatingCategory;
-  rating: number;
-  /** Glicko deviation: high while few games are played */
-  rd: number;
-  games: number;
-  /** Fewer than 10 games, or still very uncertain */
-  provisional: boolean;
-}
-
-export interface LeaderboardEntry {
-  rank: number;
-  name: string;
-  title?: string;
-  avatar?: string;
-  color?: string;
-  photo?: string;
-  rating: number;
-  games: number;
-}
-
-export interface LeaderboardResponse {
-  category: RatingCategory;
-  entries: LeaderboardEntry[];
-  /** The asking player's place, when signed in and ranked */
-  me?: LeaderboardEntry;
 }
 
 export interface RoomChatLine {
@@ -837,11 +817,7 @@ export interface RoomChatLine {
 export type ServerWsEvent =
   | { type: "pong"; ts: number; serverTime: number }
   | RoomStatePayload
-  | { type: "error"; message: string }
-  /** In the rated queue: still looking */
-  | { type: "seeking"; category: RatingCategory; rating: number; waiting: number }
-  /** An opponent was found: join this room */
-  | { type: "matched"; roomCode: string };
+  | { type: "error"; message: string };
 
 export interface ServerHealthStatus {
   status: "ok";

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Ban, Download, Eye, History, LogOut, PenLine, RotateCcw, Tag, Trash2, Trophy, UserRoundPen } from "lucide-react";
 import { TITLES, titleById } from "@gambitlab/protocol";
 import { TitleTag } from "../components/titles/Titles";
-import { ACTION_LABEL, ago, api, CATEGORY_LABEL, date, dateTime, MODE_LABEL, PROVIDER_LABEL, syncText, type GameRow, type UserDetail } from "./api";
+import { ACTION_LABEL, ago, api, date, dateTime, MODE_LABEL, PROVIDER_LABEL, syncText, type GameRow, type UserDetail } from "./api";
 import { ActivityGrid } from "./charts";
 import { CHAPTER1 } from "../components/story/chapter1";
 import { Button, ConfirmDialog, Dialog, FIELD, Kpi, Panel, PlayerChip, Replay, resultClass, resultText } from "./parts";
@@ -42,7 +42,6 @@ export function PlayerPage({ id }: { id: string }) {
     }
   };
   const blocked = d.devices.some((x) => x.blocked);
-  const ratings = Object.fromEntries(d.ratings.map((r) => [r.category, r]));
 
   return (
     <div className="space-y-4">
@@ -96,9 +95,6 @@ export function PlayerPage({ id }: { id: string }) {
       {/* ------------------------------------------------------------ numbers */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <Kpi label="Parties" value={d.record.total} hint={`${d.record.wins} V · ${d.record.draws} N · ${d.record.losses} D`} />
-        {(["bullet", "blitz", "rapid"] as const).map((c) => (
-          <Kpi key={c} label={`${CATEGORY_LABEL[c]} (classé)`} value={ratings[c] ? Math.round(ratings[c]!.r) : "–"} hint={ratings[c] ? `${ratings[c]!.games} parties · ±${Math.round(ratings[c]!.rd)}` : "pas encore"} />
-        ))}
         <Kpi label="Problèmes" value={d.puzzles ? Math.round(d.puzzles.rating) : "–"} hint={d.puzzles ? `${d.puzzles.solved} réussis · série ${d.puzzles.daily_best}` : undefined} />
         <Kpi label="Histoire" value={d.training ? `${d.training.stars} ★` : "–"} hint={d.training ? `${d.training.lessons.length} cours finis` : undefined} />
       </div>
@@ -395,7 +391,7 @@ export function PlayerPage({ id }: { id: string }) {
           text={
             <>
               <p>
-                Supprimer définitivement <b>{u.name}#{u.tag}</b> : profil, sauvegarde, historique, classements, titres, amis et photo.
+                Supprimer définitivement <b>{u.name}#{u.tag}</b> : profil, sauvegarde, historique, titres, amis et photo.
               </p>
               <p className="text-red-300">Impossible à annuler. Pense à l'exporter avant si besoin.</p>
             </>

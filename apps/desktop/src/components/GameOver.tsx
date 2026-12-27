@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Handshake, RotateCcw, Search, Trophy, X } from "lucide-react";
 import { Btn } from "./ui";
 
@@ -13,12 +14,14 @@ export interface GameOverProps {
   rematch?: { label: string; disabled?: boolean; notice?: string; run: () => void };
   /** One extra line (story: the accuracy bonus) */
   badge?: string;
+  /** More to read (what a made bot learned) */
+  children?: ReactNode;
 }
 
 const TITLE = { win: "Victoire !", loss: "Défaite", draw: "Match nul" } as const;
 
 /** Over the board when a game ends; closing it leaves the final position visible. */
-export function GameOver({ result, reason, details, onAnalyze, onNew, newLabel, onClose, rematch, badge }: GameOverProps) {
+export function GameOver({ result, reason, details, onAnalyze, onNew, newLabel, onClose, rematch, badge, children }: GameOverProps) {
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/60 p-3">
       <div
@@ -47,6 +50,7 @@ export function GameOver({ result, reason, details, onAnalyze, onNew, newLabel, 
           {details.length > 0 && <p className="text-xs text-zinc-500 mt-1">{details.join(" · ")}</p>}
         </div>
         {badge && <p className="text-sm text-amber-300 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2">{badge}</p>}
+        {children}
         {rematch?.notice && <p className="text-sm text-emerald-300">{rematch.notice}</p>}
         <div className="grid gap-2">
           <Btn kind="primary" onClick={onAnalyze}>

@@ -1268,10 +1268,14 @@ body {
   .switch, .switch::before { transition: none; }
 }
 
-/* Bot workshop: a slider that fills from its middle, in the bot's colour */
-.slider-two::-webkit-slider-runnable-track {
-  background: linear-gradient(90deg, #3a3a40 var(--from, 50%), var(--accent, #d7263d) var(--from, 50%) var(--to, 50%), #3a3a40 var(--to, 50%));
+/* Made bots: the points just won fill the bar */
+@media (prefers-reduced-motion: no-preference) {
+  .bot-xp {
+    animation: bot-xp 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
-.slider-two::-moz-range-track {
-  background: linear-gradient(90deg, #3a3a40 var(--from, 50%), var(--accent, #d7263d) var(--from, 50%) var(--to, 50%), #3a3a40 var(--to, 50%));
+@keyframes bot-xp {
+  from {
+    width: 0;
+  }
 }

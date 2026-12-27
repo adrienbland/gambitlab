@@ -13,7 +13,7 @@ export function Openings({ repertoire, learned, color, theme, french, phone, onC
       <BookMap books={books} color={color} theme={theme} french={french} depth={phone ? 5 : 8} />
       {(["white", "black"] as const).map((side) => (
         <section key={side} className="space-y-2.5">
-          <h3 className="font-display text-lg text-white">{side === "white" ? "À lui apprendre avec les blancs" : "À lui apprendre avec les noirs"}</h3>
+          <h3 className="font-display text-lg text-white">{side === "white" ? "Lui en souffler une avec les blancs" : "Lui en souffler une avec les noirs"}</h3>
           <div className="grid gap-2 grid-cols-2 lg:grid-cols-3">
             {REPERTOIRE.filter((r) => r.side === side).map((r) => {
               const on = repertoire.includes(r.id);
@@ -80,7 +80,7 @@ function BookMap({ books, color, theme, french, depth }: { books: BotBook[]; col
         </div>
       </div>
       {tree.length === 0 ? (
-        <p className="rounded-xl bg-zinc-950/60 px-4 py-6 text-center text-sm text-zinc-400">Aucune ouverture ici pour l'instant : il improvise dès le premier coup. Coche-en une plus bas, ou fais-lui apprendre des parties à l'École.</p>
+        <p className="rounded-xl bg-zinc-950/60 px-4 py-6 text-center text-sm text-zinc-400">Aucune ouverture ici pour l'instant : il improvise dès le premier coup. Joue contre lui : il retiendra les tiennes. Ou coche-en une plus bas.</p>
       ) : (
         <div className="grid sm:grid-cols-[minmax(0,1fr)_11rem] gap-4 items-start">
           <div className="relative" style={{ height: ROW }} onPointerLeave={(e) => e.pointerType === "mouse" && setNode(null)}>

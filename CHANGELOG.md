@@ -2,15 +2,19 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
-## [0.9.0] - 2026-12-26
+## [0.9.0] - 2026-12-27
 
 ### Ajouté
-- **Mes bots** : fabrique tes propres adversaires, jusqu'à 12. Un nom, un surnom, des répliques, et une tête à composer : 37 personnages, 10 couleurs, 12 chapeaux et 11 accessoires.
-- **Son caractère** : onze curseurs (attaque, sacrifices, échanges, dame, roi qui marche…), son niveau par phase de jeu, et un banc d'essai qui montre aussitôt les coups qu'il jouerait. Chaque bot a son empreinte, une fleur de pétales qui ne ressemble à aucune autre.
-- **Ses ouvertures** : 33 à lui apprendre, avec la carte de tout son livre.
-- **L'école** : il apprend de tes parties, d'un compte Chess.com ou d'un fichier PGN, et un examen mesure ses progrès. Tu peux revenir à une version d'avant, ou le laisser étudier tes nouvelles parties chaque nuit.
-- **Les tournois** : de deux à huit bots, les tiens, ceux de tes amis et les habitants du domaine. Parties en direct, classement, qui bat qui, et chaque partie à revoir ou à analyser.
-- **Entre amis** : ouvre un bot à tes amis pour qu'ils l'affrontent.
+- **Mes bots** : élève ton propre adversaire. Il naît au niveau 1 sans rien savoir, et grandit en jouant contre toi, jusqu'au niveau 100. Jusqu'à 12 bots, avec un nom, des répliques et une tête à composer : 37 personnages, 10 couleurs, 12 chapeaux et 11 accessoires.
+- **Il te ressemble** : après chaque partie, il prend un peu de tes habitudes et de tes ouvertures, et ne refait plus les erreurs que tu as punies. Son empreinte, une fleur de pétales, montre ce qu'il est devenu, et son journal raconte chaque partie.
+- **Duels et tournois** : envoie ton bot défier celui d'un ami, ou réunis jusqu'à huit bots. Parties en direct, classement, et chaque partie à revoir ou à analyser.
+- **Lumières du clavier** : si ton clavier est relié à GambitLab, il devient l'échiquier. Le dernier coup, l'échec, ton temps et la fin de partie s'allument sur les touches.
+
+### Retiré
+- **Parties classées en ligne** : il fallait beaucoup de joueurs en même temps pour trouver un adversaire. Les parties entre amis et les problèmes classés restent.
+
+### Corrigé
+- **Notes de version** : le gras s'affiche au lieu des étoiles.
 
 ## [0.8.2] - 2026-12-26
 

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
+import type { BotScore } from "@gambitlab/protocol";
 
 /** Win, draw, loss in the colours of the pieces: ivory, grey, ink */
 export const SCORE_COLORS = { win: "#F2EDE3", draw: "#8E8A84", loss: "#3A3A40" };
 
-export function ScoreBar({ wins, draws, losses, tall = false }: { wins: number; draws: number; losses: number; tall?: boolean }) {
+export function ScoreBar({ score: [wins, draws, losses], tall = false }: { score: BotScore; tall?: boolean }) {
   const n = wins + draws + losses;
   const told = `${wins} victoire${wins > 1 ? "s" : ""}, ${draws} nulle${draws > 1 ? "s" : ""}, ${losses} défaite${losses > 1 ? "s" : ""}`;
   return (
@@ -85,27 +86,5 @@ export function Curve({ title, points, format, color, picked, onPick, wide }: { 
         ))}
       </svg>
     </figure>
-  );
-}
-
-/** Before and after on one line: a hollow dot, a full one, the way between them */
-export function BeforeAfter({ label, hint, before, after, max, format, color }: { label: string; hint?: string; before: number; after: number; max: number; format: (v: number) => string; color: string }) {
-  const at = (v: number) => `${Math.max(1, Math.min(99, (v / max) * 100))}%`;
-  const [a, b] = [Math.min(before, after), Math.max(before, after)];
-  return (
-    <div className="space-y-1.5" title={hint}>
-      <p className="flex justify-between gap-3 text-sm">
-        <span className="text-zinc-300">{label}</span>
-        <span className="tabular-nums text-zinc-400 whitespace-nowrap">
-          {format(before)} <span className="text-zinc-500">puis</span> <b className="text-white">{format(after)}</b>
-        </span>
-      </p>
-      <div className="relative h-4" aria-hidden="true">
-        <span className="absolute inset-x-0 top-1/2 h-px bg-white/10" />
-        <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded" style={{ left: at(a), width: `calc(${at(b)} - ${at(a)})`, background: color, opacity: 0.5 }} />
-        <span className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-400 bg-zinc-900" style={{ left: at(before) }} />
-        <span className="absolute top-1/2 w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: at(after), background: color }} />
-      </div>
-    </div>
   );
 }

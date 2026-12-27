@@ -1,30 +1,28 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Loader2, Play, Plus, Settings2, Swords } from "lucide-react";
-import { MAX_BOTS, type BotRun, type BotsState, type MadeBot } from "@gambitlab/protocol";
-import { fetchBots, fetchRun } from "../../bridge/bots";
-import type { SavedGameRecord } from "../../bridge/storage";
+import { ChevronRight, Loader2, Play, Plus, Swords } from "lucide-react";
+import { BOT_NATURES, levelOf, MAX_BOTS, type BotRun, type BotsState, type MadeBot } from "@gambitlab/protocol";
+import { fetchBots } from "../../bridge/bots";
 import type { BoardTheme } from "../Board2D";
 import { Btn } from "../ui";
 import { ArenaSetup, ArenaView, BotAvatar, nameOf, standings } from "./Arena";
-import { ScoreBar } from "./charts";
+import { LevelBar } from "./Growth";
 import { colorOf } from "./BotFace";
 import { Editor } from "./Editor";
 import { Imprint } from "./Imprint";
-import { describe, errText, gamesOf, many, nb, pct } from "./traits";
+import { add, count, describe, errText, many, pct, results } from "./traits";
 
-export type BotsView = { at: "list" } | { at: "bot"; id: string } | { at: "new" } | { at: "arena"; first?: string } | { at: "run"; id: string };
+export type BotsView = { at: "list" } | { at: "bot"; id: string } | { at: "new" } | { at: "arena"; rival?: string } | { at: "run"; id: string };
 type Entry = BotsView & { steps: number };
 const entryNow = (): Entry | null => (window.history.state as { bots?: Entry } | null)?.bots ?? null;
 const writeEntry = (e: Entry, how: "pushState" | "replaceState") => window.history[how]({ ...(window.history.state as object | null), bots: e }, "", window.location.pathname);
 
 /**
- * The bot workshop: the player's bots, their editor and school, and the arena where bots meet.
+ * The bot workshop: the player's bots, their page, and the arena where bots meet.
  */
 export function BotsScreen({
   serverUrl,
   theme,
   notation,
-  games,
   phone,
   start,
   onPlay,
@@ -35,7 +33,6 @@ export function BotsScreen({
   serverUrl: string;
   theme: BoardTheme;
   notation: "fr" | "en";
-  games: SavedGameRecord[];
   phone: boolean;
   start?: BotsView | null;
   onPlay: (b: MadeBot) => void;
@@ -74,22 +71,6 @@ export function BotsScreen({
     root.current?.closest(".app-scroll")?.scrollTo(0, 0);
   }, [key]);
 
-  // A lesson at work: its progress, then what it changed
-  const lesson = state?.runs.find((r) => r.kind === "lesson" && (r.status === "waiting" || r.status === "running")) ?? null;
-  useEffect(() => {
-    if (!lesson) return;
-    const t = setTimeout(() => {
-      void fetchRun(serverUrl, lesson.id).then(
-        (r) => {
-          if (r.status !== "waiting" && r.status !== "running") return void load();
-          setState((s) => s && { ...s, runs: s.runs.map((x) => (x.id === r.id ? { ...r } : x)) });
-        },
-        () => setState((s) => s && { ...s, runs: [...s.runs] }),
-      );
-    }, 1500);
-    return () => clearTimeout(t);
-  }, [lesson, serverUrl, load]);
-
   const addRun = (r: BotRun) => setState((s) => s && { ...s, runs: [r, ...s.runs] });
   const put = (b: MadeBot, created?: boolean) => {
     setState((s) => s && { ...s, mine: created ? [...s.mine, b] : s.mine.map((x) => (x.id === b.id ? b : x)) });
@@ -116,12 +97,9 @@ export function BotsScreen({
           serverUrl={serverUrl}
           bot={bot}
           theme={theme}
-          games={games}
-          runs={state.runs}
           notation={notation}
           phone={phone}
           onSaved={put}
-          onRun={addRun}
           onPlay={onPlay}
           onGone={() => {
             if (bot) {
@@ -133,7 +111,7 @@ export function BotsScreen({
         />
       );
     }
-    if (view.at === "arena") return <ArenaSetup serverUrl={serverUrl} mine={state.mine} friends={state.friends} first={view.first} onRun={(r) => (addRun(r), go({ at: "run", id: r.id }, true))} />;
+    if (view.at === "arena") return <ArenaSetup serverUrl={serverUrl} mine={state.mine} friends={state.friends} rival={view.rival} onRun={(r) => (addRun(r), go({ at: "run", id: r.id }, true))} />;
     if (view.at === "run") return <ArenaView key={view.id} serverUrl={serverUrl} id={view.id} theme={theme} notation={notation} onAnalyse={onAnalyse} onDone={() => void load()} onAgain={() => go({ at: "arena" })} />;
     return <Home state={state} go={go} onPlay={onPlay} />;
   };
@@ -146,20 +124,20 @@ export function BotsScreen({
 
 const EXAMPLE = {
   look: { head: "automaton", color: "gold", hat: "none", item: "none" },
-  brain: { humanity: 1, traits: { attack: 2.2, checks: 1.2, sacrifice: 2.6, trades: -2, pawns: 0.8, flanks: 1.4, center: 0.6, develop: 1.5, queen: 0.9, retreat: -2.4, king: -1 }, phases: { opening: 0, middle: 0, end: 0 }, loyalty: 0.8 },
+  tastes: { attack: 2.2, checks: 1.2, sacrifice: 2.6, trades: -2, pawns: 0.8, flanks: 1.4, center: 0.6, develop: 1.5, queen: 0.9, retreat: -2.4, king: -1 },
 };
 
 function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => void; onPlay: (b: MadeBot) => void }) {
   const { mine, friends } = state;
-  const arenas = state.runs.filter((r) => r.kind === "arena");
+  const arenas = state.runs;
   if (!mine.length && !friends.length)
     return (
       <div className="grid md:grid-cols-2 items-center gap-8 py-6 lg:py-12">
-        <Imprint look={EXAMPLE.look} brain={EXAMPLE.brain} mood="happy" labels className="w-full max-w-[26rem] mx-auto" />
+        <Imprint look={EXAMPLE.look} tastes={EXAMPLE.tastes} mood="happy" labels className="w-full max-w-[26rem] mx-auto" />
         <div className="space-y-4 text-center md:text-left">
-          <h1 className="font-display text-4xl lg:text-5xl text-white leading-[1.05]">Fabrique ton adversaire</h1>
+          <h1 className="font-display text-4xl lg:text-5xl text-white leading-[1.05]">Élève ton propre bot</h1>
           <p className="text-zinc-300 max-w-md mx-auto md:mx-0">
-            Donne-lui une tête, un nom et un caractère : chaque pétale est un trait. Puis fais-lui apprendre tes parties ou celles d'un champion, et envoie-le en tournoi.
+            Il naît au niveau 1 et ne sait rien. Joue contre lui : il prend tes habitudes, retient ses erreurs et monte jusqu'au niveau 100. Puis envoie-le battre ceux de tes amis.
           </p>
           <Btn kind="primary" className="!px-6 !py-3.5 !text-base mx-auto md:mx-0" onClick={() => go({ at: "new" })}>
             <Plus className="w-5 h-5" /> Créer mon premier bot
@@ -183,7 +161,7 @@ function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => vo
       {mine.length > 0 && (
         <section className="grid md:grid-cols-2 gap-4">
           {mine.map((b) => (
-            <BotCard key={b.id} bot={b} lesson={state.runs.find((r) => r.kind === "lesson" && r.bot === b.id && (r.status === "running" || r.status === "waiting"))} onOpen={() => go({ at: "bot", id: b.id })} onPlay={() => onPlay(b)} />
+            <BotCard key={b.id} bot={b} onOpen={() => go({ at: "bot", id: b.id })} onPlay={() => onPlay(b)} />
           ))}
         </section>
       )}
@@ -192,7 +170,7 @@ function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => vo
           <h2 className="font-display text-xl text-white">Chez tes amis</h2>
           <div className="grid md:grid-cols-2 gap-4">
             {friends.map((b) => (
-              <BotCard key={b.id} bot={b} onPlay={() => onPlay(b)} />
+              <BotCard key={b.id} bot={b} onPlay={() => onPlay(b)} onDuel={mine.length ? () => go({ at: "arena", rival: b.id }) : undefined} />
             ))}
           </div>
         </section>
@@ -202,7 +180,7 @@ function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => vo
           <h2 className="font-display text-xl text-white">Tournois</h2>
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {arenas.slice(0, 9).map((r) => {
-              const table = r.players ? standings(r) : [];
+              const table = standings(r);
               const live = r.status === "waiting" || r.status === "running";
               const best = table[0];
               return (
@@ -231,13 +209,13 @@ function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => vo
   );
 }
 
-function BotCard({ bot, lesson, onOpen, onPlay }: { bot: MadeBot; lesson?: BotRun; onOpen?: () => void; onPlay: () => void }) {
+function BotCard({ bot, onOpen, onPlay, onDuel }: { bot: MadeBot; onOpen?: () => void; onPlay: () => void; /** Sends one of the player's bots against it */ onDuel?: () => void }) {
   const c = colorOf(bot.look.color);
-  const n = gamesOf(bot.record);
+  const score = add(bot.record.owner, bot.record.friends, bot.record.bots);
   return (
     <article className="relative rounded-3xl border border-white/10 hover:border-white/20 transition-colors overflow-hidden flex items-center gap-4 p-4 sm:p-5" style={{ background: `radial-gradient(90% 120% at 0% 50%, ${c.bg}, #17171A 75%)` }}>
-      <Imprint look={bot.look} brain={bot.brain} mood="happy" className="w-32 sm:w-44 shrink-0" />
-      <div className="flex-1 min-w-0 space-y-2">
+      <Imprint look={bot.look} tastes={bot.traits} before={BOT_NATURES[bot.nature].traits} mood="happy" className="w-32 sm:w-44 shrink-0" />
+      <div className="flex-1 min-w-0 space-y-2.5">
         <div>
           <h3 className="font-display text-xl sm:text-2xl text-white leading-tight break-words">
             {/* The whole card opens it, under its own buttons */}
@@ -245,19 +223,16 @@ function BotCard({ bot, lesson, onOpen, onPlay }: { bot: MadeBot; lesson?: BotRu
           </h3>
           <p className="text-sm text-zinc-400 truncate">{bot.owner ? `à ${bot.owner}` : bot.role}</p>
         </div>
-        <p className="text-sm text-zinc-300 hidden sm:block">{describe(bot.brain)}</p>
-        <p className="text-sm text-zinc-300 tabular-nums">
-          <b className="text-white">{nb(bot.elo)}</b> Elo{n > 0 && <>, <b className="text-white">{pct((bot.record.wins + bot.record.draws / 2) / n)}</b> des points</>}
-        </p>
-        {n > 0 && <ScoreBar {...bot.record} />}
-        {lesson ? <p className="flex items-center gap-2 text-sm text-zinc-300"><Loader2 className="w-4 h-4 motion-safe:animate-spin" /> En leçon, {pct(lesson.progress)}</p> : null}
-        <div className="relative z-10 flex flex-wrap gap-2 pt-1 w-fit">
+        <p className="text-sm text-zinc-300 hidden sm:block">{describe(bot.traits)}</p>
+        {onOpen ? <LevelBar xp={bot.xp} color={c.accent} /> : <p className="text-sm text-zinc-300">Niveau <b className="text-white">{levelOf(bot.xp)}</b></p>}
+        {count(score) > 0 && <p className="text-sm text-zinc-400 tabular-nums">{results(score)}</p>}
+        <div className="relative z-10 pt-1 w-fit flex flex-wrap gap-2">
           <Btn kind="ivory" className="!py-2" onClick={onPlay}>
-            <Play className="w-4 h-4" /> Jouer
+            <Play className="w-4 h-4" /> {bot.xp || !onOpen ? "Jouer" : "Première partie"}
           </Btn>
-          {onOpen && (
-            <Btn className="!py-2" onClick={onOpen}>
-              <Settings2 className="w-4 h-4" /> Régler
+          {onDuel && (
+            <Btn className="!py-2" onClick={onDuel}>
+              <Swords className="w-4 h-4" /> Défier
             </Btn>
           )}
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownUp, NotebookPen, Search } from "lucide-react";
-import { ACTION_LABEL, ago, api, SignedOut, CATEGORY_LABEL, date, dateTime, MODE_LABEL, PROVIDER_LABEL, type AuditRow, type GameRow, type Stats, type UserRow } from "./api";
+import { ACTION_LABEL, ago, api, SignedOut, date, dateTime, MODE_LABEL, PROVIDER_LABEL, type AuditRow, type GameRow, type Stats, type UserRow } from "./api";
 import { Bars, LineChart } from "./charts";
 import { FIELD, Kpi, Panel, PlayerChip, Replay, resultClass, resultText } from "./parts";
 
@@ -47,7 +47,6 @@ export function Dashboard() {
         <Kpi label="Parties (total)" value={s.kpi.games} hint="dans les sauvegardes" />
         <Kpi label="Parties 7 jours" value={s.kpi.games7} />
         <Kpi label="Appareils 7 jours" value={s.kpi.devices7} hint="avec ou sans compte" />
-        <Kpi label="Joueurs classés" value={s.kpi.rated} />
       </div>
       <div className="grid xl:grid-cols-2 gap-4">
         <Panel title="Joueurs, 60 jours">
@@ -79,42 +78,19 @@ export function Dashboard() {
         <Panel title="Plateformes, 30 jours">
           <Bars items={s.platforms.map((p) => [p.platform ?? "?", p.n])} color="#60a5fa" empty="Rempli à mesure que les joueurs se connectent." />
         </Panel>
-        <Panel title="Meilleurs classements">
-          {s.top.length ? (
-            <ol className="space-y-1 text-sm">
-              {s.top.map((t, i) => (
-                <li key={`${t.id}${t.category}`}>
-                  <button type="button" onClick={() => go(`#/joueurs/${t.id}`)} className="w-full flex gap-2 hover:bg-white/5 rounded px-1">
-                    <span className="text-zinc-500 w-4 tabular-nums">{i + 1}</span>
-                    <span className="truncate">
-                      {t.name}
-                      <span className="text-zinc-500">#{t.tag}</span>
-                    </span>
-                    <span className="ml-auto text-zinc-400 text-xs">{CATEGORY_LABEL[t.category] ?? t.category}</span>
-                    <b className="tabular-nums">{Math.round(t.r)}</b>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-zinc-500">Aucune partie classée pour l'instant.</p>
-          )}
-        </Panel>
       </div>
     </div>
   );
 }
 
 // ============================================================================ players
-type Sort = "last_seen" | "created_at" | "games" | "rating" | "name";
+type Sort = "last_seen" | "created_at" | "games" | "name";
 const SORTS: [Sort, string][] = [
   ["last_seen", "Vu récemment"],
   ["created_at", "Inscrits récemment"],
   ["games", "Le plus de parties"],
-  ["rating", "Meilleur classement"],
   ["name", "Nom"],
 ];
-const bestRating = (u: UserRow) => Math.max(0, ...Object.values(u.ratings).map((r) => r.r));
 
 export function Players() {
   const { data, error } = useLoad<UserRow[]>("hub/users");
@@ -128,7 +104,7 @@ export function Players() {
       .filter((u) => !needle || `${u.name}#${u.tag} ${u.id}`.toLowerCase().includes(needle))
       .filter((u) => (filter === "active" ? u.last_seen >= week : filter === "rename" ? u.must_rename : filter === "note" ? !!u.note : true))
       .sort((a, b) =>
-        sort === "name" ? a.name.localeCompare(b.name, "fr") : sort === "games" ? b.games - a.games : sort === "rating" ? bestRating(b) - bestRating(a) : (b[sort] as number) - (a[sort] as number),
+        sort === "name" ? a.name.localeCompare(b.name, "fr") : sort === "games" ? b.games - a.games : (b[sort] as number) - (a[sort] as number),
       );
   }, [data, q, sort, filter]);
   if (!data) return <Loading error={error} />;
@@ -173,9 +149,6 @@ export function Players() {
               <th className="font-medium">Vu</th>
               <th className="font-medium">Inscrit</th>
               <th className="font-medium text-right">Parties</th>
-              <th className="font-medium text-right">Bullet</th>
-              <th className="font-medium text-right">Blitz</th>
-              <th className="font-medium text-right">Rapide</th>
               <th className="font-medium text-right">Problèmes</th>
               <th className="font-medium pl-4">Connexion</th>
             </tr>
@@ -193,11 +166,6 @@ export function Players() {
                 <td className="text-zinc-400 whitespace-nowrap">{ago(u.last_seen)}</td>
                 <td className="text-zinc-400 whitespace-nowrap">{date(u.created_at)}</td>
                 <td className="text-right tabular-nums">{u.games}</td>
-                {(["bullet", "blitz", "rapid"] as const).map((c) => (
-                  <td key={c} className="text-right tabular-nums">
-                    {u.ratings[c] ? u.ratings[c]!.r : <span className="text-zinc-600">–</span>}
-                  </td>
-                ))}
                 <td className="text-right tabular-nums">{u.puzzle_r ? Math.round(u.puzzle_r) : <span className="text-zinc-600">–</span>}</td>
                 <td className="pl-4 text-zinc-400 text-xs">{(u.providers ?? "").split(",").filter(Boolean).map((p) => PROVIDER_LABEL[p] ?? p).join(", ") || "–"}</td>
               </tr>

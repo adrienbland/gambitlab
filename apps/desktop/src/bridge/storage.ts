@@ -32,8 +32,8 @@ export interface SavedGameRecord {
   rated?: boolean;
   /** The player closed the "Reprendre ta partie" card; it comes back if the game is played again */
   resumeHidden?: boolean;
-  /** made, look: a bot made by a player (its id, its face) */
-  bot?: { elo: number; playstyle: BotPlaystyle; made?: string; look?: BotLook };
+  /** made, look, level: a bot made by a player (its id, its face, its level that day) */
+  bot?: { elo: number; playstyle: BotPlaystyle; made?: string; look?: BotLook; level?: number };
   /** Online opponent's profile picture (icon and colour), since 0.7.7 */
   opponentAvatar?: { avatar: string; color: string; photo?: string | null };
   /** Time left after the last move, to resume a game with its clocks */

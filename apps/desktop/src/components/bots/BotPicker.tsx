@@ -59,11 +59,11 @@ export function BotPicker({
         {made ? (
           <div className="min-w-0">
             <p className="font-display text-xl text-white leading-tight break-words">{made.name}</p>
-            <p className="text-xs text-zinc-400">{[made.role, `${made.elo.toLocaleString("fr-FR")} Elo`, own?.owner ? `à ${own.owner}` : ""].filter(Boolean).join(", ")}</p>
-            {made.lines.hello ? <p className="text-sm text-zinc-200 mt-1">« {made.lines.hello} »</p> : own && <p className="text-sm text-zinc-300 mt-1">{describe(own.brain)}</p>}
+            <p className="text-xs text-zinc-400">{[made.role, `Niveau ${made.level}`, own?.owner ? `à ${own.owner}` : ""].filter(Boolean).join(", ")}</p>
+            {made.lines.hello ? <p className="text-sm text-zinc-200 mt-1">« {made.lines.hello} »</p> : own && <p className="text-sm text-zinc-300 mt-1">{describe(own.traits)}</p>}
             {(!own || own.mine) && (
               <button type="button" onClick={() => onWorkshop({ at: "bot", id: made.id })} className="mt-1 text-sm text-amber-300 hover:text-amber-200">
-                Le régler
+                Voir ses progrès
               </button>
             )}
           </div>
@@ -113,8 +113,8 @@ export function BotPicker({
           <button type="button" onClick={() => onWorkshop()} className="group flex-1 flex items-center gap-3 rounded-xl border border-dashed border-white/20 hover:border-white/40 px-3 py-2 text-left">
             <BotFace look={{ head: "automaton", color: "gold", hat: "none", item: "none" }} mood="happy" className="w-10 h-10" />
             <span className="flex-1">
-              <span className="block text-sm font-semibold text-zinc-100">Fabrique ton propre bot</span>
-              <span className="block text-xs text-zinc-400">Sa tête, son caractère, et il apprend de tes parties.</span>
+              <span className="block text-sm font-semibold text-zinc-100">Élève ton propre bot</span>
+              <span className="block text-xs text-zinc-400">Il part de zéro et apprend en jouant contre toi.</span>
             </span>
             <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white" />
           </button>

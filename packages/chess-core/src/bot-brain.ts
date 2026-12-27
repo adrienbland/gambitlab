@@ -2,21 +2,20 @@ import { Chess } from "chessops/chess";
 import { parseFen } from "chessops/fen";
 import type { NormalMove, Role, Square } from "chessops/types";
 import { makeUci, squareFile, squareRank } from "chessops/util";
-import { BOT_TRAITS, TRAIT_MAX, type BotBrain, type BotTrait } from "@gambitlab/protocol";
+import { BOT_TRAITS, TRAIT_MAX, type BotTrait, type BotTraits } from "@gambitlab/protocol";
 
 /**
  * The brain of a bot made by a player. Every legal move gets a score:
  *
- *   humanity x ln(chance a human of this level plays it)     (Maia, a neural network)
- *   - what the move loses / tolerance of the level            (Stockfish)
- *   + the bot's own traits x what the move does               (attack, trades, pawns...)
+ *   ln(chance a human of this level plays it)               (Maia, a neural network)
+ *   - what the move loses / tolerance of the level          (Stockfish)
+ *   + the bot's own tastes x what the move does             (attack, trades, pawns...)
  *
- * and the move is drawn with a softmax. The traits are the sliders of the workshop, and also what
- * training changes: learning = finding the sliders under which the moves of the given games are
- * the most likely (conditional logit). One model, so what a bot learned can be read and tweaked.
+ * and the move is drawn with a softmax. The tastes are what it learns by playing: after a game, those
+ * that make the moves of its opponent the most likely (conditional logit). One model, so that what
+ * it learned can be read.
  */
 
-export type Phase = "opening" | "middle" | "end";
 export interface BrainMove {
   uci: string;
   /** Castling, the other way to write it (e1h1) */
@@ -30,6 +29,11 @@ export interface BrainMove {
 }
 
 const VALUE: Record<Role, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
+/**
+ * How far one game may carry a taste. A newborn is easily impressed; with games behind it, one more
+ * says less, but never nothing: it goes on following a player who changes.
+ */
+const openness = (games: number) => Math.max(0.12, 0.5 / Math.sqrt(1 + games));
 /** A losing move is a losing move: beyond this the loss no longer matters */
 const LOSS_CAP = 900;
 
@@ -38,14 +42,6 @@ function position(fen: string): Chess | null {
   if (setup.isErr) return null;
   const pos = Chess.fromSetup(setup.value);
   return pos.isErr ? null : pos.value;
-}
-
-export function phaseOf(fen: string): Phase {
-  const [board = "", , , , , move = "1"] = fen.split(" ");
-  let pieces = 0;
-  for (const c of board) pieces += { n: 3, b: 3, r: 5, q: 9 }[c.toLowerCase()] ?? 0;
-  if (pieces <= 26) return "end";
-  return Number(move) <= 10 ? "opening" : "middle";
 }
 
 /** Every legal move, promotions to a queen or a knight only */
@@ -71,7 +67,7 @@ function uciOf(pos: Chess, m: NormalMove): string {
   return makeUci({ from: m.from, to: squareRank(m.from) * 8 + side });
 }
 
-/** What a move does, in the terms of the sliders. Order: BOT_TRAITS. */
+/** What a move does, in the terms of the tastes. Order: BOT_TRAITS. */
 function traitsOf(pos: Chess, move: NormalMove): number[] {
   const me = pos.turn;
   const foe = me === "white" ? "black" : "white";
@@ -157,17 +153,12 @@ export function tolerance(elo: number): number {
  * Maia knows the players from 1100 to 1900. Below, its habits are only half learned; above, its
  * voice fades and the engine decides.
  */
-const humanWeight = (brain: BotBrain, elo: number) =>
-  brain.humanity * (elo < 1100 ? 0.62 + 0.38 * Math.max(0, (elo - 800) / 300) : Math.max(0.1, Math.min(1, 1 - (elo - 1900) / 900)));
+const humanWeight = (elo: number) => (elo < 1100 ? 0.62 + 0.38 * Math.max(0, (elo - 800) / 300) : Math.max(0.1, Math.min(1, 1 - (elo - 1900) / 900)));
 
-/** The level in this phase of the game */
-export const phaseElo = (brain: BotBrain, elo: number, phase: Phase) => Math.max(400, Math.min(3200, elo + (brain.phases[phase] ?? 0)));
-
-export function brainScores(brain: BotBrain, elo: number, phase: Phase, moves: BrainMove[]): number[] {
-  const level = phaseElo(brain, elo, phase);
-  const t = tolerance(level);
-  const h = humanWeight(brain, level);
-  return moves.map((m) => h * m.human - m.loss / t + BOT_TRAITS.reduce((sum, k, i) => sum + (brain.traits[k] ?? 0) * m.traits[i]!, 0));
+export function brainScores(tastes: BotTraits, elo: number, moves: BrainMove[]): number[] {
+  const t = tolerance(elo);
+  const h = humanWeight(elo);
+  return moves.map((m) => h * m.human - m.loss / t + BOT_TRAITS.reduce((sum, k, i) => sum + (tastes[k] ?? 0) * m.traits[i]!, 0));
 }
 
 export function softmax(scores: number[]): number[] {
@@ -178,9 +169,9 @@ export function softmax(scores: number[]): number[] {
 }
 
 /** The bot's move, drawn from its chances */
-export function pickBrainMove(brain: BotBrain, elo: number, fen: string, moves: BrainMove[], random = Math.random): BrainMove | null {
+export function pickBrainMove(tastes: BotTraits, elo: number, moves: BrainMove[], random = Math.random): BrainMove | null {
   if (!moves.length) return null;
-  const chances = softmax(brainScores(brain, elo, phaseOf(fen), moves));
+  const chances = softmax(brainScores(tastes, elo, moves));
   let roll = random();
   for (let i = 0; i < moves.length; i++) if ((roll -= chances[i]!) <= 0) return moves[i]!;
   return moves[moves.length - 1]!;
@@ -192,84 +183,40 @@ export function pickBrainMove(brain: BotBrain, elo: number, fen: string, moves: 
 
 /** One position of a game to learn from: the moves there were, and the one played */
 export interface Lesson {
-  phase: Phase;
   moves: BrainMove[];
   played: number;
 }
 
-export interface Mark {
-  /** Share of the moves guessed (its likeliest move is the one played) */
-  guessed: number;
-  /** Mean ln-likelihood of the moves played: closer to 0 is better */
-  fit: number;
-}
-
-export function markOf(brain: BotBrain, elo: number, lessons: Lesson[]): Mark {
-  let hits = 0;
-  let fit = 0;
-  for (const l of lessons) {
-    const p = softmax(brainScores(brain, elo, l.phase, l.moves));
-    if (p.indexOf(Math.max(...p)) === l.played) hits++;
-    fit += Math.log(Math.max(1e-9, p[l.played]!));
-  }
-  const n = Math.max(1, lessons.length);
-  return { guessed: hits / n, fit: fit / n };
-}
-
-const PHASES: Phase[] = ["opening", "middle", "end"];
-/** The level whose tolerance is `t` centipawns */
-function eloOfTolerance(t: number): number {
-  let lo = 400;
-  let hi = 3200;
-  for (let i = 0; i < 24; i++) {
-    const mid = (lo + hi) / 2;
-    if (tolerance(mid) > t) lo = mid;
-    else hi = mid;
-  }
-  return (lo + hi) / 2;
-}
-
 /**
- * Trains the brain on a batch of positions, starting from what it is: few games move it a little,
- * many games move it for good (a pull towards the present sliders, worth a fixed number of
- * positions). Gradient descent (Adam) on 15 numbers; the level is learned too, by phase.
- * `pause` runs between rounds: a big lesson takes seconds, the server has players to answer.
+ * Its tastes after seeing someone play: a pull towards the present ones, stronger
+ * with the games already learned (`games`), so that the last one does not erase the others. Gradient descent
+ * (Adam). How well the person plays is fitted along with the rest, then left out: otherwise a
+ * strong or careless player would pass for one with odd tastes.
  */
-export async function learn(
-  brain: BotBrain,
-  elo: number,
-  lessons: Lesson[],
-  { rounds = 250, pause }: { rounds?: number; pause?: () => Promise<void> } = {},
-): Promise<{ brain: BotBrain; elo: number }> {
-  if (!lessons.length) return { brain, elo };
+export function learn(tastes: BotTraits, elo: number, lessons: Lesson[], games = 0, rounds = 200): BotTraits {
+  if (!lessons.length) return tastes;
   const nT = BOT_TRAITS.length;
-  // [humanity, ln(1/tolerance) by phase, traits]
-  const start = [
-    humanWeight(brain, elo),
-    ...PHASES.map((p) => Math.log(100 / tolerance(phaseElo(brain, elo, p)))),
-    ...BOT_TRAITS.map((t) => brain.traits[t] ?? 0),
-  ];
-  const spread = [0.35, 0.5, 0.5, 0.5, ...BOT_TRAITS.map(() => 0.8)];
+  // [weight of the habits of people, ln(1/tolerance), tastes]
+  const start = [humanWeight(elo), Math.log(100 / tolerance(elo)), ...BOT_TRAITS.map((t) => tastes[t] ?? 0)];
+  const spread = [0.35, 0.8, ...BOT_TRAITS.map(() => openness(games))];
   const w = [...start];
   const m = w.map(() => 0);
   const v = w.map(() => 0);
   for (let round = 1; round <= rounds; round++) {
-    await pause?.();
     const g = w.map((x, i) => (x - start[i]!) / (spread[i]! * spread[i]!));
+    const care = Math.exp(w[1]!);
     for (const l of lessons) {
-      const k = 1 + PHASES.indexOf(l.phase);
-      const care = Math.exp(w[k]!);
       const p = softmax(l.moves.map((x) => {
         let s = w[0]! * x.human - (care * x.loss) / 100;
-        for (let i = 0; i < nT; i++) s += w[4 + i]! * x.traits[i]!;
+        for (let i = 0; i < nT; i++) s += w[2 + i]! * x.traits[i]!;
         return s;
       }));
       l.moves.forEach((x, j) => {
         const d = p[j]! - (j === l.played ? 1 : 0);
         if (Math.abs(d) < 1e-6) return;
         g[0]! += d * x.human;
-        g[k]! -= (d * care * x.loss) / 100;
-        for (let i = 0; i < nT; i++) g[4 + i]! += d * x.traits[i]!;
+        g[1]! -= (d * care * x.loss) / 100;
+        for (let i = 0; i < nT; i++) g[2 + i]! += d * x.traits[i]!;
       });
     }
     const lr = 0.06 * (1 - round / (rounds + 1)) + 0.005;
@@ -279,18 +226,5 @@ export async function learn(
       w[i]! -= (lr * (m[i]! / (1 - 0.9 ** round))) / (Math.sqrt(v[i]! / (1 - 0.999 ** round)) + 1e-8);
     }
   }
-  const levels = PHASES.map((_, i) => eloOfTolerance(100 / Math.exp(w[1 + i]!)));
-  const count = PHASES.map((p) => lessons.filter((l) => l.phase === p).length);
-  const level = levels.reduce((s, e, i) => s + e * count[i]!, 0) / lessons.length;
-  const nextElo = Math.round(Math.max(400, Math.min(2800, level)) / 10) * 10;
-  const clamp = (x: number, max: number) => Math.max(-max, Math.min(max, x));
-  return {
-    elo: nextElo,
-    brain: {
-      ...brain,
-      humanity: Math.round(Math.max(0, Math.min(2, w[0]! / humanWeight({ ...brain, humanity: 1 }, nextElo))) * 100) / 100,
-      phases: Object.fromEntries(PHASES.map((p, i) => [p, Math.round(clamp(levels[i]! - nextElo, 600) / 10) * 10])) as BotBrain["phases"],
-      traits: Object.fromEntries(BOT_TRAITS.map((t, i) => [t, Math.round(clamp(w[4 + i]!, TRAIT_MAX) * 100) / 100])),
-    },
-  };
+  return Object.fromEntries(BOT_TRAITS.map((t, i) => [t, Math.round(Math.max(-TRAIT_MAX, Math.min(TRAIT_MAX, w[2 + i]!)) * 100) / 100]));
 }
