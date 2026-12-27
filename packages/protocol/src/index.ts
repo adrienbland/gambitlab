@@ -249,6 +249,8 @@ export const ArenaRequestSchema = z.object({
   players: z.array(ContestantSchema).min(2).max(8),
   /** Games between each pair, colours in turn */
   games: z.number().int().min(1).max(20),
+  /** Off: for fun, the bots keep nothing of it */
+  counts: z.boolean().default(true),
 });
 export type ArenaRequest = z.infer<typeof ArenaRequestSchema>;
 export const ARENA_MAX_GAMES = 60;
@@ -279,8 +281,20 @@ export interface BotRun {
   progress: number;
   at: number;
   error?: string;
+  /** False: for fun, nothing kept */
+  counts?: boolean;
   players: ArenaPlayer[];
   games: ArenaGame[];
+}
+/** A friend sends one of their bots to be played */
+export interface BotInvite {
+  id: string;
+  /** Who sent it */
+  from: string;
+  bot: MadeBot;
+  /** Chosen by who sent it */
+  counts: boolean;
+  at: number;
 }
 export interface BotsState {
   mine: MadeBot[];

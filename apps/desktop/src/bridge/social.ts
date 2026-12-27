@@ -1,3 +1,4 @@
+import type { BotInvite } from "@gambitlab/protocol";
 import { authed } from "./account";
 
 /** Same shapes as the server (apps/server/src/social.ts). */
@@ -36,6 +37,8 @@ export interface SocialState {
   outgoing: SocialPerson[];
   blocked: SocialPerson[];
   invites: SocialInvite[];
+  /** Bots sent by friends, to be played */
+  botInvites?: BotInvite[];
 }
 export interface ChatMessage {
   id: number;

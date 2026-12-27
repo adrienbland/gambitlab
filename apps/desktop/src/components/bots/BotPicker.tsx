@@ -3,6 +3,7 @@ import { ChevronRight, Plus, Sparkles } from "lucide-react";
 import { BOT_PLAYSTYLE_CATALOG, type BotPlaystyle, type MadeBot } from "@gambitlab/protocol";
 import { fetchBots, refOf, type MadeRef } from "../../bridge/bots";
 import { BotFace } from "./BotFace";
+import { CountsSwitch } from "./Counts";
 import type { BotsView } from "./BotsScreen";
 import { describe } from "./traits";
 import { BotPortrait } from "./BotPortrait";
@@ -23,7 +24,12 @@ export function BotPicker({
   serverUrl,
   onMade,
   onWorkshop,
+  counts,
+  onCounts,
 }: {
+  /** With a made bot: whether the game counts */
+  counts: boolean;
+  onCounts: (counts: boolean) => void;
   /** The bot made by a player that is chosen, instead of a resident */
   made: MadeRef | null;
   /** null: signed out, no bots of their own */
@@ -79,6 +85,8 @@ export function BotPicker({
         </div>
         )}
       </div>
+
+      {made && (own?.learning === false ? <p className="text-sm text-zinc-400">Son apprentissage est en pause : cette partie ne comptera pas.</p> : <CountsSwitch value={counts} onChange={onCounts} />)}
 
       <div className="grid grid-cols-7 gap-1.5" role="radiogroup" aria-label="Personnage">
         {(Object.keys(PERSONAS) as BotPlaystyle[]).map((s) => (

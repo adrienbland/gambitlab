@@ -27,6 +27,7 @@ import {
   GameReviewRequestSchema,
   type AICoachExplainResponse,
   type BatchScanResponse,
+  type BotInvite,
   type BotMoveResponse,
   type ChessComProfileResponse,
   type EngineAnalyzeResponse,
@@ -448,6 +449,7 @@ const social = registerSocialRoutes(app, {
       : null;
   },
   onReport: (detail) => monitor.record({ kind: "message_report", detail }),
+  botInvites: (me): BotInvite[] => bots.invitesFor(me),
 });
 const titles = registerTitleRoutes(app, { accounts });
 const bots = registerBotRoutes(app, {

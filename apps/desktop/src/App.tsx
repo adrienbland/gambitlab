@@ -54,6 +54,8 @@ import { askCoach } from "@gambitlab/ai-coach";
 import {
   BOT_MIN_PLIES,
   BOT_PLAYSTYLE_CATALOG,
+  levelOf,
+  type BotInvite,
   type BotPlaystyle,
   type BotMoveResponse,
   type CriticalBlunderPuzzle,
@@ -97,7 +99,7 @@ import { botLabel, personaOf } from "./components/bots/personas";
 import { BotFace } from "./components/bots/BotFace";
 import { BotsScreen, type BotsView } from "./components/bots/BotsScreen";
 import { AfterGame, type AfterGameState } from "./components/bots/AfterGame";
-import { eloOfRef, refOf, teachBot, type MadeRef } from "./bridge/bots";
+import { answerBot, eloOfRef, refOf, teachBot, type MadeRef } from "./bridge/bots";
 import { useKeyboardLights, type LitGame } from "./bridge/lights";
 import { LessonsScreen, type LessonsView } from "./components/lessons/LessonsScreen";
 import { TrainingScreen } from "./components/TrainingScreen";
@@ -213,6 +215,8 @@ interface BotMatch {
   playstyle: BotPlaystyle;
   /** A bot made by a player */
   made?: MadeRef;
+  /** False: for fun, that bot keeps nothing of the game */
+  counts?: false;
   minutes: number;
   increment: number;
   hints: boolean;
@@ -1085,7 +1089,7 @@ export function App() {
         playerResult: end?.result,
         playerColor: m.humanColor,
         inProgress: !end,
-        bot: { elo: m.elo, playstyle: m.playstyle, ...(m.made ? { made: m.made.id, look: m.made.look, level: m.made.level } : {}) },
+        bot: { elo: m.elo, playstyle: m.playstyle, ...(m.made ? { made: m.made.id, look: m.made.look, level: m.made.level, ...(m.counts === false ? { counts: false as const } : {}) } : {}) },
         clocks:
           m.minutes > 0 && clocksRef.current.whiteMs !== null && clocksRef.current.blackMs !== null
             ? {
@@ -1107,6 +1111,7 @@ export function App() {
   const teach = (m: BotMatch, result: PlayerResult) => {
     const made = m.made!;
     const t = matchTree.current;
+    if (m.counts === false) return setAfterGame({ game: m.id, bot: made, error: "Partie pour le fun : rien ne change pour lui." });
     if (t.getMainlineNodes().length < BOT_MIN_PLIES) return setAfterGame({ game: m.id, bot: made, error: "Partie trop courte : il n'a rien pu apprendre." });
     if (t.root.fen !== INITIAL_FEN) return setAfterGame({ game: m.id, bot: made, error: "Il n'apprend que des parties qui partent de la position normale." });
     const pgn = t.toPgn();
@@ -1224,7 +1229,7 @@ export function App() {
   const storyHints = useRef(0);
   const startMatch = (
     color: Side | "random",
-    opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean; story?: StoryBotLevel; made?: MadeRef | null } = {},
+    opts: { fen?: string; resume?: SavedGameRecord; demo?: boolean; story?: StoryBotLevel; made?: MadeRef | null; counts?: boolean } = {},
   ) => {
     const saved = opts.resume;
     const story = opts.story;
@@ -1248,6 +1253,7 @@ export function App() {
       startedAt: saved?.timestamp ?? now,
       humanColor,
       ...(made ? { made } : {}),
+      ...(made && !(saved ? savedBot?.counts !== false : (opts.counts ?? settings.botCounts !== false)) ? { counts: false as const } : {}),
       elo: saved?.bot?.elo ?? (made ? eloOfRef(made) : settings.botElo),
       playstyle: saved?.bot?.playstyle ?? settings.botPlaystyle,
       // A resumed game keeps the time each side had after the last move
@@ -2251,7 +2257,7 @@ export function App() {
         <PlayerBar
           {...common}
           name={isBot ? (match.story?.opponentName ?? match.made?.name ?? personaOf(match.playstyle).name) : myName}
-          subtitle={isBot ? (match.story ? `Histoire · ${MODE_LABEL[match.story.mode]}` : match.made ? `Niveau ${match.made.level}` : `${match.elo} Elo`) : undefined}
+          subtitle={isBot ? (match.story ? `Histoire · ${MODE_LABEL[match.story.mode]}` : match.made ? `Niveau ${match.made.level}${match.counts === false ? ", pour le fun" : ""}` : `${match.elo} Elo`) : undefined}
           title={isBot ? null : account?.title}
           avatar={
             isBot ? (
@@ -2579,7 +2585,7 @@ export function App() {
             onClose: () => setClosedEnd(endKey),
             rematch: match.story
               ? { label: "Rejouer le niveau", run: () => startMatch("white", { story: match.story }) }
-              : { label: "Revanche", run: () => startMatch(opposite(match.humanColor), { made: match.made ?? null }) },
+              : { label: "Revanche", run: () => startMatch(opposite(match.humanColor), { made: match.made ?? null, counts: match.counts !== false }) },
           }
         : room
           ? {
@@ -2898,12 +2904,15 @@ export function App() {
     for (const i of social.invites) {
       if (!before.invites.some((x) => x.id === i.id)) void notify(`${i.from.name} t'invite à jouer`, i.modeName ? `Mode ${i.modeName}` : `Salle ${i.roomCode}`);
     }
+    for (const i of social.botInvites ?? []) {
+      if (!before.botInvites?.some((x) => x.id === i.id)) void notify(`${i.from} t'envoie son bot`, `${i.bot.name}, niveau ${levelOf(i.bot.xp)}`);
+    }
     for (const p of social.incoming) {
       if (!before.incoming.some((x) => x.id === p.id)) void notify("Demande d'ami", `${p.name} veut être ton ami`);
     }
   }, [social]);
   const socialBadge = social
-    ? social.incoming.length + social.invites.length + social.friends.reduce((n, f) => n + f.unread, 0)
+    ? social.incoming.length + social.invites.length + (social.botInvites?.length ?? 0) + social.friends.reduce((n, f) => n + f.unread, 0)
     : 0;
   const [msgToast, setMsgToast] = useState<{ id: string; name: string; avatar: string; color: string; photo?: string | null; count: number } | null>(null);
   const [chatTarget, setChatTarget] = useState<string | null>(null);
@@ -2967,6 +2976,21 @@ export function App() {
     setChatTarget(null);
     joinRoom(inv.roomCode);
   };
+  const inGame = room?.status === "active" || room?.status === "waiting" || (screen === "bot_match" && !matchEnd);
+  const [botInviteError, setBotInviteError] = useState<string | null>(null);
+  const answerBotInvite = (inv: BotInvite, play: boolean) => {
+    setBotInviteError(null);
+    setSocial((st) => st && { ...st, botInvites: st.botInvites?.filter((x) => x.id !== inv.id) });
+    // Played once it is taken: a bot kept private is only open to who took it
+    void answerBot(serverUrl, inv.id, play).then(
+      () => play && (setFriendsOpen(false), setChatTarget(null), startMatch("random", { made: refOf(inv.bot), counts: inv.counts })),
+      (e: unknown) => {
+        // Still there: it can be answered again
+        setSocial((st) => st && { ...st, botInvites: [inv, ...(st.botInvites ?? []).filter((x) => x.id !== inv.id)] });
+        setBotInviteError(e instanceof Error ? e.message : "Le serveur n'a pas répondu. Réessaie.");
+      },
+    );
+  };
   const sendChallenge = () => {
     const f = challenge;
     if (!f) return;
@@ -3001,6 +3025,9 @@ export function App() {
           docked={!phone}
           openChat={chatTarget}
           onAnswerInvite={answerInvite}
+          onBot={answerBotInvite}
+          botError={botInviteError}
+          inGame={inGame}
           onProfile={(f) =>
             void fetchFriendProfile(serverUrl, f.id).then(
               (p) => {
@@ -3080,6 +3107,10 @@ export function App() {
             void dismissInvite(serverUrl, i.id).catch(() => {});
           }}
           onJoin={(i) => answerInvite(i, true)}
+          // A bot can wait: not in the middle of a game, and only once on screen
+          bots={inGame || friendsOpen ? [] : (social.botInvites ?? [])}
+          onBot={answerBotInvite}
+          botError={botInviteError}
         />
       )}
       {challenge && (
@@ -3469,6 +3500,8 @@ export function App() {
                 serverUrl={account ? serverUrl : null}
                 onMade={(b) => update({ botMade: b })}
                 onWorkshop={openBots}
+                counts={settings.botCounts !== false}
+                onCounts={(botCounts) => update({ botCounts })}
                 human={health?.maiaAvailable ? !!settings.botHuman : null}
                 onHuman={(botHuman) => update({ botHuman })}
               />
@@ -3836,6 +3869,9 @@ export function App() {
             if (settings.botMade?.id === id) update({ botMade: null });
           }}
           onAnalyse={(pgn) => void openReview(pgn)}
+          counts={settings.botCounts !== false}
+          onCounts={(botCounts) => update({ botCounts })}
+          people={social?.friends ?? null}
         />
       )}
 
@@ -4261,7 +4297,7 @@ export function App() {
                       >
                         Voir le bilan
                       </Btn>
-                      <Btn onClick={() => startMatch(opposite(match.humanColor))}>
+                      <Btn onClick={() => startMatch(opposite(match.humanColor), { made: match.made ?? null, counts: match.counts !== false })}>
                         <RotateCcw className="w-4 h-4" /> Revanche
                       </Btn>
                     </div>

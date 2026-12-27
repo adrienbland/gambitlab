@@ -16,6 +16,7 @@ import {
   type ArenaRequest,
   type BotDay,
   type BotGameInput,
+  type BotInvite,
   type BotLesson,
   type BotMemory,
   type BotMoveResponse,
@@ -52,6 +53,9 @@ const MISTAKE = 200;
 const DECIDED = 500;
 /** What a tournament gives at most: as much as one game lost against a person */
 const ARENA_FULL = 6;
+/** A bot sent to a friend waits that long, and may be played until then */
+const INVITE_MS = 7 * 86_400_000;
+const MAX_INVITES = 40;
 
 interface BotRow {
   id: string;
@@ -81,6 +85,8 @@ type Record3 = MadeBot["record"];
 export interface BotsApi {
   /** The move of a made bot, for whoever may play it; null when there is no such bot for them */
   move: (userId: string | null, id: string, fen: string, movesSan: string[]) => Promise<BotMoveResponse> | null;
+  /** Bots sent by friends that wait for an answer */
+  invitesFor: (userId: string) => BotInvite[];
 }
 
 /** The moves of a standard game, from the usual position; null otherwise */
@@ -134,6 +140,13 @@ export function registerBotRoutes(
       status TEXT NOT NULL, input TEXT NOT NULL, result TEXT NOT NULL, error TEXT, at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS bot_runs_user ON bot_runs(user_id, at);
+    CREATE TABLE IF NOT EXISTS bot_invites (
+      id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+      to_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      counts INTEGER NOT NULL, taken INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL,
+      UNIQUE (bot_id, to_id)
+    );
+    CREATE INDEX IF NOT EXISTS bot_invites_to ON bot_invites(to_id);
     -- Stopped halfway by an update of the server: start again
     UPDATE bot_runs SET status = 'waiting' WHERE status = 'running';
   `);
@@ -156,6 +169,13 @@ export function registerBotRoutes(
     next: db.prepare("SELECT * FROM bot_runs WHERE status = 'waiting' ORDER BY at LIMIT 1"),
     addRun: db.prepare("INSERT INTO bot_runs (id, user_id, status, input, result, at) VALUES (?, ?, 'waiting', ?, ?, ?)"),
     setRun: db.prepare("UPDATE bot_runs SET status = ?, result = ?, error = ? WHERE id = ?"),
+    invite: db.prepare("SELECT * FROM bot_invites WHERE bot_id = ? AND to_id = ? AND at > ?"),
+    invitesTo: db.prepare("SELECT * FROM bot_invites WHERE to_id = ? AND taken = 0 AND at > ? ORDER BY at DESC LIMIT 10"),
+    invitesOf: db.prepare("SELECT COUNT(*) FROM bot_invites i JOIN bots b ON b.id = i.bot_id WHERE b.user_id = ? AND i.at > ?").pluck(),
+    send: db.prepare("INSERT OR REPLACE INTO bot_invites (id, bot_id, to_id, counts, at) VALUES (?, ?, ?, ?, ?)"),
+    take: db.prepare("UPDATE bot_invites SET taken = 1 WHERE id = ?"),
+    refuse: db.prepare("DELETE FROM bot_invites WHERE id = ?"),
+    oldInvites: db.prepare("DELETE FROM bot_invites WHERE at <= ?"),
     trimRuns: db.prepare(
       "DELETE FROM bot_runs WHERE user_id = ? AND status NOT IN ('waiting', 'running') AND id NOT IN (SELECT id FROM bot_runs WHERE user_id = ? ORDER BY at DESC LIMIT ?)",
     ),
@@ -165,7 +185,16 @@ export function registerBotRoutes(
   const recordOf = (r: BotRow) => JSON.parse(r.record) as Record3;
   const trapsOf = (r: BotRow) => JSON.parse(r.traps) as BotTrap[];
 
-  const mayUse = (me: string, r: BotRow | undefined): r is BotRow => !!r && (r.user_id === me || (parse(r).shared && areFriends(me, r.user_id)));
+  interface InviteRow {
+    id: string;
+    bot_id: string;
+    to_id: string;
+    counts: number;
+    taken: number;
+    at: number;
+  }
+  const inviteOf = (me: string, r: BotRow) => q.invite.get(r.id, me, Date.now() - INVITE_MS) as InviteRow | undefined;
+  const mayUse = (me: string, r: BotRow | undefined): r is BotRow => !!r && (r.user_id === me || (areFriends(me, r.user_id) && (parse(r).shared || !!inviteOf(me, r))));
   const mine = (me: string, id: string): BotRow => {
     const r = q.get.get(id) as BotRow | undefined;
     if (!r || r.user_id !== me) throw err(404, "Ce bot n'existe plus.");
@@ -194,6 +223,12 @@ export function registerBotRoutes(
     q.trimDays.run(id, id, MAX_DAYS);
   };
 
+  const invitesFor = (me: string): BotInvite[] =>
+    (q.invitesTo.all(me, Date.now() - INVITE_MS) as InviteRow[]).flatMap((i) => {
+      const r = q.get.get(i.bot_id) as BotRow;
+      return areFriends(me, r.user_id) ? [{ id: i.id, from: accounts.userOf(r.user_id)?.name ?? "", bot: show(r, me), counts: i.counts === 1 && parse(r).learning, at: i.at }] : [];
+    });
+
   /* ---------------------------------------------------------------------- The queue */
 
   /** The run at work: in memory, the page asks for it every second */
@@ -212,6 +247,7 @@ export function registerBotRoutes(
       progress: r.status === "done" ? 1 : (now?.progress ?? 0),
       at: r.at,
       ...(r.error ? { error: r.error } : {}),
+      ...((JSON.parse(r.input) as ArenaRequest).counts === false ? { counts: false } : {}),
       players,
       games: full ? games : games.map((g) => ({ ...g, moves: "" })),
     };
@@ -377,6 +413,7 @@ export function registerBotRoutes(
         gained[who]! += gameXp(result, played.sans.length);
       }
     }, state);
+    if (input.counts === false) return { players, games };
     // The bots of friends keep the result, but only those of whoever launched it grow: nobody trains a
     // friend's bot behind their back
     db.transaction(() => {
@@ -479,11 +516,35 @@ export function registerBotRoutes(
       const r = q.get.get(request.params.id) as BotRow | undefined;
       if (!mayUse(me, r)) throw err(404, "Ce bot n'existe plus.");
       if (!parse(r).learning) throw err(409, "Son apprentissage est en pause.");
+      // Only there because it was sent, for fun
+      if (r.user_id !== me && !parse(r).shared && inviteOf(me, r)?.counts === 0) throw err(409, "Partie pour le fun : rien ne change pour lui.");
       const { pgn, side, result } = request.body ?? {};
       if (typeof pgn !== "string" || (side !== "white" && side !== "black") || (result !== "win" && result !== "loss" && result !== "draw")) throw err(400, "Quelle partie ?");
       return teach(me, r, { pgn, side, result });
     },
   );
+
+  /** Sends it to a friend, who answers when they like */
+  app.post<{ Params: { id: string }; Body: { friendId?: unknown; counts?: unknown } }>(
+    "/api/bots/:id/invite",
+    { ...guard, config: { rateLimit: { max: 30, timeWindow: "10 minutes" } } },
+    async (request) => {
+      const me = userIdOf(request);
+      const r = mine(me, request.params.id);
+      const { friendId, counts } = request.body ?? {};
+      if (typeof friendId !== "string" || !areFriends(me, friendId)) throw err(403, "Tu ne peux l'envoyer qu'à tes amis.");
+      q.oldInvites.run(Date.now() - INVITE_MS);
+      if ((q.invitesOf.get(me, 0) as number) >= MAX_INVITES) throw err(429, "Beaucoup de défis attendent déjà une réponse.");
+      q.send.run(randomUUID(), r.id, friendId, counts === false ? 0 : 1, Date.now());
+      return { ok: true };
+    },
+  );
+  app.post<{ Params: { id: string }; Body: { take?: unknown } }>("/api/bots/invites/:id", guard, async (request) => {
+    const inv = invitesFor(userIdOf(request)).find((i) => i.id === request.params.id);
+    if (!inv) throw err(404, "Ce défi n'est plus là.");
+    (request.body?.take === true ? q.take : q.refuse).run(inv.id);
+    return { ok: true };
+  });
 
   app.post("/api/bots/arena", guard, async (request) => {
     const me = userIdOf(request);
@@ -526,6 +587,7 @@ export function registerBotRoutes(
   setTimeout(() => void work(), 5000).unref(); // what an update had interrupted
 
   return {
+    invitesFor,
     move: (userId, id, fen, movesSan) => {
       const r = q.get.get(id) as BotRow | undefined;
       return userId && mayUse(userId, r) ? fighterMove(analyze, maia, fighterOf(r), fen, movesSan) : null;

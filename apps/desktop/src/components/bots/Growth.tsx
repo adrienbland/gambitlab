@@ -19,7 +19,7 @@ export function LevelBar({ xp, color, from, className = "" }: { xp: number; colo
         <span className="text-zinc-100 whitespace-nowrap">
           Niveau <b className="font-display text-2xl text-white tabular-nums">{level}</b>
         </span>
-        <span className="text-xs text-zinc-400 tabular-nums text-right">{top ? "le plus haut, mais il apprend encore" : `encore ${nb(b - xp)}`}</span>
+        <span className="text-xs text-zinc-400 tabular-nums text-right">{top ? "le plus haut, mais il apprend encore" : `encore ${nb(b - xp)} pt${b - xp > 1 ? "s" : ""}`}</span>
       </span>
       <span className="relative block h-2 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-label="Vers le niveau suivant" aria-valuenow={Math.round(at(xp))}>
         <span className="bot-xp absolute inset-y-0 left-0 rounded-full" style={{ width: `${at(xp)}%`, background: color }} />

@@ -11,6 +11,9 @@ export const resetBot = (url: string, id: string) => send<MadeBot>(url, "POST", 
 export const deleteBot = (url: string, id: string) => send<{ ok: true }>(url, "DELETE", `/api/bots/${id}`);
 export const fetchMemory = (url: string, id: string) => authed<BotMemory>(url, `/api/bots/${id}/memory`);
 export const teachBot = (url: string, id: string, game: BotGameInput) => send<BotLesson>(url, "POST", `/api/bots/${id}/game`, game);
+/** Sends one's bot to a friend, to be played when they like */
+export const sendBot = (url: string, id: string, friendId: string, counts: boolean) => send<{ ok: true }>(url, "POST", `/api/bots/${id}/invite`, { friendId, counts });
+export const answerBot = (url: string, inviteId: string, take: boolean) => send<{ ok: true }>(url, "POST", `/api/bots/invites/${inviteId}`, { take });
 export const startArena = (url: string, request: ArenaRequest) => send<BotRun>(url, "POST", "/api/bots/arena", request);
 export const fetchRun = (url: string, id: string) => authed<BotRun>(url, `/api/bots/runs/${id}`);
 export const stopRun = (url: string, id: string) => send<{ ok: true }>(url, "DELETE", `/api/bots/runs/${id}`);

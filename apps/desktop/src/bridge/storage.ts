@@ -33,7 +33,7 @@ export interface SavedGameRecord {
   /** The player closed the "Reprendre ta partie" card; it comes back if the game is played again */
   resumeHidden?: boolean;
   /** made, look, level: a bot made by a player (its id, its face, its level that day) */
-  bot?: { elo: number; playstyle: BotPlaystyle; made?: string; look?: BotLook; level?: number };
+  bot?: { elo: number; playstyle: BotPlaystyle; made?: string; look?: BotLook; level?: number; counts?: false };
   /** Online opponent's profile picture (icon and colour), since 0.7.7 */
   opponentAvatar?: { avatar: string; color: string; photo?: string | null };
   /** Time left after the last move, to resume a game with its clocks */
@@ -81,6 +81,8 @@ export interface AppSettings {
   mpColor: "white" | "black" | "random";
   /** Human-like bots (Maia, server), when the level allows */
   botHuman?: boolean;
+  /** Games against and between made bots: they count (levels, results, learning) unless false */
+  botCounts?: boolean;
   /** Variant of the friend rooms */
   mpVariant?: "standard" | "kingofthehill" | "3check" | "horde";
   mpFen: string;

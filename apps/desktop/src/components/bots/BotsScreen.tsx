@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Loader2, Play, Plus, Swords } from "lucide-react";
+import { ChevronRight, Loader2, Play, Plus, Send, Swords } from "lucide-react";
 import { BOT_NATURES, levelOf, MAX_BOTS, type BotRun, type BotsState, type MadeBot } from "@gambitlab/protocol";
 import { fetchBots } from "../../bridge/bots";
+import type { SocialFriend } from "../../bridge/social";
 import type { BoardTheme } from "../Board2D";
 import { Btn } from "../ui";
 import { ArenaSetup, ArenaView, BotAvatar, nameOf, standings } from "./Arena";
 import { LevelBar } from "./Growth";
+import { CountsSwitch } from "./Counts";
+import { SendBot } from "./SendBot";
 import { colorOf } from "./BotFace";
 import { Editor } from "./Editor";
 import { Imprint } from "./Imprint";
@@ -29,6 +32,9 @@ export function BotsScreen({
   onSaved,
   onGone,
   onAnalyse,
+  counts,
+  onCounts,
+  people,
 }: {
   serverUrl: string;
   theme: BoardTheme;
@@ -40,7 +46,13 @@ export function BotsScreen({
   onSaved: (b: MadeBot) => void;
   onGone: (id: string) => void;
   onAnalyse: (pgn: string) => void;
+  /** Whether the next games count */
+  counts: boolean;
+  onCounts: (counts: boolean) => void;
+  /** Friends a bot can be sent to; null: not known yet */
+  people: SocialFriend[] | null;
 }) {
+  const [sending, setSending] = useState<MadeBot | null>(null);
   const [state, setState] = useState<BotsState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<Entry>(() => entryNow() ?? { ...(start ?? { at: "list" as const }), steps: 0 });
@@ -101,6 +113,9 @@ export function BotsScreen({
           phone={phone}
           onSaved={put}
           onPlay={onPlay}
+          counts={counts}
+          onCounts={onCounts}
+          onSend={setSending}
           onGone={() => {
             if (bot) {
               setState((s) => s && { ...s, mine: s.mine.filter((x) => x.id !== bot.id) });
@@ -111,13 +126,14 @@ export function BotsScreen({
         />
       );
     }
-    if (view.at === "arena") return <ArenaSetup serverUrl={serverUrl} mine={state.mine} friends={state.friends} rival={view.rival} onRun={(r) => (addRun(r), go({ at: "run", id: r.id }, true))} />;
+    if (view.at === "arena") return <ArenaSetup serverUrl={serverUrl} mine={state.mine} friends={state.friends} counts={counts} onCounts={onCounts} rival={view.rival} onRun={(r) => (addRun(r), go({ at: "run", id: r.id }, true))} />;
     if (view.at === "run") return <ArenaView key={view.id} serverUrl={serverUrl} id={view.id} theme={theme} notation={notation} onAnalyse={onAnalyse} onDone={() => void load()} onAgain={() => go({ at: "arena" })} />;
-    return <Home state={state} go={go} onPlay={onPlay} />;
+    return <Home state={state} go={go} onPlay={onPlay} counts={counts} onCounts={onCounts} onSend={people?.length ? setSending : undefined} />;
   };
   return (
     <main ref={root} className={`${view.at === "bot" || view.at === "new" ? "max-w-7xl" : "max-w-6xl"} w-full mx-auto px-4 lg:px-6 py-4 lg:py-8`}>
       {body()}
+      {sending && <SendBot serverUrl={serverUrl} bot={sending} friends={people ?? []} counts={counts} onCounts={onCounts} onClose={() => setSending(null)} />}
     </main>
   );
 }
@@ -127,7 +143,7 @@ const EXAMPLE = {
   tastes: { attack: 2.2, checks: 1.2, sacrifice: 2.6, trades: -2, pawns: 0.8, flanks: 1.4, center: 0.6, develop: 1.5, queen: 0.9, retreat: -2.4, king: -1 },
 };
 
-function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => void; onPlay: (b: MadeBot) => void }) {
+function Home({ state, go, onPlay, counts, onCounts, onSend }: { state: BotsState; go: (v: BotsView) => void; onPlay: (b: MadeBot) => void; counts: boolean; onCounts: (v: boolean) => void; onSend?: (b: MadeBot) => void }) {
   const { mine, friends } = state;
   const arenas = state.runs;
   if (!mine.length && !friends.length)
@@ -158,10 +174,17 @@ function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => vo
           </Btn>
         </div>
       </header>
+      <section className="!mt-5 rounded-2xl bg-zinc-900/80 border border-white/10 p-3 sm:px-4 grid sm:grid-cols-[minmax(0,1fr)_16rem] items-center gap-2 sm:gap-6">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Tes prochaines parties</h2>
+          <p className="text-xs text-zinc-400">{counts ? "Points, résultats et apprentissage sont gardés." : "Rien ne change : ni points, ni résultats, ni apprentissage."}</p>
+        </div>
+        <CountsSwitch value={counts} onChange={onCounts} hint={false} />
+      </section>
       {mine.length > 0 && (
         <section className="grid md:grid-cols-2 gap-4">
           {mine.map((b) => (
-            <BotCard key={b.id} bot={b} onOpen={() => go({ at: "bot", id: b.id })} onPlay={() => onPlay(b)} />
+            <BotCard key={b.id} bot={b} onOpen={() => go({ at: "bot", id: b.id })} onPlay={() => onPlay(b)} onSend={onSend && (() => onSend(b))} />
           ))}
         </section>
       )}
@@ -194,7 +217,7 @@ function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => vo
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-white truncate">{live ? `En cours, ${pct(r.progress)}` : r.status === "done" && best ? `${nameOf(best.player)} gagne` : "Arrêté"}</span>
                       <span className="block text-xs text-zinc-400">
-                        {many(table.length, "bot")}, {new Date(r.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}
+                        {many(table.length, "bot")}{r.counts === false ? ", pour le fun" : ""}, {new Date(r.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}
                       </span>
                     </span>
                     <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white" />
@@ -209,7 +232,7 @@ function Home({ state, go, onPlay }: { state: BotsState; go: (v: BotsView) => vo
   );
 }
 
-function BotCard({ bot, onOpen, onPlay, onDuel }: { bot: MadeBot; onOpen?: () => void; onPlay: () => void; /** Sends one of the player's bots against it */ onDuel?: () => void }) {
+function BotCard({ bot, onOpen, onPlay, onDuel, onSend }: { bot: MadeBot; onOpen?: () => void; onPlay: () => void; /** Sends one of the player's bots against it */ onDuel?: () => void; /** One's own: sends it to a friend */ onSend?: () => void }) {
   const c = colorOf(bot.look.color);
   const score = add(bot.record.owner, bot.record.friends, bot.record.bots);
   return (
@@ -230,6 +253,11 @@ function BotCard({ bot, onOpen, onPlay, onDuel }: { bot: MadeBot; onOpen?: () =>
           <Btn kind="ivory" className="!py-2" onClick={onPlay}>
             <Play className="w-4 h-4" /> {bot.xp || !onOpen ? "Jouer" : "Première partie"}
           </Btn>
+          {onSend && (
+            <Btn className="!py-2" onClick={onSend}>
+              <Send className="w-4 h-4" /> Envoyer
+            </Btn>
+          )}
           {onDuel && (
             <Btn className="!py-2" onClick={onDuel}>
               <Swords className="w-4 h-4" /> Défier

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { AccountsApi } from "./accounts.js";
 import { profileInsights, type ProfileGameLike } from "@gambitlab/chess-core";
-import { BotLookSchema, parseHandle, type FriendProfileResponse, type PuzzleStats, type SharedGame } from "@gambitlab/protocol";
+import { BotLookSchema, parseHandle, type BotInvite, type FriendProfileResponse, type PuzzleStats, type SharedGame } from "@gambitlab/protocol";
 import { parisDate, previousDay } from "./puzzles.js";
 import { storySummary, type Save } from "./titles.js";
 
@@ -54,6 +54,8 @@ export interface SocialState {
   outgoing: SocialPerson[];
   blocked: SocialPerson[];
   invites: SocialInvite[];
+  /** Bots sent by friends, to be played */
+  botInvites?: BotInvite[];
 }
 export interface ChatMessage {
   id: number;
@@ -75,11 +77,13 @@ export function registerSocialRoutes(
     accounts,
     roomInfo,
     onReport,
+    botInvites,
   }: {
     accounts: AccountsApi;
     /** The room exists and is waiting for a player */
     roomInfo: (code: string) => { roomCode: string; modeName?: string } | null;
     onReport: (detail: string) => void;
+    botInvites: (me: string) => BotInvite[];
   },
 ): { areFriends: (a: string, b: string) => boolean; friendsOf: (id: string) => string[] } {
   const { db, requireUser, userIdOf } = accounts;
@@ -201,6 +205,7 @@ export function registerSocialRoutes(
       if (p) out.blocked.push(p);
     }
     out.friends.sort((x, y) => (x.status === "offline" ? 1 : 0) - (y.status === "offline" ? 1 : 0) || x.name.localeCompare(y.name));
+    out.botInvites = botInvites(me);
     out.invites = [...invites.values()].filter((i) => i.to === me && !blocked(me, i.from.id)).map(({ to: _to, ...i }) => i);
     return out;
   };

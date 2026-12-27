@@ -9,6 +9,7 @@ import { Btn, Slider } from "../ui";
 import { BotFace } from "./BotFace";
 import { BotPortrait } from "./BotPortrait";
 import { ScoreBar } from "./charts";
+import { CountsSwitch } from "./Counts";
 import { PERSONAS, personaOf } from "./personas";
 import { errText, many, nb, pct } from "./traits";
 
@@ -34,7 +35,7 @@ const half = (n: number) => String(n).replace(".", ",").replace("0,5", "½").rep
 
 type Entrant = Contestant & { key: string };
 
-export function ArenaSetup({ serverUrl, mine, friends, rival, onRun }: { serverUrl: string; mine: MadeBot[]; friends: MadeBot[]; /** A friend's bot to meet: only the player's champion is left to choose */ rival?: string; onRun: (r: BotRun) => void }) {
+export function ArenaSetup({ serverUrl, mine, friends, rival, counts, onCounts, onRun }: { serverUrl: string; mine: MadeBot[]; friends: MadeBot[]; /** A friend's bot to meet: only the player's champion is left to choose */ rival?: string; counts: boolean; onCounts: (v: boolean) => void; onRun: (r: BotRun) => void }) {
   const foe = friends.find((b) => b.id === rival);
   const [picks, setPicks] = useState<Entrant[]>(() => {
     const best = [...mine].sort((a, b) => b.xp - a.xp);
@@ -63,7 +64,7 @@ export function ArenaSetup({ serverUrl, mine, friends, rival, onRun }: { serverU
     setBusy(true);
     setError(null);
     try {
-      onRun(await startArena(serverUrl, { players: picks.map((p) => ("made" in p ? { made: p.made } : { playstyle: p.playstyle, elo: p.elo })), games: each }));
+      onRun(await startArena(serverUrl, { players: picks.map((p) => ("made" in p ? { made: p.made } : { playstyle: p.playstyle, elo: p.elo })), games: each, counts }));
     } catch (e) {
       setError(errText(e));
       setBusy(false);
@@ -81,7 +82,7 @@ export function ArenaSetup({ serverUrl, mine, friends, rival, onRun }: { serverU
     <div className="space-y-6">
       <header className="space-y-1">
         <h1 className="font-display text-3xl lg:text-4xl text-white">{foe ? `Duel contre ${foe.name}` : "Tournoi"}</h1>
-        <p className="text-zinc-400">{foe ? `Le bot de ${foe.owner}, niveau ${levelOf(foe.xp)}. Choisis lequel des tiens l'affronte, et regarde en direct. Le résultat s'écrit dans le journal des deux.` : "Choisis de deux à huit bots : chacun rencontre tous les autres, et tu regardes en direct. Tes bots y gagnent un peu d'expérience, mais c'est contre toi qu'ils apprennent."}</p>
+        <p className="text-zinc-400">{foe ? `Le bot de ${foe.owner}, niveau ${levelOf(foe.xp)}. Choisis lequel des tiens l'affronte, et regarde en direct. ${counts ? "Le tien gagne des points, et le résultat s'écrit dans le journal des deux." : "Pour le fun : rien ne change pour eux."}` : "Choisis de deux à huit bots : chacun rencontre tous les autres, et tu regardes en direct. " + (counts ? "Tes bots y gagnent quelques points, mais c'est contre toi qu'ils apprennent." : "Pour le fun : rien ne change pour eux.")}</p>
       </header>
       {mine.length > 0 && (
         <section className="space-y-2">
@@ -124,6 +125,7 @@ export function ArenaSetup({ serverUrl, mine, friends, rival, onRun }: { serverU
           <span className="tabular-nums text-center min-w-[7.5rem]"><b className="text-white">{each}</b> {each > 1 ? "parties" : "partie"}{foe ? "" : " par duel"}</span>
           <button type="button" aria-label="Plus de parties" disabled={each >= most} onClick={() => setEach(each + 1)} className="w-9 h-9 rounded-lg bg-zinc-800 grid place-items-center disabled:opacity-40"><Plus className="w-4 h-4" /></button>
         </div>
+        <CountsSwitch value={counts} onChange={onCounts} hint={false} className="w-full sm:w-56" />
         <div className="flex-1 min-w-[12rem] flex items-center justify-end gap-3">
           {error ? <span className="text-sm text-red-300" role="alert">{error}</span> : <span className="hidden sm:inline text-sm text-zinc-400 tabular-nums">{total && !foe ? many(total, "partie") : ""}</span>}
           <Btn kind="primary" className="flex-1 sm:flex-none !px-6" disabled={picks.length < 2 || busy} onClick={() => void start()}>
@@ -221,7 +223,7 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
             {live ? (duel ? "Duel en cours" : "Tournoi en cours") : run.status === "done" && winner ? (table[1]?.points === winner.points && table[1].w === winner.w ? "Égalité" : `${nameOf(winner.player)} gagne`) : run.status === "stopped" ? "Arrêté" : "Interrompu"}
           </h1>
           <p className="text-zinc-400">
-            {run.status === "waiting" ? "En file d'attente, ça commence bientôt." : `${nb(done)} ${done > 1 ? "parties jouées" : "partie jouée"} sur ${games.length}`}
+            {run.status === "waiting" ? "En file d'attente, ça commence bientôt." : `${nb(done)} ${done > 1 ? "parties jouées" : "partie jouée"} sur ${games.length}`}{run.counts === false ? ", pour le fun" : ""}
             {run.error ? ` ${run.error}` : ""}
           </p>
         </div>

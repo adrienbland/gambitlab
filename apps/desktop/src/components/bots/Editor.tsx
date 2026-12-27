@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Dices, Loader2, Play, RotateCcw, Save, Trash2, Undo2 } from "lucide-react";
+import { Dices, Loader2, Play, RotateCcw, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { BOT_NATURES, type BotMemory, type BotMoment, type BotNature, type MadeBot, type MadeBotInput } from "@gambitlab/protocol";
 import { deleteBot, fetchMemory, resetBot, saveBot } from "../../bridge/bots";
 import type { BoardTheme } from "../Board2D";
 import { Btn, INPUT, Toggle } from "../ui";
 import { BotFace, BOT_COLORS, colorOf, HATS, HEADS, ITEMS, randomLook } from "./BotFace";
+import { CountsSwitch } from "./Counts";
 import { Growth, LevelBar } from "./Growth";
 import { Imprint } from "./Imprint";
 import { Openings } from "./Openings";
@@ -36,6 +37,9 @@ export function Editor({
   phone,
   onSaved,
   onPlay,
+  counts,
+  onCounts,
+  onSend,
   onGone,
 }: {
   serverUrl: string;
@@ -46,6 +50,11 @@ export function Editor({
   phone: boolean;
   onSaved: (b: MadeBot, created?: boolean) => void;
   onPlay: (b: MadeBot) => void;
+  /** Whether the next games count */
+  counts: boolean;
+  onCounts: (counts: boolean) => void;
+  /** Sends it to a friend */
+  onSend: (b: MadeBot) => void;
   onGone: () => void;
 }) {
   const key = bot?.id ?? "new";
@@ -108,9 +117,15 @@ export function Editor({
         </Btn>
       )}
       {bot && !dirty && (
-        <Btn kind="ivory" className="flex-1 !py-3" disabled={busy} onClick={() => onPlay(bot)}>
-          <Play className="w-4 h-4" /> Jouer contre lui
-        </Btn>
+        <div className="flex-1 min-w-0 space-y-2">
+          <CountsSwitch value={counts} onChange={onCounts} />
+          <Btn kind="ivory" className="w-full !py-3" disabled={busy} onClick={() => onPlay(bot)}>
+            <Play className="w-4 h-4" /> Jouer contre lui
+          </Btn>
+          <Btn className="w-full !py-3" disabled={busy} onClick={() => onSend(bot)}>
+            <Send className="w-4 h-4" /> Envoyer défier un ami
+          </Btn>
+        </div>
       )}
     </div>
   );
