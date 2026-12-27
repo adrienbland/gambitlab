@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
 import type { BotLook } from "@gambitlab/protocol";
 import type { Mood } from "../story/chapter1";
 import { Eyes, Medallion, Mouth } from "../story/portraits";
+import { Bust, DARK_STEEL, Face, GOLD, INK, IVORY, SKIN, STEEL, Two, type Extra, type Head, type Item } from "./face-kit";
+import { MORE_HATS, MORE_HEADS, MORE_ITEMS } from "./more-faces";
 
 /**
  * The faces of the bots made by players: a head, a colour, a hat and an accessory, all drawn here
@@ -19,44 +20,22 @@ export const BOT_COLORS = {
   night: { label: "Nuit", bg: "#12162B", glow: "#3F4E9A", accent: "#8695F2" },
   violet: { label: "Violette", bg: "#1E1230", glow: "#6A3F9A", accent: "#B484F2" },
   rose: { label: "Rose", bg: "#2A1222", glow: "#9A3F72", accent: "#F07CB0" },
+  coral: { label: "Corail", bg: "#2C1513", glow: "#9A4A40", accent: "#FF8A7A" },
+  copper: { label: "Cuivre", bg: "#25150E", glow: "#7E4630", accent: "#C8764E" },
+  lemon: { label: "Citron", bg: "#26250C", glow: "#86822A", accent: "#F4E85A" },
+  lime: { label: "Citron vert", bg: "#19220A", glow: "#628226", accent: "#BEE63C" },
+  forest: { label: "Sapin", bg: "#0B1A12", glow: "#24583A", accent: "#3E9A62" },
+  lagoon: { label: "Lagon", bg: "#082022", glow: "#1F7A80", accent: "#3ED6D6" },
+  cobalt: { label: "Cobalt", bg: "#0B1530", glow: "#2A4CA8", accent: "#4C7DFF" },
+  lavender: { label: "Lavande", bg: "#201C2E", glow: "#7468A0", accent: "#CFC2FA" },
+  magenta: { label: "Magenta", bg: "#2A0A2A", glow: "#96308E", accent: "#F25AE4" },
+  coffee: { label: "Café", bg: "#1E1611", glow: "#5E4634", accent: "#A5815F" },
+  silver: { label: "Argent", bg: "#1C1F24", glow: "#636B78", accent: "#C3CBD6" },
+  shadow: { label: "Ombre", bg: "#08080A", glow: "#2E2E36", accent: "#62626E" },
   ivory: { label: "Ivoire", bg: "#2A2722", glow: "#8A8272", accent: "#E3D9C4" },
 } as const;
 export type BotColor = keyof typeof BOT_COLORS;
-export const colorOf = (id: string) => BOT_COLORS[id as BotColor] ?? BOT_COLORS.crimson;
-
-const INK = "#0E0E10";
-const IVORY = "#F2EDE3";
-const SKIN = "#E8C4A8";
-const STEEL = "#AEB4BD";
-const DARK_STEEL = "#6E757F";
-const GOLD = "#E5B93C";
-
-interface Head {
-  label: string;
-  group: "Le royaume" | "Les bêtes" | "Les créatures" | "Les machines" | "Les pièces";
-  /** Where a hat sits, and how wide it is */
-  top: number;
-  wide?: number;
-  eyes: { y: number; dx?: number; iris?: string; r?: number; brow?: string };
-  mouth?: { y: number; w?: number; color?: string } | null;
-  art: (accent: string) => ReactNode;
-  /** Drawn over the face */
-  front?: (accent: string) => ReactNode;
-}
-
-const Bust = ({ fill, collar }: { fill: string; collar?: string }) => (
-  <>
-    <path d="M26 206 Q32 154 100 148 Q168 154 174 206 Z" fill={fill} />
-    {collar && <path d="M74 152 L100 178 L126 152 Q100 160 74 152 Z" fill={collar} />}
-  </>
-);
-const Face = ({ fill = SKIN, r = 44, y = 98 }: { fill?: string; r?: number; y?: number }) => <circle cx="100" cy={y} r={r} fill={fill} />;
-const Two = ({ children }: { children: ReactNode }) => (
-  <>
-    {children}
-    <g transform="translate(200 0) scale(-1 1)">{children}</g>
-  </>
-);
+export const colorOf = (id: string) => pick<(typeof BOT_COLORS)[BotColor]>(BOT_COLORS, id, "crimson");
 
 export const HEADS: Record<string, Head> = {
   /* ------------------------------------------------------------------ The kingdom */
@@ -576,13 +555,9 @@ export const HEADS: Record<string, Head> = {
       </>
     ),
   },
+  ...MORE_HEADS,
 };
 
-interface Extra {
-  label: string;
-  /** A hat is drawn around (0, 0), the top of the skull; an accessory gets the head */
-  art: (accent: string) => ReactNode;
-}
 export const HATS: Record<string, Extra> = {
   none: { label: "Rien", art: () => null },
   crown: { label: "Couronne", art: (a) => <><path d="M-36 10 L-42 -22 L-20 -6 L0 -30 L20 -6 L42 -22 L36 10 Q0 0 -36 10 Z" fill={GOLD} stroke="#A87E1E" strokeWidth="2.500" strokeLinejoin="round" /><circle cy="-8" r="5" fill={a} /></> },
@@ -597,8 +572,9 @@ export const HATS: Record<string, Extra> = {
   flower: { label: "Fleur", art: (a) => <g transform="translate(30 4)"><g fill={a}><circle cy="-12" r="9" /><circle cx="11" cy="-4" r="9" /><circle cx="7" cy="9" r="9" /><circle cx="-7" cy="9" r="9" /><circle cx="-11" cy="-4" r="9" /></g><circle r="7" fill={GOLD} /></g> },
   laurel: { label: "Laurier", art: () => <g fill="#8CC06A">{[-1, 1].map((s) => [0, 1, 2, 3].map((i) => <ellipse key={`${s}${i}`} cx={s * (46 - i * 11)} cy={14 - i * 9} rx="11" ry="5" transform={`rotate(${s * (62 - i * 14)} ${s * (46 - i * 11)} ${14 - i * 9})`} />))}</g> },
   phones: { label: "Casque audio", art: (a) => <><path d="M-52 50 Q-56 -12 0 -12 Q56 -12 52 50" fill="none" stroke="#17171A" strokeWidth="9" /><rect x="-64" y="34" width="20" height="34" rx="9" fill={a} /><rect x="44" y="34" width="20" height="34" rx="9" fill={a} /></> },
+  ...MORE_HATS,
 };
-export const ITEMS: Record<string, { label: string; art: (h: Head, accent: string) => ReactNode }> = {
+export const ITEMS: Record<string, Item> = {
   none: { label: "Rien", art: () => null },
   glasses: { label: "Lunettes", art: ({ eyes: { y, dx = 17 } }) => <g fill="none" stroke={INK} strokeWidth="4.500"><circle cx={100 - dx} cy={y} r="14" /><circle cx={100 + dx} cy={y} r="14" /><path d={`M${100 - dx + 14} ${y} H${100 + dx - 14}`} /></g> },
   shades: { label: "Lunettes noires", art: ({ eyes: { y, dx = 17 } }) => <g fill="#0B0B0D"><path d={`M${100 - dx - 17} ${y - 10} H${100 + dx + 17} L${100 + dx + 13} ${y + 9} Q${100 + dx} ${y + 15} ${100 + 6} ${y + 2} H${100 - 6} Q${100 - dx} ${y + 15} ${100 - dx - 13} ${y + 9} Z`} /><path d={`M${100 - dx - 8} ${y - 5} l8 0 l-7 9 Z M${100 + dx - 6} ${y - 5} l8 0 l-7 9 Z`} fill="#FFF" opacity=".35" /></g> },
@@ -611,9 +587,13 @@ export const ITEMS: Record<string, { label: string; art: (h: Head, accent: strin
   medal: { label: "Médaille", art: (_h, a) => <><path d="M78 150 L100 178 L122 150" stroke={a} strokeWidth="9" fill="none" /><circle cx="100" cy="182" r="14" fill={GOLD} stroke="#A87E1E" strokeWidth="2.500" /><path d="M100 173 l3 6 6 1 -4.500 4 1 6.500 -5.500 -3 -5.500 3 1 -6.500 -4.500 -4 6 -1 Z" fill="#FFF3C9" /></> },
   sword: { label: "Épée", art: () => <g transform="rotate(24 160 130)"><path d="M156 150 V62 L162 48 L168 62 V150 Z" fill="#D9DDE3" stroke={DARK_STEEL} strokeWidth="1.500" /><path d="M144 150 H180" stroke={GOLD} strokeWidth="8" strokeLinecap="round" /><path d="M162 154 V178" stroke="#5A3A22" strokeWidth="8" strokeLinecap="round" /></g> },
   cup: { label: "Café", art: (_h, a) => <g transform="translate(126 144)"><path d="M0 8 H38 L34 44 H4 Z" fill={a} /><path d="M37 15 q15 0 13 11 q-2 9 -15 9" stroke={a} strokeWidth="5" fill="none" /><path d="M11 0 q-5 -7 0 -13 M25 0 q-5 -7 0 -13" stroke={IVORY} strokeOpacity=".75" strokeWidth="3.500" fill="none" strokeLinecap="round" /></g> },
+  ...MORE_ITEMS,
 };
 
-const pick = <T,>(set: Record<string, T>, id: string, or: string): T => set[id] ?? set[or]!;
+/** The look of a friend's bot comes from outside: only what is drawn here counts, not "constructor" */
+function pick<T>(set: Record<string, T>, id: string, or: string): T {
+  return Object.hasOwn(set, id) ? set[id]! : set[or]!;
+}
 
 export function BotFace({ look, mood = "neutral", className = "w-9 h-9", label }: { look: BotLook; mood?: Mood; className?: string; label?: string }) {
   const h = pick(HEADS, look.head, "robot");

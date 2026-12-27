@@ -80,7 +80,7 @@ export function Editor({
     return () => {
       gone = true;
     };
-  }, [serverUrl, bot?.id, bot?.xp]);
+  }, [serverUrl, bot?.id, bot?.updatedAt]);
 
   const save = async (input = draft): Promise<MadeBot | null> => {
     if (input.name.trim().length < 2) {
@@ -93,7 +93,8 @@ export function Editor({
     try {
       const b = await saveBot(serverUrl, bot?.id ?? null, input);
       drafts.delete(key);
-      setDraft(inputOf(b));
+      // Only what was sent is saved: the rest of what is being written stays
+      setDraft((d) => (input === draft ? inputOf(b) : { ...d, learning: b.learning }));
       onSaved(b, !bot);
       return b;
     } catch (e) {
@@ -178,7 +179,7 @@ export function Editor({
           </div>
         )}
         {tab === "who" && <Who draft={draft} set={set} color={color} fresh={!bot} />}
-        {tab === "growth" && bot && <Growth bot={bot} memory={memory} color={color} theme={theme} french={notation === "fr"} onLearning={(learning) => (set({ learning }), void save({ ...inputOf(bot), learning }))} />}
+        {tab === "growth" && bot && <Growth bot={bot} memory={memory} color={color} theme={theme} french={notation === "fr"} onLearning={(learning) => void save({ ...inputOf(bot), learning })} />}
         {tab === "openings" && <Openings repertoire={draft.repertoire} learned={memory?.book ?? {}} color={color} theme={theme} french={notation === "fr"} phone={phone} onChange={(repertoire) => set({ repertoire })} />}
         <div className="lg:hidden flex justify-center gap-1 pt-2">{more}</div>
       </div>

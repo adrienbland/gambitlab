@@ -149,24 +149,33 @@ export type BotConfig = z.infer<typeof BotConfigSchema>;
 // ---------------------------------------------------------------- Bots made by players
 
 /** Its face: ids of drawings of the app (an unknown one falls back to the first) */
+const LookId = z.string().regex(/^[a-z0-9_-]{1,24}$/);
 export const BotLookSchema = z.object({
-  head: z.string().max(24),
-  color: z.string().max(24),
-  hat: z.string().max(24).default("none"),
-  item: z.string().max(24).default("none"),
+  head: LookId,
+  color: LookId,
+  hat: LookId.default("none"),
+  item: LookId.default("none"),
 });
 export type BotLook = z.infer<typeof BotLookSchema>;
 
 export const BOT_MOMENTS = ["hello", "check", "capture", "hurt", "win", "loss"] as const;
 export type BotMoment = (typeof BOT_MOMENTS)[number];
 
+/** On one line: a name goes into the headers of a PGN, and must not turn the text around */
+const oneLine = (min: number, max: number) =>
+  z
+    .string()
+    .max(400)
+    .transform((s) => s.replace(/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]+/gu, " ").trim())
+    .pipe(z.string().min(min).max(max));
+
 /** What the player decides; the rest (level, tastes, memory) comes from the games. */
 export const MadeBotInputSchema = z.object({
-  name: z.string().trim().min(2).max(24),
+  name: oneLine(2, 24),
   /** "le roi du gambit" */
-  role: z.string().trim().max(40).default(""),
+  role: oneLine(0, 40).default(""),
   look: BotLookSchema,
-  lines: z.partialRecord(z.enum(BOT_MOMENTS), z.string().trim().max(120)).default({}),
+  lines: z.partialRecord(z.enum(BOT_MOMENTS), oneLine(0, 120)).default({}),
   /** Chosen once, when it is made */
   nature: z.enum(Object.keys(BOT_NATURES) as [BotNature, ...BotNature[]]),
   /** Openings taught on purpose: ids of REPERTOIRE */

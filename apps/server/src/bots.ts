@@ -43,6 +43,10 @@ import type { MaiaApi } from "./maia.js";
 const MAX_BOOK = 600;
 const MAX_TRAPS = 300;
 const MAX_DAYS = 300;
+/** Longer than any real game: beyond, someone keeps the engines busy */
+const MAX_GAME = 600;
+/** Moves looked at to learn from a game */
+const STUDIED = 240;
 const RUNS_KEPT = 30;
 const RUNS_A_DAY = 40;
 /** The first moves teach the opening; the tastes show after */
@@ -91,10 +95,12 @@ export interface BotsApi {
 
 /** The moves of a standard game, from the usual position; null otherwise */
 export function lineOf(pgn: string): GameTree | null {
-  if (variantOfPgn(pgn) !== "standard" || /\[Variant "(?!Standard)/i.test(pgn) || /\[FEN "/.test(pgn)) return null;
+  if (variantOfPgn(pgn) !== "standard" || /\[\s*Variant\s+"(?!Standard)/i.test(pgn)) return null;
   const t = new GameTree();
+  const start = t.root.fen;
   try {
-    return t.loadPgnMoves(pgn) >= BOT_MIN_PLIES ? t : null;
+    const plies = t.loadPgnMoves(pgn);
+    return t.root.fen === start && plies >= BOT_MIN_PLIES && plies <= MAX_GAME ? t : null;
   } catch {
     return null;
   }
@@ -177,7 +183,7 @@ export function registerBotRoutes(
     refuse: db.prepare("DELETE FROM bot_invites WHERE id = ?"),
     oldInvites: db.prepare("DELETE FROM bot_invites WHERE at <= ?"),
     trimRuns: db.prepare(
-      "DELETE FROM bot_runs WHERE user_id = ? AND status NOT IN ('waiting', 'running') AND id NOT IN (SELECT id FROM bot_runs WHERE user_id = ? ORDER BY at DESC LIMIT ?)",
+      "DELETE FROM bot_runs WHERE user_id = ? AND at < ? AND status NOT IN ('waiting', 'running') AND id NOT IN (SELECT id FROM bot_runs WHERE user_id = ? ORDER BY at DESC LIMIT ?)",
     ),
   };
   const err = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
@@ -195,6 +201,8 @@ export function registerBotRoutes(
   }
   const inviteOf = (me: string, r: BotRow) => q.invite.get(r.id, me, Date.now() - INVITE_MS) as InviteRow | undefined;
   const mayUse = (me: string, r: BotRow | undefined): r is BotRow => !!r && (r.user_id === me || (areFriends(me, r.user_id) && (parse(r).shared || !!inviteOf(me, r))));
+  /** Sent to one friend, it is there to be played by them, not to be entered in their tournaments */
+  const mayEnter = (me: string, r: BotRow | undefined): r is BotRow => mayUse(me, r) && (r.user_id === me || parse(r).shared);
   const mine = (me: string, id: string): BotRow => {
     const r = q.get.get(id) as BotRow | undefined;
     if (!r || r.user_id !== me) throw err(404, "Ce bot n'existe plus.");
@@ -280,16 +288,23 @@ export function registerBotRoutes(
   /** Runs `job` on each item, one worker engine each; stops when asked */
   const each = async <T>(items: T[], job: (item: T, engine: AnalyzeFn) => Promise<void>, state = { stop: false }) => {
     let i = 0;
+    const failed: unknown[] = [];
+    // One that fails stops the others, and all are waited for: the next job finds free engines
     await Promise.all(workers.map(async (engine) => {
-      while (i < items.length && !state.stop) await job(items[i++]!, engine);
+      try {
+        while (i < items.length && !state.stop && !failed.length) await job(items[i++]!, engine);
+      } catch (e) {
+        failed.push(e);
+      }
     }));
+    if (failed.length) throw failed[0];
   };
 
   /* ---------------------------------------------------------------------- After a game */
 
   /** What the bot did wrong in a game: the early mistakes, that will come back, and the worst later one */
   async function mistakes(tree: GameTree, side: "white" | "black"): Promise<BotTrap[]> {
-    const line = tree.getMainlineNodes();
+    const line = tree.getMainlineNodes().slice(0, STUDIED);
     const fens = [tree.root.fen, ...line.map((n) => n.fen)];
     const cp: number[] = [];
     await each(fens.map((fen, i) => ({ fen, i })), async ({ fen, i }, engine) => {
@@ -325,7 +340,7 @@ export function registerBotRoutes(
       mistakes(tree, botSide),
       owner &&
         each(
-          line.map((n, i) => ({ fen: i ? line[i - 1]!.fen : tree.root.fen, uci: n.uci!, i })).filter((s) => s.i >= SKIP_PLIES && (s.i % 2 === 0) === (game.side === "white")),
+          line.slice(0, STUDIED).map((n, i) => ({ fen: i ? line[i - 1]!.fen : tree.root.fen, uci: n.uci!, i })).filter((s) => s.i >= SKIP_PLIES && (s.i % 2 === 0) === (game.side === "white")),
           async (s, engine) => {
             const { moves } = await look(engine, maia, s.fen, elo);
             const played = moves.findIndex((m) => m.uci === s.uci || m.alias === s.uci);
@@ -389,7 +404,7 @@ export function registerBotRoutes(
     const fighters = input.players.map((p): Fighter => {
       if (!("made" in p)) return p;
       const row = q.get.get(p.made) as BotRow | undefined;
-      if (!mayUse(r.user_id, row)) throw err(404, "Un des bots n'existe plus.");
+      if (!mayEnter(r.user_id, row)) throw err(404, "Un des bots n'existe plus.");
       return fighterOf(row);
     });
     const scores = players.map((): BotScore => [0, 0, 0]);
@@ -420,9 +435,10 @@ export function registerBotRoutes(
       players.forEach((p, i) => {
         const row = p.made ? (q.get.get(p.made) as BotRow | undefined) : undefined;
         const n = scores[i]!.reduce((a, b) => a + b, 0);
-        if (!row || !n) return;
+        // Paused: nothing changes, wherever it plays
+        if (!row || !n || !parse(row).learning) return;
         const own = row.user_id === r.user_id;
-        const xp = row.xp + (own && parse(row).learning ? Math.round(gained[i]! / Math.max(n, ARENA_FULL)) : 0);
+        const xp = row.xp + (own ? Math.round(gained[i]! / Math.max(n, ARENA_FULL)) : 0);
         if (own) p.xp = [row.xp, xp];
         const record = recordOf(row);
         record.bots = sum(record.bots, scores[i]!);
@@ -507,6 +523,8 @@ export function registerBotRoutes(
     return { book: JSON.parse(r.book) as BotBook, traps: trapsOf(r), days: (q.days.all(r.id) as string[]).map((d) => JSON.parse(d) as BotDay) };
   });
 
+  /** One game at a time per player: the engines are shared */
+  const learning = new Map<string, { last: Promise<void>; size: number }>();
   /** A game against it is over: it learns */
   app.post<{ Params: { id: string }; Body: Partial<BotGameInput> }>(
     "/api/bots/:id/game",
@@ -520,7 +538,20 @@ export function registerBotRoutes(
       if (r.user_id !== me && !parse(r).shared && inviteOf(me, r)?.counts === 0) throw err(409, "Partie pour le fun : rien ne change pour lui.");
       const { pgn, side, result } = request.body ?? {};
       if (typeof pgn !== "string" || (side !== "white" && side !== "black") || (result !== "win" && result !== "loss" && result !== "draw")) throw err(400, "Quelle partie ?");
-      return teach(me, r, { pgn, side, result });
+      const line = learning.get(me) ?? { last: Promise.resolve(), size: 0 };
+      if (line.size >= 4) throw err(429, "Des parties sont déjà en cours d'étude. Réessaie dans un instant.");
+      learning.set(me, line);
+      line.size++;
+      const lesson = line.last.then(() => {
+        // The one before may have changed it, or it may be gone
+        const now = q.get.get(r.id) as BotRow | undefined;
+        if (!now) throw err(404, "Ce bot n'existe plus.");
+        return teach(me, now, { pgn, side, result });
+      });
+      line.last = lesson.then(() => {}, () => {});
+      return lesson.finally(() => {
+        if (!--line.size) learning.delete(me);
+      });
     },
   );
 
@@ -551,11 +582,13 @@ export function registerBotRoutes(
     const p = ArenaRequestSchema.safeParse(request.body);
     if (!p.success) throw err(400, "Choisis de 2 à 8 bots.");
     const games = schedule(p.data.players.length, p.data.games);
+    const made = p.data.players.flatMap((c) => ("made" in c ? [c.made] : []));
+    if (new Set(made).size < made.length) throw err(400, "Le même bot est inscrit deux fois.");
     if (games.length > ARENA_MAX_GAMES) throw err(400, `Trop de parties : ${ARENA_MAX_GAMES} au plus.`);
     const players = p.data.players.map((c): ArenaPlayer => {
       if (!("made" in c)) return { name: "", elo: c.elo, playstyle: c.playstyle };
       const r = q.get.get(c.made) as BotRow | undefined;
-      if (!mayUse(me, r)) throw err(404, "Un des bots n'existe plus.");
+      if (!mayEnter(me, r)) throw err(404, "Un des bots n'existe plus.");
       const d = parse(r);
       return { name: d.name, elo: eloOfLevel(levelOf(r.xp)), look: d.look, made: r.id };
     });
@@ -563,7 +596,8 @@ export function registerBotRoutes(
     if ((q.runsToday.get(me, Date.now() - 86_400_000) as number) >= RUNS_A_DAY) throw err(429, "Beaucoup de tournois aujourd'hui. Reviens demain.");
     const id = randomUUID();
     q.addRun.run(id, me, JSON.stringify(p.data), JSON.stringify({ players, games }), Date.now());
-    q.trimRuns.run(me, me, RUNS_KEPT);
+    // Those of the day stay: they are counted
+    q.trimRuns.run(me, Date.now() - 86_400_000, me, RUNS_KEPT);
     void work();
     return showRun(q.run.get(id) as RunRow);
   });

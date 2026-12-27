@@ -1277,7 +1277,7 @@ export function App() {
     storyHints.current = 0;
     hasMatch.current = true;
     // Chess960 draws a new position for each game
-    matchTree.current = new GameTree(opts.demo ? INITIAL_FEN : story ? (story.fen ?? INITIAL_FEN) : (opts.fen ?? (resolveStartFen(settings.botFen) || INITIAL_FEN)));
+    matchTree.current = new GameTree(opts.demo || saved ? INITIAL_FEN : story ? (story.fen ?? INITIAL_FEN) : (opts.fen ?? (resolveStartFen(settings.botFen) || INITIAL_FEN)));
     if (saved) matchTree.current.loadPgnMoves(saved.pgn);
     const ms = m.minutes * 60_000 || null;
     const resumedClocks = saved?.clocks && matchTree.current.root.children.length > 0;
@@ -2983,7 +2983,7 @@ export function App() {
     setSocial((st) => st && { ...st, botInvites: st.botInvites?.filter((x) => x.id !== inv.id) });
     // Played once it is taken: a bot kept private is only open to who took it
     void answerBot(serverUrl, inv.id, play).then(
-      () => play && (setFriendsOpen(false), setChatTarget(null), startMatch("random", { made: refOf(inv.bot), counts: inv.counts })),
+      () => play && (setFriendsOpen(false), setChatTarget(null), startMatch("random", { fen: INITIAL_FEN, made: refOf(inv.bot), counts: inv.counts })),
       (e: unknown) => {
         // Still there: it can be answered again
         setSocial((st) => st && { ...st, botInvites: [inv, ...(st.botInvites ?? []).filter((x) => x.id !== inv.id)] });

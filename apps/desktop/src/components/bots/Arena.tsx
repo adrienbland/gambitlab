@@ -171,7 +171,6 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
   useEffect(() => {
     let gone = false;
     let timer: ReturnType<typeof setTimeout>;
-    let wasLive = false;
     const look = () =>
       void fetchRun(serverUrl, id).then(
         (r) => {
@@ -180,8 +179,8 @@ export function ArenaView({ serverUrl, id, theme, notation, onAnalyse, onDone, o
           setError(null);
           const busy = r.status === "waiting" || r.status === "running";
           if (busy) timer = setTimeout(look, 1200);
-          else if (wasLive) onDone();
-          wasLive = busy;
+          // Even over at the first look: the list behind may still say it is on
+          else onDone();
         },
         (e) => {
           if (gone) return;

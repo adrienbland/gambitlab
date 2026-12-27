@@ -5,7 +5,7 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 ## [0.9.0] - 2026-12-27
 
 ### Ajouté
-- **Mes bots** : élève ton propre adversaire. Il naît au niveau 1 sans rien savoir, et grandit en jouant contre toi, jusqu'au niveau 100. Jusqu'à 12 bots, avec un nom, des répliques et une tête à composer : 37 personnages, 10 couleurs, 12 chapeaux et 11 accessoires.
+- **Mes bots** : élève ton propre adversaire. Il naît au niveau 1 sans rien savoir, et grandit en jouant contre toi, jusqu'au niveau 100. Jusqu'à 12 bots, avec un nom, des répliques et une tête à composer : 78 personnages, 22 couleurs, 26 chapeaux et 25 accessoires.
 - **Il te ressemble** : après chaque partie, il prend un peu de tes habitudes et de tes ouvertures, et ne refait plus les erreurs que tu as punies. Son empreinte, une fleur de pétales, montre ce qu'il est devenu, et son journal raconte chaque partie.
 - **Duels et tournois** : envoie ton bot défier celui d'un ami, ou réunis jusqu'à huit bots. Parties en direct, classement, et chaque partie à revoir ou à analyser.
 - **Envoyer son bot à un ami** : ton ami reçoit le défi et l'affronte quand il veut, pendant 7 jours. Le résultat arrive dans le journal de ton bot.

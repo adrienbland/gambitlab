@@ -34,7 +34,8 @@ export async function fighterMove(analyze: AnalyzeFn, maia: MaiaApi, who: Fighte
   }
   const elo = eloOfLevel(who.level);
   const { moves, cpWhite } = await look(analyze, maia, fen, elo);
-  const left = moves.filter((m) => !never.has(m.uci));
+  // A castling has two spellings
+  const left = moves.filter((m) => !never.has(m.uci) && !(m.alias && never.has(m.alias)));
   const pick = pickBrainMove(who.traits, elo, left.length ? left : moves);
   const node = pick ? new GameTree(fen).playUci(pick.uci) : null;
   if (!pick || !node?.uci) throw new Error("Aucun coup possible.");
