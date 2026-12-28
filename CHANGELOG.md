@@ -2,6 +2,11 @@
 
 Chaque version a sa section ici : elle devient la note affichée dans l'app au moment de la mise à jour.
 
+## [0.9.1] - 2026-12-28
+
+### Corrigé
+- **Cours sur téléphone** : une réponse ne paraît plus déjà choisie quand la question s'affiche. Le doigt laissait sa marque à l'endroit du dernier appui, partout dans l'app.
+
 ## [0.9.0] - 2026-12-27
 
 ### Ajouté

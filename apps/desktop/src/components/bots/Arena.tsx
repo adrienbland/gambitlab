@@ -115,7 +115,7 @@ export function ArenaSetup({ serverUrl, mine, friends, rival, counts, onCounts, 
           {picks.map((p) => (
             <button key={p.key} type="button" disabled={!!foe} title={foe ? undefined : "Retirer"} aria-label="Retirer ce bot" onClick={() => toggle(p)} className="group relative rounded-full ring-2 ring-zinc-900">
               {face(p, "w-10 h-10")}
-              {!foe && <X className="absolute inset-0 m-auto w-5 h-5 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 drop-shadow" />}
+              {!foe && <X className="absolute inset-0 m-auto w-5 h-5 text-white opacity-0 [@media(hover:none)]:opacity-70 group-hover:opacity-100 group-focus-visible:opacity-100 drop-shadow" />}
             </button>
           ))}
           {picks.length === 0 && <span className="self-center text-sm text-zinc-400">Personne pour l'instant</span>}
