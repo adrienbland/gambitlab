@@ -606,7 +606,7 @@ export function LessonPlayer({
                   );
                 })}
                 {chosen !== null && (
-                  <p ref={explained} className="scroll-mb-24 px-1 pt-1 leading-relaxed text-zinc-200">
+                  <p ref={explained} className="scroll-mb-[calc(7rem+env(safe-area-inset-bottom))] px-1 pt-1 leading-relaxed text-zinc-200">
                     {step.answers[chosen]?.why ?? step.explain}
                   </p>
                 )}

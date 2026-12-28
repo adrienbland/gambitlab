@@ -565,7 +565,7 @@ const castling: Lesson = {
       answers: [
         { text: "Non : le roi passerait par f1, attaquée", correct: true },
         { text: "Oui, rien ne gêne" },
-        { text: "Oui, mais seulement le grand roque" },
+        { text: "Oui, ni le roi ni la tour n'ont bougé", why: "Il le faut, mais ça ne suffit pas : le roi passerait par f1, que le fou noir surveille." },
       ],
       explain: "Le fou noir surveille f1. Le roi ne traverse jamais une case attaquée.",
     },

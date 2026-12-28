@@ -6,6 +6,8 @@ Chaque version a sa section ici : elle devient la note affichée dans l'app au m
 
 ### Corrigé
 - **Cours sur téléphone** : une réponse ne paraît plus déjà choisie quand la question s'affiche. Le doigt laissait sa marque à l'endroit du dernier appui, partout dans l'app.
+- **Leçon sur le roque** : une mauvaise réponse parlait du grand roque alors que la question portait sur le petit. Remplacée.
+- **Explication après une réponse** : elle ne passe plus derrière le bouton Continuer sur iPhone.
 
 ## [0.9.0] - 2026-12-27
 
