@@ -584,7 +584,7 @@ export function LessonPlayer({
                   const picked = chosen === i;
                   const reveal = chosen !== null;
                   const tone = !reveal
-                    ? "bg-zinc-900 border-white/15 hover:border-amber-500 hover:bg-zinc-800 text-zinc-100"
+                    ? "bg-zinc-900 border-white/15 hover:border-amber-500 hover:bg-zinc-800 active:bg-zinc-800 text-zinc-100"
                     : a.correct
                       ? "bg-emerald-950/60 border-emerald-500/70 text-emerald-200"
                       : picked
@@ -606,7 +606,7 @@ export function LessonPlayer({
                   );
                 })}
                 {chosen !== null && (
-                  <p ref={explained} className="scroll-mb-24 px-1 pt-1 leading-relaxed text-zinc-200">
+                  <p ref={explained} className="scroll-mb-[calc(7rem+env(safe-area-inset-bottom))] px-1 pt-1 leading-relaxed text-zinc-200">
                     {step.answers[chosen]?.why ?? step.explain}
                   </p>
                 )}

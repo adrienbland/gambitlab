@@ -2,6 +2,8 @@
 // GambitLab charter (2026-12-04): ink, ivory and red. The app's classes keep their Tailwind names
 // (zinc, amber, red...) and get the charter's colours here, so the whole app follows from one place.
 export default {
+  // A finger leaves the "hover" where it tapped: the next question then showed an answer as if chosen
+  future: { hoverOnlyWhenSupported: true },
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
